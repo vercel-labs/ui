@@ -79,14 +79,14 @@ function useMenu() {
 // The platform arrives after the first render, and a hint without `mod`
 // changes no attribute, so nothing else renders the item again.
 function useApple(menu: ReturnType<typeof useMenu>, listen: boolean) {
-  const [apple, setApple] = React.useState(menu.state.apple)
+  const [, setApple] = React.useState(menu.state.apple)
   React.useLayoutEffect(() => {
     if (!listen) {
       return
     }
     return menu.instance.subscribe(() => setApple(menu.instance.get().apple))
   }, [menu.instance, listen])
-  return apple
+  return menu.state.apple
 }
 
 // The name of the radio group around the part rendering, in this menu.
