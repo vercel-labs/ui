@@ -807,7 +807,7 @@ function usePartState<P extends Primitive, S extends SlotName<P>>(
     }
   }, [part, selected, check])
 
-  return state as StateOf<P, S>
+  return [state as StateOf<P, S>, rendered, last.current] as const
 }
 
 // A list's api, whose items' values key their parts.
@@ -963,7 +963,7 @@ function usePart<
         shown: { ...inside.shown, [slot]: slotProps as object },
       }
     : inside
-  const state = usePartState(
+  const [state, shown, committed] = usePartState(
     owner,
     slot as never,
     slotProps as never,
@@ -977,6 +977,47 @@ function usePart<
   React.useInsertionEffect(() => {
     renderedProps.set(part, slotProps as Part["props"])
   })
+  // What the element a full render made shows, compared with what this render
+  // would show, since a check after a change updates `committed` in place.
+  const reused = React.useRef<
+    | {
+        // Every render that returned `element`, since StrictMode renders twice.
+        shows: WeakSet<object>
+        part: Part
+        props: Record<string, unknown>
+        slotProps: Record<string, unknown>
+        attrs: Record<string, unknown>
+        snapshot: Record<string, unknown>
+        read?: Set<string>
+        element: ReturnType<typeof renderElement> | null
+      }
+    | undefined
+  >(undefined)
+  const kept = reused.current
+  // Unchanged since its last commit, like a memoized item when another one is
+  // selected, it hands React the same element, so nothing inside renders again.
+  // A render function may call hooks, so it always runs.
+  if (
+    kept?.shows.has(committed) &&
+    kept.part === part &&
+    shown.present &&
+    typeof render !== "function" &&
+    typeof rest.children !== "function" &&
+    sameAttrs(kept.props, props) &&
+    sameAttrs(kept.slotProps, slotProps as Record<string, unknown>) &&
+    sameAttrs(kept.attrs, shown.attrs) &&
+    [...(kept.read ?? [])].every((key) =>
+      sameSlotState(shown.snapshot[key], kept.snapshot[key])
+    )
+  ) {
+    shown.read = kept.read && new Set(kept.read)
+    kept.shows.add(shown)
+    return provided === scope ? (
+      kept.element
+    ) : (
+      <context.Provider value={provided}>{kept.element}</context.Provider>
+    )
+  }
   const merged = readIn(
     owner,
     (showing) => {
@@ -995,6 +1036,18 @@ function usePart<
     provided.shown
   )
   const element = merged ? renderElement(tag, merged, render, state) : null
+  reused.current = merged
+    ? {
+        shows: new WeakSet([shown]),
+        part,
+        props,
+        slotProps: slotProps as Record<string, unknown>,
+        attrs: shown.attrs,
+        snapshot: shown.snapshot,
+        read: shown.read,
+        element,
+      }
+    : undefined
   if (provided === scope) {
     return element
   }
