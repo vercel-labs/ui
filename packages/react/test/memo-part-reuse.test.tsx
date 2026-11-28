@@ -114,3 +114,18 @@ test("under StrictMode, a changed option still renders only the parts whose attr
   expect([...renders.keys()].sort()).toEqual(["item-1", "item-2"])
   expect(item("item-2").hasAttribute("data-selected")).toBe(true)
 })
+
+test("a part given another tag renders that tag", async () => {
+  function Tagged({ tag }: { tag: "li" | "div" }) {
+    return usePart(list, "item", { value: "item-0" }, {}, tag)
+  }
+  function Root({ tag }: { tag: "li" | "div" }) {
+    handle = usePrimitive(list, {})
+    return usePart(handle, "root", {}, { children: <Tagged tag={tag} /> }, "ul")
+  }
+  const container = document.body.appendChild(document.createElement("div"))
+  root = createRoot(container)
+  await React.act(async () => root!.render(<Root tag="li" />))
+  await React.act(async () => root!.render(<Root tag="div" />))
+  expect(container.querySelector("ul")!.firstElementChild!.tagName).toBe("DIV")
+})

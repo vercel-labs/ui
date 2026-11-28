@@ -984,6 +984,7 @@ function usePart<
         // Every render that returned `element`, since StrictMode renders twice.
         shows: WeakSet<object>
         part: Part
+        tag: string
         props: Record<string, unknown>
         slotProps: Record<string, unknown>
         attrs: Record<string, unknown>
@@ -1000,6 +1001,7 @@ function usePart<
   if (
     kept?.shows.has(committed) &&
     kept.part === part &&
+    kept.tag === tag &&
     shown.present &&
     typeof render !== "function" &&
     typeof rest.children !== "function" &&
@@ -1040,6 +1042,7 @@ function usePart<
     ? {
         shows: new WeakSet([shown]),
         part,
+        tag,
         props,
         slotProps: slotProps as Record<string, unknown>,
         attrs: shown.attrs,
