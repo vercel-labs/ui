@@ -1007,7 +1007,6 @@ function usePart<
   // A render function may call hooks, so it always runs.
   if (
     kept?.committed &&
-    kept.shows.has(kept.committed) &&
     kept.tag === tag &&
     shown.present &&
     typeof render !== "function" &&
