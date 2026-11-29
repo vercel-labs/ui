@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test } from "vitest"
+import { afterEach, expect, test, vi } from "vitest"
 import { dialog } from "../src/components/dialog/dialog"
+import { createShortcuts } from "../src/foundation/shortcuts/create-shortcuts"
 import { mount } from "../src/testing/mount"
 
 globalThis.ResizeObserver ??= class {
@@ -42,6 +43,18 @@ test("Escape with focus outside a non-modal dialog stays the page's", () => {
   outside.focus()
   expect(escape(outside).defaultPrevented).toBe(false)
   expect(root.state.open).toBe(true)
+})
+
+test("a page Escape shortcut runs while focus is outside a non-modal dialog", () => {
+  const shortcuts = createShortcuts()
+  const shortcut = vi.fn()
+  const off = shortcuts.register("escape", shortcut)
+  const { root, outside } = open({ modal: false })
+  outside.focus()
+  escape(outside)
+  expect(shortcut).toHaveBeenCalledOnce()
+  expect(root.state.open).toBe(true)
+  off()
 })
 
 test("Escape inside a non-modal dialog closes it and is handled", () => {

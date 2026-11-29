@@ -1221,10 +1221,8 @@ function createPopupLayer<
           }),
         })
       },
+      takesEscape: options.takesEscape,
       onEscape: (event) => {
-        if (options.takesEscape?.() === false) {
-          return
-        }
         event.preventDefault()
         if (options.onEscape) {
           options.onEscape(event)
