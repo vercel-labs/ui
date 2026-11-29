@@ -237,7 +237,7 @@ function fromData(
         entry.items?.forEach(add)
       } else if (
         entry.type !== "separator" &&
-        !(entry.element && isOffLimits([entry.element]))
+        (!entry.element || onPage(entry.element))
       ) {
         push(
           entry.value,
@@ -386,6 +386,8 @@ function takes(entry: Entry, action: string) {
 // like "3" for a page, but never as true or false: an attribute's parser reads
 // any text but "false" as true. Without an option, like an app's own
 // `setRating`, the value passes unchecked.
+const textFields = new Set(["input", "textarea", "password-input"])
+
 function valueFor(entry: Entry, action: string, value: unknown) {
   const spec = entry.options?.[action[3].toLowerCase() + action.slice(4)]
   const refuse = (expected?: string) => {
@@ -469,6 +471,11 @@ const visible = { visibilityProperty: true, checkVisibilityCSS: true }
 const isShown = (el: HTMLElement) =>
   (el.checkVisibility?.(visible) ?? !el.closest("[hidden]")) &&
   !el.closest('[aria-hidden="true"], [data-ending-style]')
+
+// An item's own element, like a group's checkbox, lists it only where the
+// checkbox would be listed itself.
+const onPage = (el: Element) =>
+  isShown(el as HTMLElement) && !el.closest("[inert]") && !isOffLimits([el])
 
 // Inert content takes nothing from a person, like the page behind a modal
 // dialog or a carousel's slide out of view, so it takes nothing from an agent.
@@ -2418,6 +2425,26 @@ function createAgent(
         !numbered(entry, instance)
       ) {
         args = [String(args[0]), ...args.slice(1)]
+      }
+      // A person types only text into a field, and no more than its `maxLength`.
+      if (action === "setValue" && textFields.has(entry.component)) {
+        const name = `${entry.label ?? entry.component} (${entry.ref})`
+        if (typeof args[0] !== "string") {
+          throw new Error(
+            `setValue on ${name} takes text, not ${JSON.stringify(args[0]) ?? "nothing"}.`
+          )
+        }
+        const control = bound(instance).find(
+          (part) =>
+            part.el instanceof HTMLInputElement ||
+            part.el instanceof HTMLTextAreaElement
+        )?.el as HTMLInputElement | undefined
+        const most = control?.maxLength ?? -1
+        if (most >= 0 && args[0].length > most) {
+          throw new Error(
+            `setValue on ${name} takes at most ${most} characters, not ${args[0].length}.`
+          )
+        }
       }
       if (action === "setValue" && numeric && typeof args[0] === "string") {
         const number = Number.parseFloat(args[0])
