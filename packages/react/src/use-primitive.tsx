@@ -1047,6 +1047,24 @@ function useHandle<P extends Primitive>(primitive: P) {
   return handle
 }
 
+// Each part's last full render: the element and what it showed, compared
+// with what a later render shows, since a check after a change replaces the
+// committed render's snapshot. `shows` holds every render that returned it.
+const reused = new WeakMap<
+  Part,
+  {
+    shows: WeakSet<object>
+    committed?: object
+    tag: string
+    props: Record<string, unknown>
+    slotProps: Record<string, unknown>
+    attrs: Record<string, unknown>
+    snapshot: Record<string, unknown>
+    read: Set<string>
+    element: ReturnType<typeof renderElement> | null
+  }
+>()
+
 // A slot's state, or none for a slot that hands render functions nothing.
 type PartState<P extends Primitive, S extends SlotName<P>> =
   unknown extends StateOf<P, S> ? {} : StateOf<P, S>
@@ -1145,6 +1163,40 @@ function usePart<
       renderedProps.set(part, slotProps as Part["props"])
     }
   })
+  React.useLayoutEffect(() => {
+    const kept = reused.get(part)
+    if (kept?.shows.has(rendered)) {
+      kept.committed = rendered
+    }
+  })
+  const kept = reused.get(part)
+  // Unchanged since its last commit, like a memoized item when another one is
+  // selected, it hands React the same element, so nothing inside renders again.
+  // A render function may call hooks, so it always runs.
+  if (
+    kept?.committed &&
+    kept.tag === tag &&
+    rendered.present &&
+    typeof render !== "function" &&
+    typeof props.children !== "function" &&
+    sameAttrs(kept.props, props) &&
+    sameAttrs(kept.slotProps, slotProps as Record<string, unknown>) &&
+    sameAttrs(kept.attrs, rendered.attrs) &&
+    [...kept.read].every((key) =>
+      sameSlotState(rendered.snapshot[key], kept.snapshot[key])
+    )
+  ) {
+    // Read again, so the part still renders when one of them changes.
+    for (const key of kept.read) {
+      void (state as Record<string, unknown>)[key]
+    }
+    kept.shows.add(rendered)
+    return provided === scope ? (
+      kept.element
+    ) : (
+      <context.Provider value={provided}>{kept.element}</context.Provider>
+    )
+  }
   // A part that shouldn't be in the page, like an unselected tab's panel, renders nothing.
   const merged = rendered.present
     ? elementPropsFromAttrs(
@@ -1156,6 +1208,20 @@ function usePart<
       )
     : undefined
   const element = merged ? renderElement(tag, merged, render, state) : null
+  if (merged) {
+    reused.set(part, {
+      shows: new WeakSet([rendered]),
+      tag,
+      props,
+      slotProps: slotProps as Record<string, unknown>,
+      attrs: rendered.attrs,
+      snapshot: rendered.snapshot,
+      read: new Set(rendered.read),
+      element,
+    })
+  } else {
+    reused.delete(part)
+  }
   if (provided === scope) {
     return element
   }
