@@ -282,7 +282,9 @@ function toggleGroupApiBody(
       const order = ordered().map((item) => item.key)
       return change(
         "value",
-        store.get().multiple ? inOrder(value, order) : value.slice(0, 1),
+        store.get().multiple
+          ? inOrder([...new Set(value)], order)
+          : value.slice(0, 1),
         {
           reason,
           event,
@@ -290,7 +292,9 @@ function toggleGroupApiBody(
       )
     },
     isPressed,
+    // A value none of the toggles on the page has is one a person can't press.
     toggle: (value: string, details: ToggleGroupChangeOptions = {}) =>
+      (isPressed(value) || !ordered().length || !!items.get(value)) &&
       press(value, !isPressed(value), details),
     focus(value?: string) {
       if (value !== undefined) {
