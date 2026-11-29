@@ -1731,8 +1731,11 @@ function defineRootElement<P extends Primitive>(
         part.observer = undefined
         this.#unbind(part)
         // An element the part lets go of, like a button moved out of a tab, keeps
-        // nothing the owner wrote, and gets back what the owner wrote over.
-        releaseAttrs(part.el, this.#channel)
+        // nothing the owner wrote. One that left the page with its owner keeps
+        // it: Chrome never collects a detached <img> whose src is removed.
+        if (this.isConnected || part.el.isConnected) {
+          releaseAttrs(part.el, this.#channel)
+        }
         part.record = undefined
         part.lastAttrs = undefined
         part.disconnect?.()
