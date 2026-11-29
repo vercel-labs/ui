@@ -1733,10 +1733,7 @@ function defineRootElement<P extends Primitive>(
         // An element the part lets go of, like a button moved out of a tab, keeps
         // nothing the owner wrote, except a src out of the page: Chrome never
         // collects a detached <img> whose src is removed.
-        if (!part.el.isConnected) {
-          markAuthored(part.el, "src")
-        }
-        releaseAttrs(part.el, this.#channel)
+        releaseAttrs(part.el, this.#channel, part.el.isConnected ? [] : ["src"])
         part.record = undefined
         part.lastAttrs = undefined
         part.disconnect?.()

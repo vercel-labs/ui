@@ -37,6 +37,12 @@ test("a cropper taken out of the page leaves its image's src in place", async ()
   document.body.append(cropper)
   await wait()
   expect(img.getAttribute("src")).toBe("other.png")
+  cropper.remove()
+  await wait()
+  cropper.removeAttribute("src")
+  document.body.append(cropper)
+  await wait()
+  expect(img.hasAttribute("src")).toBe(false)
 })
 
 test("an image taken out of a cropper still in the page loses the cropper's src", async () => {
