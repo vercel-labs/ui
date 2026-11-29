@@ -63,3 +63,45 @@ test("an agent's setValue on a checkbox group refuses a value none of its checkb
   expect(group()?.value).toEqual(["email"])
   expect(checked()).toEqual(["true", "false"])
 })
+
+test("a checkbox group's items keep what data-agent-hidden marks from the agent", async () => {
+  root = createRoot(document.body.appendChild(document.createElement("div")))
+  await React.act(async () =>
+    root!.render(
+      <CheckboxGroup
+        aria-label="Accounts"
+        allValues={["main", "team", "vault"]}
+      >
+        <label>
+          <Checkbox value="main" />
+          Main <span data-agent-hidden>4111 0000</span>
+        </label>
+        <span id="team-name" data-agent-hidden>
+          Payroll 2210
+        </span>
+        <Checkbox value="team" aria-labelledby="team-name" aria-label="Team" />
+        <div data-agent-hidden>
+          <Checkbox value="vault" aria-label="Vault 9931" />
+        </div>
+      </CheckboxGroup>
+    )
+  )
+  const agent = createAgent()
+  const group = agent
+    .snapshot()
+    .find((entry) => entry.label === "Accounts" && !entry.offPage)
+  expect(group?.items).toEqual([
+    { value: "main", label: "Main" },
+    { value: "team", label: "Team" },
+  ])
+  expect(JSON.stringify(agent.snapshot())).not.toMatch(/4111|2210|9931/)
+  const result = await agent.act({
+    steps: [{ ref: "Accounts", action: "setValue", args: [["vault"]] }],
+  })
+  expect(result.ok).toBe(false)
+  expect(
+    document
+      .querySelector('[data-agent-hidden] [role="checkbox"]')
+      ?.getAttribute("aria-checked")
+  ).toBe("false")
+})

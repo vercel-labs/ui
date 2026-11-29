@@ -25,7 +25,6 @@ import type {
 } from "../../foundation/kernel/primitive-types"
 import { createChange } from "../../foundation/kernel/input-source"
 import { keepsValueOnReset } from "../../foundation/forms/value"
-import { accessibleName } from "../../foundation/text/accessible-name"
 
 /**
  * The state of a checkbox that controls a group: checked when every value is
@@ -309,11 +308,7 @@ function checkboxGroupApiBody(
       items: () =>
         all().map((value) => {
           const child = children.get(value)
-          return {
-            value,
-            label: (child && accessibleName(child.el)) || value,
-            disabled: !!child?.disabled(),
-          }
+          return { value, element: child?.el, disabled: !!child?.disabled() }
         }),
       reset() {
         const { value, defaultValue } = context.options()
