@@ -266,14 +266,19 @@ function usePrimitive<P extends Primitive>(
   $effect.pre(() => {
     marks
     const snapped = snapshot(options()) as Record<string, unknown>
-    // The first run happens synchronously during init with the constructor's options.
+    const next = { ...resolve(snapped), id: prefixed } as OptionsOf<P> & {
+      id: string
+    }
+    // The first run has the constructor's options. Previewing them reads what
+    // they hold, so an object changed in place is heard, and finds what the
+    // instance derives from them, like a group's value put in order.
     if (firstEffect) {
       firstEffect = false
-      if (sameInitialOptions(first, snapped)) {
+      if (sameInitialOptions(first, snapped) && !instance.preview(next)) {
         return
       }
     }
-    instance.setOptions({ ...resolve(snapped), id: prefixed })
+    instance.setOptions(next)
   })
   const handle: PrimitiveHandle<P> = {
     instance,
