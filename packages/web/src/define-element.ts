@@ -32,6 +32,7 @@ import {
   warn,
   writeFromScript,
   writeStyle,
+  yieldToAuthor,
 } from "@ui-sdk/core/renderer"
 import { waitList } from "./action"
 
@@ -674,6 +675,8 @@ type Part = {
   shown?: boolean
   // Last rendered attributes applied to `el`, so unchanged syncs skip DOM diffs.
   lastAttrs?: Record<string, string | undefined>
+  // What `el` held then for each attribute an author may write over or remove.
+  authored?: [string, string | null][]
   // The `data-slot` it last wrote, which a part around it on the same element writes too.
   dataSlot?: string
   // Syncs it again through its owner, once a part on the same element lets go.
@@ -710,6 +713,32 @@ function sameAttrs(
     countB++
   }
   return countA === countB
+}
+
+function readAuthored(
+  el: HTMLElement,
+  attrs: Record<string, string | undefined>
+) {
+  let authored: [string, string | null][] | undefined
+  yieldToAuthor(attrs, (name) => {
+    ;(authored ??= []).push([name, el.getAttribute(name)])
+    return false
+  })
+  return authored
+}
+
+// An author can write or remove a name, like `aria-label`, at any time, and
+// the same render then gives way to it or puts the part's own back.
+function sameAuthored(part: Part) {
+  if (!part.authored) {
+    return true
+  }
+  for (const [name, value] of part.authored) {
+    if (part.el.getAttribute(name) !== value) {
+      return false
+    }
+  }
+  return true
 }
 
 // Owners whose options come from their surroundings, like a toggle's toolbar
@@ -1890,7 +1919,7 @@ function defineRootElement<P extends Primitive>(
         if (inner?.dataSlot) {
           attrs = { ...attrs, "data-slot": inner.dataSlot }
         }
-        if (sameAttrs(part.lastAttrs, attrs)) {
+        if (sameAttrs(part.lastAttrs, attrs) && sameAuthored(part)) {
           return
         }
         part.lastAttrs = attrs
@@ -1900,6 +1929,7 @@ function defineRootElement<P extends Primitive>(
         this.#applying.add(part)
         try {
           applyAttrs(part.el, attrs, this.#channel)
+          part.authored = readAuthored(part.el, attrs)
         } finally {
           this.#rendering = rendering
           this.#applying.delete(part)
