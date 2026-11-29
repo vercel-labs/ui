@@ -319,18 +319,21 @@ function usePrimitive<P extends Primitive>(
   // mounts, since a server never mounts or unmounts it: a module-level
   // controller would stay attached to one request's instance.
   noteEarlyText()
-  let latest!: OptionsOf<P> & { id: string }
-  let made: ReturnType<P> | undefined
+  let instance!: ReturnType<P>
   watchEffect(() => {
-    latest = snapshot({ ...options(), id })
-    made?.setOptions(latest)
+    const latest = snapshot({ ...options(), id })
+    if (instance) {
+      instance.setOptions(latest)
+      return
+    }
+    instance = unwatched(() => primitive(latest)) as ReturnType<P>
+    // Made from these options, it has the state they make, but for what it
+    // derives from them, like a group's value put in order. Previewing them
+    // here also reads what they hold, so an object changed in place is heard.
+    if (instance.preview(latest)) {
+      instance.setOptions(latest)
+    }
   })
-  const instance = (made = unwatched(() => primitive(latest)) as ReturnType<P>)
-  // Made from these options, it has the state they make, but for what it
-  // derives from them, like a group's value put in order.
-  if (instance.preview(latest)) {
-    instance.setOptions(latest)
-  }
   onMounted(() => keep(instance))
   let version: ShallowRef<number> | undefined
   let unsubscribeVersion: (() => void) | undefined
