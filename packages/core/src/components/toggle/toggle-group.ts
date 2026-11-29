@@ -97,7 +97,8 @@ type ToggleGroupOptions<T extends string = string> = {
   multiple?: boolean
   /**
    * Whether the pressed toggle can be unpressed when only one may be pressed.
-   * With `false`, one toggle stays pressed once any is. Ignored with `multiple`.
+   * With `false`, one toggle stays pressed once any is, though `setValue([])`
+   * still clears it. Ignored with `multiple`.
    * @defaultValue true
    */
   deselectable?: boolean
