@@ -2115,26 +2115,31 @@ function createAgent(
 
   // Waits while a component's work runs, like a button's or a form's save, 15 seconds at most.
   // An item's work, like a menu item's action, is pending and fails by its key.
-  async function settle(instance: PrimitiveInstance | undefined, key?: string) {
-    const state = () =>
-      (instance?.get() ?? {}) as { pending?: unknown; error?: unknown }
-    const pending = () => {
-      const { pending } = state()
-      return key === undefined
-        ? pending === true
-        : Array.isArray(pending) && pending.includes(key)
-    }
+  async function settle(
+    owners: { instance: PrimitiveInstance | undefined; key?: string }[]
+  ) {
+    const work = () =>
+      owners.map(({ instance, key }) => {
+        const { pending, error } = (instance?.get() ?? {}) as {
+          pending?: unknown
+          error?: unknown
+        }
+        if (key === undefined) {
+          return { pending: pending === true, error }
+        }
+        const failed = error as { key?: unknown; reason?: unknown } | null
+        return {
+          pending: Array.isArray(pending) && pending.includes(key),
+          error: failed?.key === key ? failed.reason : undefined,
+        }
+      })
+    const pending = () => work().some((owner) => owner.pending)
     for (let waited = 0; pending() && waited < 15000; waited += 50) {
       await new Promise((resolve) => setTimeout(resolve, 50))
     }
-    const { error } = state()
-    if (key === undefined) {
-      return { pending: pending(), error }
-    }
-    const failed = error as { key?: unknown; reason?: unknown } | null
     return {
       pending: pending(),
-      error: failed?.key === key ? failed.reason : undefined,
+      error: work().find((owner) => owner.error != null)?.error,
     }
   }
 
@@ -2915,7 +2920,7 @@ function createAgent(
     await frames()
     if (!press) {
       // A component's own work, like a button's action, finishes before the step does.
-      const settled = await settle(instance)
+      const settled = await settle([{ instance }])
       ended = true
       const failed =
         rejected ??
@@ -3035,21 +3040,21 @@ function createAgent(
       ? `${press.pressed}, after opening ${entry.ref}`
       : press.pressed
     // A button's or an item's action finishes before the step does, and a failed one fails the step.
-    const owners = [...entries.values()]
-      .map((entry) => entry.instance.deref())
-      .flatMap((found) =>
-        found
-          ? bound(found)
-              .filter((part) => part.el === press.button)
-              .map((part) => ({ found, part }))
-          : []
-      )
-    const owner =
-      owners.find(({ part }) => part.slot === "root") ??
-      owners.find(({ part }) => part.key)
     const settled = await settle(
-      owner?.found,
-      owner && owner.part.slot !== "root" ? owner.part.key : undefined
+      [...entries.values()].flatMap((entry) => {
+        const instance = entry.instance.deref()
+        return instance
+          ? bound(instance)
+              .filter(
+                (part) =>
+                  part.el === press.button && (part.slot === "root" || part.key)
+              )
+              .map((part) => ({
+                instance,
+                key: part.slot === "root" ? undefined : part.key,
+              }))
+          : []
+      })
     )
     ended = true
     if (settled.error != null) {

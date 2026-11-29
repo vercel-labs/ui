@@ -3,6 +3,7 @@ import * as React from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, expect, test } from "vitest"
 import { createAgent } from "../src/agent"
+import { Button } from "../src/button"
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "../src/menu"
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -34,15 +35,18 @@ const later = (fails: boolean) => () =>
 const Actions = ({
   on,
   fails,
+  button = false,
 }: {
   on: "onSelect" | "onAction"
   fails: boolean
+  button?: boolean
 }) => (
   <Menu onAction={on === "onAction" ? later(fails) : undefined}>
     <MenuTrigger>Actions</MenuTrigger>
     <MenuContent>
       <MenuItem
         value="duplicate"
+        render={button ? <Button /> : undefined}
         onSelect={on === "onSelect" ? later(fails) : undefined}
       >
         Duplicate
@@ -75,3 +79,10 @@ test.each(["onSelect", "onAction"] as const)(
     expect(document.querySelector("[role=menu]")).toBeNull()
   }
 )
+
+test("pressing a menu item rendered as a Button fails the step when its action rejects", async () => {
+  await render(<Actions on="onSelect" fails button />)
+  const result = await press()
+  expect(result.ok).toBe(false)
+  expect(result.error?.message).toMatch(/its action failed: Server said no/)
+})
