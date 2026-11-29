@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test } from "vitest"
+import { fileInput } from "../src/components/file-input/file-input"
 import { input } from "../src/components/input/input"
 import { menubar } from "../src/components/menubar/menubar"
 import { numberInput } from "../src/components/number-input/number-input"
 import { popover } from "../src/components/popover/popover"
 import { bind } from "../src/foundation/kernel/part"
 import { createAgent } from "../src/page/agent/agent"
+import { mount } from "../src/testing"
 
 let cleanups: (() => void)[] = []
 
@@ -83,6 +85,26 @@ test("a clear of an empty field passes", async () => {
     steps: [{ ref: "Note", action: "clear" }],
   })
   expect(outcome.ok).toBe(true)
+})
+
+test("a clear of files the app cancels fails", async () => {
+  const view = mount(
+    fileInput,
+    {
+      defaultValue: [new File(["a"], "a.pdf")],
+      announcement: () => null,
+      onValueChange: refusesAgents,
+    },
+    `<root aria-label="Resume"><trigger>Browse Files</trigger></root>`
+  )
+  const outcome = await createAgent().act({
+    steps: [{ ref: "Resume", action: "clear" }],
+  })
+  expect(outcome.error?.message).toMatch(
+    /clear on Resume \(c\d+\) didn't take\./
+  )
+  expect(view.api.getValue()).toHaveLength(1)
+  view.unmount()
 })
 
 test("a close the app cancels fails, and a close of a closed popover passes", async () => {

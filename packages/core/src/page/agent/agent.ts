@@ -2847,8 +2847,9 @@ function createAgent(
           !entry.secret &&
           !!setKey &&
           setKey in state &&
-          isPlain(state[setKey]) &&
           isPlain(goal!.value) &&
+          // Nothing compares with any value, like a clear with a file input's files.
+          (isEmpty(goal!.value) || isPlain(state[setKey])) &&
           !differs(was, state[setKey]) &&
           !sameValue(state[setKey], goal!.value)
         )
@@ -2885,8 +2886,9 @@ function createAgent(
               (value - (typeof min === "number" ? min : 0)) / (step as number)
             return Math.abs(along - Math.round(along)) > 1e-9
           })
+        const held = state[setKey!]
         throw new Error(
-          `${action} on ${entry.label ?? entry.component} (${entry.ref}) didn't take: it is still ${JSON.stringify(redact(entry, state[setKey!]) ?? null)}${off ? `, and ${steps}` : ""}.`
+          `${action} on ${entry.label ?? entry.component} (${entry.ref}) didn't take${isPlain(held) ? `: it is still ${JSON.stringify(redact(entry, held) ?? null)}` : ""}${off ? `, and ${steps}` : ""}.`
         )
       }
       // A number the component moved, like a slider's to its nearest step, isn't the one asked for.
