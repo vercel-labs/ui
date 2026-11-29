@@ -326,6 +326,11 @@ function usePrimitive<P extends Primitive>(
     made?.setOptions(latest)
   })
   const instance = (made = unwatched(() => primitive(latest)) as ReturnType<P>)
+  // Made from these options, it has the state they make, but for what it
+  // derives from them, like a group's value put in order.
+  if (instance.preview(latest)) {
+    instance.setOptions(latest)
+  }
   onMounted(() => keep(instance))
   let version: ShallowRef<number> | undefined
   let unsubscribeVersion: (() => void) | undefined
