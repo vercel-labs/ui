@@ -1,20 +1,42 @@
 import type { Primitive, PropsOf, SlotName } from "@ui-sdk/core"
 import { portalTarget } from "@ui-sdk/core/renderer"
-import { Portal, type JSX } from "@solidjs/web"
-import { createContext, createMemo, Show, useContext } from "solid-js"
-import { usePart, type PrimitiveHandle } from "./use-primitive"
+import { isServer, Portal, type JSX } from "@solidjs/web"
+import {
+  createContext,
+  createMemo,
+  isHydrating,
+  Show,
+  useContext,
+} from "solid-js"
+import { mayHaveProp, usePart, type PrimitiveHandle } from "./use-primitive"
 
 // Where a popup renders: an element or fragment, or nothing to render in place.
 type PopupContainer = Element | DocumentFragment | null | undefined
 
+const noContainer: () => PopupContainer = () => undefined
+
 // The container the nearest popup above renders into. Popups inside it render
 // there too, like a menu inside a portaled popover, unless they name their own.
-const InheritedContainer = createContext<() => PopupContainer>(() => undefined)
+const InheritedContainer = createContext<() => PopupContainer>(noContainer)
 
 // A getter for a popup's container: its own, else the one the popup around it renders into.
 function usePopupContainer(own: () => PopupContainer) {
   const inherited = useContext(InheritedContainer)
+  if (own === noContainer) {
+    return inherited
+  }
   return () => own() ?? inherited()
+}
+
+function resolvePopupContainer(
+  props: { container?: PopupContainer },
+  fromRoot: () => PopupContainer
+) {
+  return usePopupContainer(
+    mayHaveProp(props, "container", true)
+      ? () => props.container ?? fromRoot()
+      : fromRoot
+  )
 }
 
 // Renders a popup in place, in the top layer, or into its container. Without
@@ -24,6 +46,15 @@ function renderPopup(
   container: () => PopupContainer,
   inline?: () => boolean | undefined
 ) {
+  if (
+    !isServer &&
+    !isHydrating() &&
+    container === noContainer &&
+    !inline &&
+    portalTarget(undefined) == null
+  ) {
+    return element()
+  }
   const target = createMemo(() =>
     inline?.() ? null : portalTarget(container())
   )
@@ -73,10 +104,9 @@ function sheetViewport(
   popup: PrimitiveHandle<Primitive>,
   element: () => JSX.Element
 ) {
-  const viewport = popup.slot("viewport")
   return (
     <Show when={popup.present("viewport")} fallback={element()}>
-      <div {...viewport}>{element()}</div>
+      <div {...popup.slot("viewport")}>{element()}</div>
     </Show>
   )
 }
@@ -84,9 +114,11 @@ function sheetViewport(
 export { useControllerEntry, useControllerTarget } from "./controller-target"
 
 export {
+  noContainer,
   type PopupContainer,
   popupPart,
   renderPopup,
+  resolvePopupContainer,
   sheetViewport,
   usePopupContainer,
 }
