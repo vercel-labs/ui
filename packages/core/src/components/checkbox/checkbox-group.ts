@@ -25,6 +25,7 @@ import type {
 } from "../../foundation/kernel/primitive-types"
 import { createChange } from "../../foundation/kernel/input-source"
 import { keepsValueOnReset } from "../../foundation/forms/value"
+import { accessibleName } from "../../foundation/text/accessible-name"
 
 /**
  * The state of a checkbox that controls a group: checked when every value is
@@ -305,6 +306,15 @@ function checkboxGroupApiBody(
     },
     subscribe: store.subscribe,
     internal: {
+      items: () =>
+        all().map((value) => {
+          const child = children.get(value)
+          return {
+            value,
+            label: (child && accessibleName(child.el)) || value,
+            disabled: !!child?.disabled(),
+          }
+        }),
       reset() {
         const { value, defaultValue } = context.options()
         if (keepsValueOnReset(value, defaultValue)) {
@@ -465,7 +475,11 @@ const checkboxGroupPrimitive = /* @__PURE__ */ definePrimitive({
         }),
     }),
   }),
-  agent: { actions: ["setValue", "setAll"] },
+  agent: {
+    actions: ["setValue", "setAll"],
+    closed: true,
+    items: (api) => api.internal.items(),
+  },
 })
 /**
  * The type of `checkboxGroup`.
