@@ -7,6 +7,7 @@ import {
   isHydrating,
   Show,
   useContext,
+  type Context,
 } from "solid-js"
 import { mayHaveProp, usePart, type PrimitiveHandle } from "./use-primitive"
 
@@ -36,6 +37,17 @@ function resolvePopupContainer(
     mayHaveProp(props, "container", true)
       ? () => props.container ?? fromRoot()
       : fromRoot
+  )
+}
+
+// A root without a container still provides one under a root of its kind that
+// names one, so its content does not pick that one up.
+function providesContainer(
+  props: { container?: PopupContainer },
+  context: Context<() => PopupContainer>
+) {
+  return (
+    mayHaveProp(props, "container", true) || useContext(context) !== noContainer
   )
 }
 
@@ -117,6 +129,7 @@ export {
   noContainer,
   type PopupContainer,
   popupPart,
+  providesContainer,
   renderPopup,
   resolvePopupContainer,
   sheetViewport,

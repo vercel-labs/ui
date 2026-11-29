@@ -23,6 +23,7 @@ import {
 import {
   noContainer,
   popupPart,
+  providesContainer,
   resolvePopupContainer,
   useControllerEntry,
   useControllerTarget,
@@ -97,7 +98,7 @@ function createDialogParts(
     if (mayHaveProp(props, "controller")) {
       useControllerEntry(() => props.controller, dialog)
     }
-    const hasContainer = mayHaveProp(props, "container", true)
+    const hasContainer = providesContainer(props, ContainerContext)
     return providePrimitive(dialog, () => (
       <Context value={dialog}>
         {hasContainer ? (

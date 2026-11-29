@@ -41,6 +41,7 @@ import { ListItems, type ListParts } from "./list-items"
 import { markSegments, textToMark } from "./list-text"
 import {
   noContainer,
+  providesContainer,
   renderPopup,
   resolvePopupContainer,
   sheetViewport,
@@ -156,13 +157,20 @@ const Select = /* @__PURE__ */ rootScope(function Select<
     )
   }
   const hasData = mayHaveProp(props, "items")
-  const hasContainer = mayHaveProp(props, "container", true)
+  const hasContainer = providesContainer(props, ContainerContext)
+  const outerContent = useContext(OwnContentContext)
   const body = () =>
     providePrimitive(select, () => {
       if (!hasData) {
         return (
           <>
-            {props.children}
+            {outerContent ? (
+              <OwnContentContext value={null}>
+                {props.children}
+              </OwnContentContext>
+            ) : (
+              props.children
+            )}
             {formInputs(select, props)}
           </>
         )

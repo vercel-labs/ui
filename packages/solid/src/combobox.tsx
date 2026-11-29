@@ -49,6 +49,7 @@ import { ListItems, type ListParts } from "./list-items"
 import { markSegments, textToMark } from "./list-text"
 import {
   noContainer,
+  providesContainer,
   renderPopup,
   resolvePopupContainer,
   sheetViewport,
@@ -159,15 +160,22 @@ const Combobox = /* @__PURE__ */ rootScope(function Combobox<
     )
   }
   const hasData = mayHaveProp(props, "items")
-  const hasContainer = mayHaveProp(props, "container", true)
+  const hasContainer = providesContainer(props, ContainerContext)
   const [header, setHeader] = createSignal<HTMLElement | null>(null)
+  const outerContent = useContext(OwnContentContext)
   const body = () => (
     <SheetHeaderContext value={[header, (el) => setHeader(el)]}>
       {providePrimitive(combobox, () => {
         if (!hasData) {
           return (
             <>
-              {props.children}
+              {outerContent ? (
+                <OwnContentContext value={null}>
+                  {props.children}
+                </OwnContentContext>
+              ) : (
+                props.children
+              )}
               {formInputs(combobox, props)}
             </>
           )
