@@ -81,3 +81,15 @@ test.each([
     })
   }
 )
+
+test('an agent\'s setValue on a radio group takes "" when an item has it', async () => {
+  expect(
+    await setValue(
+      <RadioGroup aria-label="View" defaultValue="list">
+        <Radio value="list" aria-label="List" />
+        <Radio value="" aria-label="Any" />
+      </RadioGroup>,
+      ""
+    )
+  ).toEqual({ ok: true, checked: ["false", "true"] })
+})

@@ -2507,7 +2507,13 @@ function createAgent(
       // A value by its item's label, like "Germany (Frankfurt)" or an accordion's "Email", so the agent needn't look up the value first.
       // Empty text names no item of a closed list either, unless one's value is "".
       const label =
-        typeof args[0] === "string" && (args[0] !== "" || closed)
+        typeof args[0] === "string" &&
+        (args[0] !== "" ||
+          (closed &&
+            !bound(instance).some(
+              (part) =>
+                (part.props as { value?: unknown } | undefined)?.value === ""
+            )))
           ? fold(args[0])
           : undefined
       const values = new Map<object, unknown>()
