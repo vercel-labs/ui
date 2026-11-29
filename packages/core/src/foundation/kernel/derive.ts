@@ -140,4 +140,8 @@ function withDerived<State extends object>(
   return (hasKeys ? result : undefined) as Partial<State> | undefined
 }
 
-export { deriveFromOptions, deriveState, withDerived }
+// Whether the store derives any state, so its first options can make state
+// the store doesn't start with, like a value put in order.
+const derives = (store: object) => derivations.has(store)
+
+export { deriveFromOptions, derives, deriveState, withDerived }

@@ -10,7 +10,7 @@ import {
   warnMissing,
 } from "#dev"
 import { connectController } from "./controller"
-import { withDerived } from "./derive"
+import { derives, withDerived } from "./derive"
 import { withSource, type ChangeSource } from "./details"
 import {
   discard,
@@ -371,6 +371,9 @@ function definePrimitive<
             return { ...current, ...synced } as State
           }
         }
+      },
+      get derives() {
+        return derives(store)
       },
       // Runs `read` with `get()` returning `state`, and the api reading the
       // parts in `around` with the props given there, so a framework that

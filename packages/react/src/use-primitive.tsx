@@ -185,7 +185,12 @@ function usePrimitive<P extends Primitive>(
   // StrictMode's second initializer call, which React throws away, never does.
   const [instance, setInstance] = React.useState(() => {
     const made = create()
-    initialOptions.set(made, options)
+    // Made from these options, it has the state they make, but for what it
+    // derives from them, like a group's value put in order. That renders as
+    // a preview and is handed over like any later options.
+    if (!made.derives || !made.preview({ ...options, id })) {
+      initialOptions.set(made, options)
+    }
     return made
   })
   React.useLayoutEffect(() => keep(instance), [instance])
