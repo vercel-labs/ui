@@ -340,6 +340,10 @@ function withoutPartProps(props: Record<string, unknown>) {
       result[key] = props[key]
     }
   }
+  // Attachments are keyed by symbols, which `for...in` leaves out.
+  for (const key of Object.getOwnPropertySymbols(props)) {
+    result[key] = (props as SlotAttributes)[key]
+  }
   return result
 }
 
@@ -441,9 +445,12 @@ function useHandlePart<P extends Primitive, S extends SlotName<P>>(
       }
       // Presence may read live state, so it is checked on every change.
       const present = isPresent(current)
+      // Read before a popup moves below, which can render the part and so
+      // replace `shown`.
+      const wasPresent = shown.present
       // Back in its block before Svelte removes it. The core can notify again
       // before Svelte renders, so each removal is waited for once.
-      if (!present && shown.present) {
+      if (!present && wasPresent) {
         restore()
         restored = bound
         if (portal && bound && !removed) {
@@ -472,7 +479,7 @@ function useHandlePart<P extends Primitive, S extends SlotName<P>>(
         }
         removed = undefined
       }
-      if (present !== shown.present) {
+      if (present !== wasPresent) {
         presentTick++
         tick++
         return
