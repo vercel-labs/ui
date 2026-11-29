@@ -17,9 +17,6 @@ function prototypeValue(el: TextControl) {
   return Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value")!
 }
 
-// Runs once a form reset has put every control back, unless it was canceled.
-// The reset event fires before the controls reset, and when the user pressed
-// the button, microtasks run in between, so this waits a task.
 // An element still in a template's inert document, before it's in the page,
 // listens on the page's document, where its form will be.
 function pageDocument(el: Element) {
@@ -27,6 +24,9 @@ function pageDocument(el: Element) {
   return doc.defaultView ? doc : (globalThis.document ?? doc)
 }
 
+// Runs once a form reset has put every control back, unless it was canceled.
+// The reset event fires before the controls reset, and when the user pressed
+// the button, microtasks run in between, so this waits a task.
 function afterReset(event: Event, run: () => void) {
   setTimeout(() => {
     if (!event.defaultPrevented) {
