@@ -533,6 +533,8 @@ function createListboxEngine(
   const asked = new Map<string, ItemMeta>()
   // Items placed by `index` (virtualized), whose listing carries the list size.
   const indexed = new Set<string>()
+  // Items that last rendered hidden, like one asked before its text was read.
+  const hid = new Set<string>()
 
   // Whether an item shows for the current query. Data items that don't aren't rendered.
   const shows = (key: string, meta: ItemMeta) =>
@@ -545,7 +547,13 @@ function createListboxEngine(
     } else if (indexed.size) {
       indexed.delete(key)
     }
-    return shows(key, meta)
+    const shown = shows(key, meta)
+    if (!shown) {
+      hid.add(key)
+    } else if (hid.size) {
+      hid.delete(key)
+    }
+    return shown
   }
 
   // Whether a composed item matches the query. Its label comes from its props
@@ -1070,7 +1078,8 @@ function createListboxEngine(
     // Empty entries are omitted so unchanged items stay absent.
     listing(
       more?: (key: string, value: unknown) => string,
-      selectedKeys?: readonly string[]
+      selectedKeys?: readonly string[],
+      previous?: Readonly<Record<string, string>>
     ) {
       // Without a query every item shows. With one, the list already filtered
       // the items in the page for the highlight, so only items that aren't,
@@ -1131,7 +1140,12 @@ function createListboxEngine(
         if (more) {
           entry += more(key, meta.value)
         }
-        if (entry) {
+        // An item that rendered hidden and matches now, with no entry to
+        // drop, hears through an empty one.
+        if (
+          entry ||
+          (hid.size && hid.delete(key) && typeof previous?.[key] !== "string")
+        ) {
           listing[key] = entry
         }
       }

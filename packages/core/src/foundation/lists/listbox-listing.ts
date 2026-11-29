@@ -41,7 +41,8 @@ function keepListing<State extends { listing: Listing }>(
       if (!last || !sameValue(inputs, last.inputs)) {
         const next = listbox.listing(
           selection?.entry,
-          selection?.selectedKeys?.()
+          selection?.selectedKeys?.(),
+          state.listing
         )
         last = {
           inputs,
