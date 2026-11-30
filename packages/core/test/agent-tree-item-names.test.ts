@@ -1,0 +1,83 @@
+// @vitest-environment jsdom
+import { afterEach, expect, test } from "vitest"
+import { tree } from "../src/components/tree/tree"
+import { waterfall } from "../src/components/waterfall/waterfall"
+import { bind } from "../src/foundation/kernel/part"
+import { createAgent } from "../src/page/agent/agent"
+
+let cleanups: (() => void)[] = []
+
+afterEach(() => {
+  cleanups.forEach((cleanup) => cleanup())
+  cleanups = []
+  document.body.innerHTML = ""
+})
+
+function mount(root: Parameters<typeof bind>[0], destroy: () => void) {
+  const el = document.body.appendChild(document.createElement("div"))
+  el.setAttribute("aria-label", "Files")
+  cleanups.push(bind(root, el), destroy)
+}
+
+function mountTree() {
+  const instance = tree({
+    id: "files",
+    checkable: true,
+    items: [
+      {
+        value: "src",
+        label: "Source",
+        children: [{ value: "page", label: "Page" }],
+      },
+      { value: "readme", label: "Readme" },
+    ],
+  })
+  mount(instance.part("root"), () => instance.destroy())
+  return instance
+}
+
+function mountWaterfall() {
+  const instance = waterfall({
+    id: "trace",
+    items: [
+      {
+        value: "src",
+        label: "Source",
+        start: 0,
+        duration: 900,
+        children: [{ value: "page", label: "Page", start: 0, duration: 240 }],
+      },
+    ],
+  })
+  mount(instance.part("root"), () => instance.destroy())
+  return instance
+}
+
+const run = (action: string, value: unknown) =>
+  createAgent().act({ steps: [{ ref: "Files", action, args: [value] }] })
+
+test.each([
+  ["tree", "setExpanded", "expanded"],
+  ["tree", "setChecked", "checked"],
+  ["waterfall", "setExpanded", "expanded"],
+] as const)("%s %s takes an item's label", async (kind, action, key) => {
+  for (const value of ["Source", ["Source"]]) {
+    const instance = kind === "tree" ? mountTree() : mountWaterfall()
+    expect((await run(action, value)).ok).toBe(true)
+    expect((instance.get() as Record<string, unknown>)[key]).toEqual(["src"])
+    cleanups.forEach((cleanup) => cleanup())
+    cleanups = []
+  }
+})
+
+test.each([
+  ["tree", "setExpanded", "expanded"],
+  ["tree", "setChecked", "checked"],
+  ["waterfall", "setExpanded", "expanded"],
+] as const)("%s %s refuses a name no item has", async (kind, action, key) => {
+  const instance = kind === "tree" ? mountTree() : mountWaterfall()
+  const outcome = await run(action, ["nope"])
+  expect(outcome.ok).toBe(false)
+  expect(outcome.error?.message).toMatch(/No item "nope" in Files/)
+  expect((instance.get() as Record<string, unknown>)[key]).toEqual([])
+})
