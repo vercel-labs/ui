@@ -12,14 +12,18 @@ const versions = new Map()
 for (const name of readdirSync(path.join(root, "packages"))) {
   const file = path.join(root, "packages", name, "package.json")
   const manifest = JSON.parse(readFileSync(file, "utf8"))
-  if (!manifest.private) versions.set(manifest.name, manifest.version)
+  if (!manifest.private) {
+    versions.set(manifest.name, manifest.version)
+  }
 }
 
 const tarballs = readdirSync(dir, { recursive: true })
   .filter((file) => file.endsWith(".tgz"))
   .map((file) => path.join(dir, file))
 const errors = []
-if (tarballs.length === 0) errors.push(`No tarballs in ${dir}.`)
+if (tarballs.length === 0) {
+  errors.push(`No tarballs in ${dir}.`)
+}
 
 const workspaceOnly = /^(workspace|catalog|link|file|portal):/
 const fields = ["dependencies", "peerDependencies", "optionalDependencies"]
@@ -54,7 +58,9 @@ for (const tarball of tarballs) {
 }
 
 if (errors.length > 0) {
-  for (const error of errors) console.error(`error: ${error}`)
+  for (const error of errors) {
+    console.error(`error: ${error}`)
+  }
   process.exit(1)
 }
 console.log(`${tarballs.length} tarballs checked.`)
