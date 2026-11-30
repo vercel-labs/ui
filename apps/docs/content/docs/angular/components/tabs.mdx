@@ -242,7 +242,7 @@ Give it `followHover` and it follows the tab under the pointer instead, then goe
 
 ## Keep Mounted
 
-A panel stays in the page while another tab is selected, hidden, so local state such as a draft is still there when you come back. To remove a panel from the page while it isn't shown, use the `*` form and pass its value: `<div *uiTabsPanel="'reply'">`.
+A panel stays in the page while another tab is selected, hidden, so local state such as a draft is still there when you come back. To remove a panel from the page while it isn't shown, use the `*` form and pass its value: `<div *uiTabsPanel="'reply'">`. When an agent selects another tab, the panel a person was on stays in the page, hidden, in that form too, so a draft they typed there isn't lost. It leaves once a person selects that tab and leaves it.
 
 <ComponentExample
   name="tabs/keep-mounted"

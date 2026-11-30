@@ -100,18 +100,21 @@ import {
   Menu,
   MenuContent,
   type MenuData,
+  MenuItems,
   MenuTrigger,
 } from "@ui-sdk/angular/menu"
 import { Menubar } from "@ui-sdk/angular/menubar"
 
 @Component({
   selector: "app-example",
-  imports: [Menu, MenuContent, MenuTrigger, Menubar],
+  imports: [Menu, MenuContent, MenuItems, MenuTrigger, Menubar],
   template: `
     <div uiMenubar>
       <ng-container uiMenu [items]="file" (action)="run($event.value)">
         <button uiMenuTrigger>File</button>
-        <div *uiMenuContent></div>
+        <div *uiMenuContent>
+          <div uiMenuItems></div>
+        </div>
       </ng-container>
     </div>
   `,

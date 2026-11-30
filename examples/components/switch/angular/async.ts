@@ -34,7 +34,7 @@ class Example {
   readonly saving = signal(false)
 
   onCheckedChange(change: SwitchCheckedChange) {
-    if (change.reason === "imperative") {
+    if (change.reason === "imperative" && change.source !== "agent") {
       return
     }
     change.cancel()

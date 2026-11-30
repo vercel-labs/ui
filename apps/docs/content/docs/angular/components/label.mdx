@@ -54,17 +54,23 @@ import { Directive } from "@angular/core"
 import { label } from "@ui-sdk/core/label"
 import { usePart, usePrimitive } from "@ui-sdk/angular/primitive"
 
-export {}
+@Directive({ selector: "[appCaption]" })
+class Caption {
+  readonly handle = usePrimitive(label, () => ({}))
+  readonly state = usePart(this.handle, "root").state
+}
+
+export { Caption }
 ```
 
 ```ts
 import { Component } from "@angular/core"
-import {} from "./caption"
+import { Caption } from "./caption"
 
 @Component({
   selector: "app-caption-example",
-  imports: [],
-  template: ` <div uiCaption for="plan">Plan</div> `,
+  imports: [Caption],
+  template: ` <label appCaption for="plan">Plan</label> `,
 })
 export class CaptionExample {}
 ```

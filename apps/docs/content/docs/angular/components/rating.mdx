@@ -151,19 +151,27 @@ Set `max` for the number of stars, and `loop` to let the arrow keys wrap from th
 
 ```ts
 import { Component } from "@angular/core"
-import { Rating } from "@ui-sdk/angular/rating"
+import { LucideStar } from "@lucide/angular"
+import { Rating, RatingItem } from "@ui-sdk/angular/rating"
 
 @Component({
   selector: "app-example",
-  imports: [Rating],
+  imports: [Rating, RatingItem, LucideStar],
   template: `
     <div
       uiRating
+      #rating="uiRating"
       aria-label="Difficulty"
       [max]="10"
       loop
       [getValueLabel]="getValueLabel"
-    ></div>
+    >
+      @for (index of rating.items(); track index) {
+        <span uiRatingItem [index]="index">
+          <svg lucideStar></svg>
+        </span>
+      }
+    </div>
   `,
 })
 class Example {

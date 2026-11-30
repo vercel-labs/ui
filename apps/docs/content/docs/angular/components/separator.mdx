@@ -45,21 +45,30 @@ export { Example }
 `@ui-sdk/angular/separator` comes with a ready-made Separator. If you'd like to build your own, with your own name, start from the `separator` primitive in `@ui-sdk/core`:
 
 ```ts title="divider.ts"
-import { Directive } from "@angular/core"
+import { Directive, input } from "@angular/core"
 import { separator } from "@ui-sdk/core/separator"
 import { usePart, usePrimitive } from "@ui-sdk/angular/primitive"
 
-export {}
+@Directive({ selector: "[appDivider]" })
+class Divider {
+  readonly orientation = input<"horizontal" | "vertical">()
+  readonly handle = usePrimitive(separator, () => ({
+    orientation: this.orientation(),
+  }))
+  readonly state = usePart(this.handle, "root").state
+}
+
+export { Divider }
 ```
 
 ```ts
 import { Component } from "@angular/core"
-import {} from "./divider"
+import { Divider } from "./divider"
 
 @Component({
   selector: "app-divider-example",
-  imports: [],
-  template: ` <div uiDivider orientation="vertical"></div> `,
+  imports: [Divider],
+  template: ` <div appDivider orientation="vertical"></div> `,
 })
 export class DividerExample {}
 ```
