@@ -91,14 +91,26 @@ test.each([
   ["waterfall", "expand", ["src"], waterfall],
   ["resizable", "collapse", 1, panels],
   ["resizable", "collapse", 5, panels],
+  ["resizable", "expand", 5, panels],
+  ["resizable", "expand", "nope", panels],
 ] as const)("%s %s %j fails", async (kind, action, value, element) => {
   await render(element)
   expect((await run(action, value)).ok).toBe(false)
-  if (kind === "tree") expect(files.getExpanded()).toEqual([])
-  if (kind === "waterfall") expect(trace.getExpanded()).toEqual([])
+  if (kind === "tree") {
+    expect(files.getExpanded()).toEqual([])
+  }
+  if (kind === "waterfall") {
+    expect(trace.getExpanded()).toEqual([])
+  }
 })
 
-test("a collapse of a collapsed tree item passes", async () => {
-  await render(tree)
-  expect((await run("collapse", "Source")).ok).toBe(true)
-})
+test.each([
+  ["tree", "collapse", "Source", tree],
+  ["resizable", "expand", 0, panels],
+] as const)(
+  "%s %s %j where it already is passes",
+  async (_, action, value, element) => {
+    await render(element)
+    expect((await run(action, value)).ok).toBe(true)
+  }
+)

@@ -3092,11 +3092,23 @@ function createAgent(
         isExpanded?: (value: unknown) => boolean
         isCollapsed?: (value: unknown) => boolean
       }
+      // A panel the group doesn't have is neither, so either fails.
+      const has = (panel: unknown) => {
+        const { ids = [] } = instance.get() as { ids?: unknown[] }
+        return typeof panel === "number"
+          ? Number.isInteger(panel) && panel >= 0 && panel < ids.length
+          : ids.includes(panel)
+      }
       const expanded =
-        result === false && /^(expand|collapse)$/.test(action)
-          ? (checks.isExpanded?.(args[0]) ??
-            (checks.isCollapsed && !checks.isCollapsed(args[0])))
-          : undefined
+        result !== false || !/^(expand|collapse)$/.test(action)
+          ? undefined
+          : checks.isExpanded
+            ? checks.isExpanded(args[0])
+            : checks.isCollapsed
+              ? has(args[0])
+                ? !checks.isCollapsed(args[0])
+                : null
+              : undefined
       const stuck = expanded !== undefined && expanded !== (action === "expand")
       // A private component says nothing of what it holds, not even that it stayed.
       if (
