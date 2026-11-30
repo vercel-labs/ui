@@ -81,3 +81,16 @@ test.each([
   expect(outcome.error?.message).toMatch(/No item "nope" in Files/)
   expect((instance.get() as Record<string, unknown>)[key]).toEqual([])
 })
+
+test("a set keeps a name it already holds that no item has now", async () => {
+  const instance = tree({
+    id: "files",
+    checkable: true,
+    defaultChecked: ["gone"],
+    items: [{ value: "readme", label: "Readme" }],
+  })
+  mount(instance.part("root"), () => instance.destroy())
+  const outcome = await run("setChecked", ["gone", "Readme"])
+  expect(outcome.ok).toBe(true)
+  expect(instance.get().checked).toEqual(["gone", "readme"])
+})

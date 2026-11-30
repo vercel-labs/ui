@@ -2765,9 +2765,16 @@ function createAgent(
         for (const item of items) {
           known.add(item.value)
         }
+        // An item the set already holds stays, like a checked file the list no longer shows.
+        const kept = (value: unknown) =>
+          action === "setValue"
+            ? holds(value)
+            : [state[listKey!]]
+                .flat()
+                .some((held) => held != null && key(held) === key(value))
         const unknown = (Array.isArray(args[0]) ? args[0] : [args[0]]).find(
           (value) =>
-            !known.has(key(value)) && !holds(value) && !elementOf?.(key(value))
+            !known.has(key(value)) && !kept(value) && !elementOf?.(key(value))
         )
         // A tree built from its children knows only the items on the page, not
         // one in a collapsed branch, so only data tells a name its set lacks.
