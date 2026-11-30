@@ -844,8 +844,9 @@ function navigationMenuApiBody(
         return close({ reason, event })
       }
       // An item holding only a link, or a value no item has, has no panel to
-      // open. Before the triggers mount, a value waits for them.
-      if (elements(context, "trigger").length && !triggerOf(value)) {
+      // open. Before the menu mounts, a value waits for its triggers.
+      const mounted = element("list") || elements(context, "trigger").length
+      if (mounted && !triggerOf(value)) {
         return false
       }
       return open(value, { reason, event })

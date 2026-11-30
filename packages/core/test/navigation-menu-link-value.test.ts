@@ -65,3 +65,14 @@ test("an agent's press on a top-level link no longer opens its item", async () =
   expect(outcome.ok).toBe(false)
   expect(view.api.getValue()).toBeNull()
 })
+
+test("setValue opens nothing in a menu of links only", () => {
+  const view = mount(
+    navigationMenu,
+    {},
+    `<root aria-label="Main"><list><item value="pricing"><link href="#pricing">Pricing</link></item></list></root>`
+  )
+  mounts.push(view)
+  expect(view.api.setValue("pricing")).toBe(false)
+  expect(view.api.isOpen()).toBe(false)
+})
