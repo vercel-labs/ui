@@ -185,7 +185,7 @@ const internalOf = (instance: PrimitiveInstance) =>
         keyOf?: (value: unknown) => string
         elementOf?: (key: string) => Element | undefined
         allowCustomValue?: () => boolean
-        options?: () => { emptyItems?: unknown }
+        options?: () => { emptyItems?: unknown; disabled?: unknown }
         isBranch?: (key: string) => boolean
       }
     }
@@ -596,7 +596,36 @@ function rootState(parts: Bound[]) {
   return (root ? partState(root) : {}) as Record<string, unknown>
 }
 
-function isComponentDisabled(state: Record<string, unknown>, parts: Bound[]) {
+// A person opens a popup from its triggers, so a closed one whose triggers are all disabled stays
+// closed, and so does a disabled tooltip or hover card.
+function staysClosed(instance: PrimitiveInstance, parts: Bound[]) {
+  if ((instance.get() as { open?: unknown }).open !== false) {
+    return false
+  }
+  if (internalOf(instance)?.options?.().disabled === true) {
+    return true
+  }
+  const triggers = parts.filter((part) =>
+    /^(context-)?trigger$/.test(part.slot)
+  )
+  return (
+    triggers.length > 0 &&
+    triggers.every(
+      (part) =>
+        (part.props as { disabled?: unknown } | undefined)?.disabled === true ||
+        part.el.matches(":disabled")
+    )
+  )
+}
+
+function isComponentDisabled(
+  state: Record<string, unknown>,
+  parts: Bound[],
+  instance: PrimitiveInstance
+) {
+  if (staysClosed(instance, parts)) {
+    return true
+  }
   if (
     state.disabled === true ||
     state.formDisabled === true ||
@@ -1020,7 +1049,7 @@ function describe(entry: Entry, instance: PrimitiveInstance, parts: Bound[]) {
   if (triggers.length) {
     out.buttons = triggers.map(textOrName)
   }
-  if (isComponentDisabled(state, parts)) {
+  if (isComponentDisabled(state, parts, instance)) {
     out.disabled = true
   } else {
     out.actions = actionsOf(entry, api)
@@ -1623,7 +1652,8 @@ function createAgent(
       !found.button &&
       text !== undefined &&
       api.setOpen &&
-      !(instance.get() as { open?: boolean }).open
+      !(instance.get() as { open?: boolean }).open &&
+      !staysClosed(instance, bound(instance))
     ) {
       await beforeOpen()
       opened = true
@@ -1738,7 +1768,11 @@ function createAgent(
       if (
         !entry.agent?.reveals ||
         known?.has(entry.ref) ||
-        isComponentDisabled(instance.get() as Record<string, unknown>, parts)
+        isComponentDisabled(
+          instance.get() as Record<string, unknown>,
+          parts,
+          instance
+        )
       ) {
         return []
       }
@@ -2966,7 +3000,8 @@ function createAgent(
         !press &&
         isComponentDisabled(
           instance.get() as Record<string, unknown>,
-          bound(instance)
+          bound(instance),
+          instance
         )
       ) {
         throw new Error(`${entry.component} ${entry.ref} is disabled now.`)
