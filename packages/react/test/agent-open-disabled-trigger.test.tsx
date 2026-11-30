@@ -5,6 +5,12 @@ import { afterEach, expect, test } from "vitest"
 import { createAgent } from "../src/agent"
 import { AlertDialog, AlertDialogTrigger } from "../src/alert-dialog"
 import { Collapsible, CollapsibleTrigger } from "../src/collapsible"
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxInput,
+  ComboboxTrigger,
+} from "../src/combobox"
 import { Dialog, DialogTrigger } from "../src/dialog"
 import { Drawer, DrawerTrigger } from "../src/drawer"
 import {
@@ -154,4 +160,19 @@ test("a popover beside a disabled trigger still opens from its enabled one", asy
     .snapshot()
     .find((entry) => entry.component === "popover")!
   expect(await step(popover.ref, "setOpen", [true])).toBe(true)
+})
+
+test("a combobox with a disabled trigger still opens from its input", async () => {
+  await render(
+    <Combobox items={["Apple", "Pear"]}>
+      <ComboboxInput aria-label="Fruit" />
+      <ComboboxTrigger disabled aria-label="Show fruit" />
+      <ComboboxContent />
+    </Combobox>
+  )
+  const combobox = agent
+    .snapshot()
+    .find((entry) => entry.component === "combobox")!
+  expect(combobox.disabled).toBeUndefined()
+  expect(await step(combobox.ref, "setOpen", [true])).toBe(true)
 })

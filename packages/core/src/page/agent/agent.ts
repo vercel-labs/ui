@@ -608,7 +608,12 @@ function staysClosed(instance: PrimitiveInstance, parts: Bound[]) {
   const triggers = parts.filter((part) =>
     /^(context-)?trigger$/.test(part.slot)
   )
+  // A field opens it too, like a combobox's input.
+  const typed = parts.some((part) =>
+    part.el.matches("input:read-write, textarea:read-write")
+  )
   return (
+    !typed &&
     triggers.length > 0 &&
     triggers.every(
       (part) =>
