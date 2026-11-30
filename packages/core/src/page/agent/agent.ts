@@ -597,6 +597,18 @@ function rootState(parts: Bound[]) {
   return (root ? partState(root) : {}) as Record<string, unknown>
 }
 
+// Whether a person can type in a field: a text input, or an editor's contenteditable root.
+function isWritable(el: Element) {
+  if (el.matches('[aria-readonly="true"], [aria-disabled="true"]')) {
+    return false
+  }
+  if (el.matches("input, textarea")) {
+    return el.matches(":read-write")
+  }
+  const editable = el.closest("[contenteditable]")
+  return !!editable && editable.getAttribute("contenteditable") !== "false"
+}
+
 function isComponentDisabled(
   state: Record<string, unknown>,
   parts: Bound[],
@@ -623,11 +635,8 @@ function isComponentDisabled(
     part.el.matches("input, textarea, select")
   )
   // A trigger menu writes into its field, which a person can't type in while it's read-only.
-  if (
-    internalOf(instance)
-      ?.editor?.()
-      ?.element?.matches("textarea:read-only, input:read-only")
-  ) {
+  const field = internalOf(instance)?.editor?.()?.element
+  if (field && !isWritable(field)) {
     return true
   }
   return (

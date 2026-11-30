@@ -75,3 +75,47 @@ test.each(
     })
   }
 )
+
+function RichText({ editable }: { editable: boolean }) {
+  const [editor, setEditor] = React.useState<TextEditorAdapter>()
+  return (
+    <TriggerMenu editor={editor} triggers={[{ char: "@", items: [] }]}>
+      <div
+        aria-label="Notes"
+        contentEditable={editable}
+        suppressContentEditableWarning
+        ref={(element) => {
+          if (element && editor?.element !== element) {
+            setEditor({
+              element,
+              textBefore: () => ({ text: "", offset: 0 }),
+              selection: () => ({ start: 0, end: 0 }),
+              rectAt: () => null,
+              replace: () => {
+                element.textContent += "!"
+              },
+              subscribe: () => () => {},
+              composing: () => false,
+            })
+          }
+        }}
+      />
+      <TriggerMenuStatus />
+    </TriggerMenu>
+  )
+}
+
+test.each([
+  [false, true],
+  [true, undefined],
+])(
+  "a trigger menu on an editor with contenteditable=%s reads disabled: %s",
+  async (editable, disabled) => {
+    root = createRoot(document.body.appendChild(document.createElement("div")))
+    await React.act(async () => root!.render(<RichText editable={editable} />))
+    const menu = createAgent()
+      .snapshot()
+      .find((entry) => entry.component === "trigger-menu")
+    expect(menu?.disabled).toBe(disabled)
+  }
+)
