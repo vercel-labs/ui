@@ -58,22 +58,50 @@ test.each(regions)(
   }
 )
 
-test.each(["data-agent-hidden", "data-agent-secret"])(
-  "a legend inside %s names no section",
-  (mark) => {
+// Two buttons of one name, each in a fieldset whose legend `legend` writes.
+function twoFieldsets(legend: (el: HTMLElement, name: string) => void) {
+  for (const name of ["Draft", "Card 4242"]) {
     const fieldset = document.body.appendChild(
       document.createElement("fieldset")
     )
-    const legend = fieldset.appendChild(document.createElement("legend"))
-    legend.setAttribute(mark, "")
-    legend.textContent = "Card 4242"
+    legend(fieldset.appendChild(document.createElement("legend")), name)
     const el = fieldset.appendChild(document.createElement("button"))
     el.textContent = "Delete"
-    const instance = button({ id: "delete" })
+    const instance = button({ id: `delete-${name}` })
     cleanups.push(bind(instance.part("root"), el), () => instance.destroy())
-    const [entry] = createAgent()
-      .snapshot()
-      .filter((each) => each.label === "Delete")
-    expect(entry.section).toBeUndefined()
+  }
+  const agent = createAgent()
+  const sections = agent
+    .snapshot()
+    .filter((entry) => entry.label === "Delete")
+    .map((entry) => entry.section)
+  const found = JSON.stringify(agent.query({ text: "Delete" }))
+  return { sections, found }
+}
+
+test.each(["data-agent-hidden", "data-agent-secret"])(
+  "a legend inside %s names no section",
+  (mark) => {
+    const { sections, found } = twoFieldsets((legend, name) => {
+      legend.textContent = name
+      if (name !== "Draft") {
+        legend.setAttribute(mark, "")
+      }
+    })
+    expect(sections).toEqual(["Draft", undefined])
+    expect(found).not.toContain("4242")
   }
 )
+
+test("a legend names its section without its hidden text", () => {
+  const { sections, found } = twoFieldsets((legend, name) => {
+    legend.textContent = name === "Draft" ? name : "Card "
+    if (name !== "Draft") {
+      const secret = legend.appendChild(document.createElement("span"))
+      secret.setAttribute("data-agent-hidden", "")
+      secret.textContent = "4242"
+    }
+  })
+  expect(sections).toEqual(["Draft", "Card"])
+  expect(found).not.toContain("4242")
+})
