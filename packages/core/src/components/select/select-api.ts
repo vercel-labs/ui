@@ -431,7 +431,7 @@ function selectApiBody(
   // The highlight the search placed last, until the user moves it. It follows
   // the list, like results arriving from a server after typing, and so does a
   // highlight whose item left.
-  let placed: string | null = null
+  let placed: string | null | undefined
   let settling = false
   let highlighted = store.get().highlighted
   let listed = { items: store.get().items, mounts: store.get().mounts }
@@ -441,7 +441,7 @@ function selectApiBody(
       !state.open ||
       (state.highlighted !== highlighted && state.highlighted && !settling)
     ) {
-      placed = null
+      placed = undefined
     }
     highlighted = state.highlighted
     if (state.items === listed.items && state.mounts === listed.mounts) {
@@ -457,7 +457,9 @@ function selectApiBody(
         highlighted !== null &&
         listbox.entries().some((entry) => entry.key === highlighted)
       if (
-        highlighted === null ? placed !== null : !kept || highlighted === placed
+        highlighted === null
+          ? placed !== undefined
+          : !kept || highlighted === placed
       ) {
         highlightFirst()
       }

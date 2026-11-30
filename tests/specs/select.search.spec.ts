@@ -229,6 +229,18 @@ test.describe("searchable select", { tag: "@enhancement" }, () => {
     await expect(trigger(page)).toContainText("Peach")
   })
 
+  test("results that arrive after a search with no matches get the first match highlighted", async ({
+    page,
+  }) => {
+    await openSearch(page)
+    await page.keyboard.type("pea")
+    await expect.poll(() => optionTexts(page)).toEqual([])
+    await changeItems(page, "replaced")
+    await expect.poll(() => optionTexts(page)).toEqual(["Peach"])
+    const id = await option(page, "Peach").getAttribute("id")
+    await expect(search(page)).toHaveAttribute("aria-activedescendant", id!)
+  })
+
   test("a highlight moved with the arrow keys stays when results arrive", async ({
     page,
   }) => {
