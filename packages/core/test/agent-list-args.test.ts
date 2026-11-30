@@ -59,7 +59,7 @@ test("a set of a list whose option reads text still takes the text", async () =>
   const columns = definePrimitive({
     name: "columns",
     options: { widths: split },
-    state: () => ({ widths: [50, 50] }),
+    state: (_options: { widths?: number[] }) => ({ widths: [50, 50] }),
     api: (context) => ({
       setWidths: (widths: number[]) => context.store.set({ widths }),
     }),
