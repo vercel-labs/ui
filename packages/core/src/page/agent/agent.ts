@@ -2574,12 +2574,18 @@ function createAgent(
         args = [[args[0]], ...args.slice(1)]
       }
       // Another set of a list, like a tree's checked items or a command's
-      // pages, takes one value as a list of one, and nothing else that isn't a list.
+      // pages, takes one value as a list of one, and nothing else that isn't
+      // a list. One that reads text itself, like a layout's "60,40", doesn't.
       const listKey =
         action !== "setValue" && /^set[A-Z]/.test(action)
           ? action[3].toLowerCase() + action.slice(4)
           : undefined
-      if (listKey && Array.isArray(state[listKey]) && !Array.isArray(args[0])) {
+      if (
+        listKey &&
+        Array.isArray(state[listKey]) &&
+        !Array.isArray(args[0]) &&
+        typeof entry.options?.[listKey] !== "function"
+      ) {
         if (typeof args[0] !== "string") {
           throw new Error(
             `${action} on ${entry.label ?? entry.component} (${entry.ref}) takes a list, not ${JSON.stringify(args[0]) ?? "nothing"}.`

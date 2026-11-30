@@ -2,6 +2,7 @@
 import { afterEach, expect, test } from "vitest"
 import { tree } from "../src/components/tree/tree"
 import { bind } from "../src/foundation/kernel/part"
+import { definePrimitive } from "../src/foundation/kernel/primitive"
 import { createAgent } from "../src/page/agent/agent"
 
 let cleanups: (() => void)[] = []
@@ -51,4 +52,28 @@ test("a set of a list takes one value as a list of one", async () => {
   })
   expect(outcome.ok).toBe(true)
   expect(instance.get().checked).toEqual(["readme"])
+})
+
+test("a set of a list whose option reads text still takes the text", async () => {
+  const split = (text: string | null) => text?.split(",").map(Number)
+  const columns = definePrimitive({
+    name: "columns",
+    options: { widths: split },
+    state: () => ({ widths: [50, 50] }),
+    api: (context) => ({
+      setWidths: (widths: number[]) => context.store.set({ widths }),
+    }),
+    slots: (slot) => ({
+      root: slot({ attrs: () => ({ role: "group", "aria-label": "Columns" }) }),
+    }),
+    agent: { actions: ["setWidths"] },
+  })
+  const instance = columns({ id: "columns" })
+  const el = document.body.appendChild(document.createElement("div"))
+  cleanups.push(bind(instance.part("root"), el), () => instance.destroy())
+  const outcome = await createAgent().act({
+    steps: [{ ref: "Columns", action: "setWidths", args: ["60,40"] }],
+  })
+  expect(outcome.ok).toBe(true)
+  expect(instance.get().widths).toEqual([60, 40])
 })
