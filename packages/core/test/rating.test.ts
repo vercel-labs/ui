@@ -52,6 +52,14 @@ describe("rating", () => {
     }
   )
 
+  test("setValue takes a third of a star with a step of 1/3", () => {
+    const instance = rating({ id: "r", step: 1 / 3 })
+    expect(instance.api.setValue(0.3333)).toBe(true)
+    expect(instance.api.getValue()).toBe(0.3333)
+    expect(instance.api.setValue(2 / 3)).toBe(true)
+    expect(instance.api.getValue()).toBe(0.6667)
+  })
+
   test("setValue takes a half star with a step of 0.5", () => {
     const instance = rating({ id: "r", step: 0.5 })
     expect(instance.api.setValue(4.5)).toBe(true)

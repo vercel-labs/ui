@@ -248,21 +248,22 @@ function ratingApiBody(
   return {
     ...radio,
     getValue: () => scoreOf(radio.getValue()),
-    // A score no star has, like 4.5 with whole stars, checks no radio and submits nothing.
+    // A score no star has, like 4.5 with whole stars, checks no radio and
+    // submits nothing. One close to a radio's, like 1/3 for 0.3333, is that radio's.
     setValue(value: number | null, details?: RatingChangeOptions) {
+      if (value === null) {
+        return radio.setValue(null, details)
+      }
       const parts = partsPerStar(options().step ?? 1)
+      const score = Number((Math.round(value * parts) / parts).toFixed(4))
       if (
-        value !== null &&
-        !(
-          Number.isFinite(value) &&
-          value >= 0 &&
-          value <= store.get().max &&
-          Math.abs(value * parts - Math.round(value * parts)) < 1e-9
-        )
+        !(Math.abs(score - value) < 1e-4) ||
+        score < 0 ||
+        score > store.get().max
       ) {
         return false
       }
-      return radio.setValue(keyOf(value) ?? null, details)
+      return radio.setValue(keyOf(score) ?? null, details)
     },
     internal: {
       ...radio.internal,
