@@ -2692,7 +2692,7 @@ function createAgent(
             (items.length || data || opens) &&
             closed &&
             action !== "setQuery" &&
-            !holds(args[0])
+            (entry.secret || !holds(args[0]))
           ) {
             throw wrongGuess(
               `No item "${args[0]}" in ${name}. Its items: ${
@@ -2765,13 +2765,15 @@ function createAgent(
         for (const item of items) {
           known.add(item.value)
         }
-        // An item the set already holds stays, like a checked file the list no longer shows.
+        // An item the set already holds stays, like a checked file the list no
+        // longer shows. A secret one's set isn't the agent's to test names against.
         const kept = (value: unknown) =>
-          action === "setValue"
+          !entry.secret &&
+          (action === "setValue"
             ? holds(value)
             : [state[listKey!]]
                 .flat()
-                .some((held) => held != null && key(held) === key(value))
+                .some((held) => held != null && key(held) === key(value)))
         const unknown = (Array.isArray(args[0]) ? args[0] : [args[0]]).find(
           (value) =>
             !known.has(key(value)) && !kept(value) && !elementOf?.(key(value))

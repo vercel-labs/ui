@@ -94,3 +94,37 @@ test("a set keeps a name it already holds that no item has now", async () => {
   expect(outcome.ok).toBe(true)
   expect(instance.get().checked).toEqual(["gone", "readme"])
 })
+
+test.each([
+  ["setChecked", [["gone"]], [["never"]]],
+  ["setValue", ["gone"], ["never"]],
+] as const)(
+  "a secret tree's %s answers a name it holds as one it doesn't",
+  async (action, held, unheld) => {
+    const instance = tree({
+      id: "files",
+      checkable: true,
+      defaultChecked: ["gone"],
+      defaultValue: "gone",
+      items: [{ value: "readme", label: "Readme" }],
+    })
+    const el = document.body.appendChild(document.createElement("div"))
+    el.setAttribute("aria-label", "Files")
+    el.setAttribute("data-agent-secret", "")
+    cleanups.push(bind(instance.part("root"), el), () => instance.destroy())
+    const agent = createAgent({ allow: () => false })
+    const outcomes = await Promise.all(
+      [held, unheld].map((args) =>
+        agent.act({
+          steps: [{ ref: "Files", action, args: [...args] }],
+        })
+      )
+    )
+    const messages = outcomes.map((outcome) =>
+      outcome.error?.message.replace(/"(gone|never)"/, '"?"')
+    )
+    expect(messages[0]).toBe(messages[1])
+    expect(instance.get().checked).toEqual(["gone"])
+    expect(instance.get().value).toBe("gone")
+  }
+)
