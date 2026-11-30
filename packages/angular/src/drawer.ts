@@ -37,7 +37,12 @@ import {
   usePopupShortcut,
   usePopupTrigger,
 } from "./popup.ts"
-import { usePart, usePrimitive, type PopupContainer } from "./use-primitive.ts"
+import {
+  useId,
+  usePart,
+  usePrimitive,
+  type PopupContainer,
+} from "./use-primitive.ts"
 
 /**
  * What `(beforeOpenChange)` emits: the value about to be set, why, and `cancel()` to keep the current one.
@@ -223,10 +228,13 @@ class DrawerTrigger {
   /** Connects a trigger outside the drawer to the drawer with this controller. */
   readonly controller: InputSignal<DrawerTriggerProps["controller"]> = input()
 
+  readonly #id = useId()
+
   readonly #part = usePopupTrigger(
     DrawerScope,
     "trigger",
     () => ({
+      id: this.#id,
       disabled: this.disabled(),
       focusableWhenDisabled: this.focusableWhenDisabled(),
       payload: this.payload(),
@@ -284,8 +292,11 @@ class DrawerClose {
   /** Runs when the button is pressed, before the drawer closes. */
   readonly action = new ActionEmitter()
 
+  readonly #id = useId()
+
   /** The part's state, as a signal. */
   readonly state = usePart(inject(DrawerScope).handle, "close", () => ({
+    id: this.#id,
     value: this.value(),
     action: this.action.handler(),
   })).state

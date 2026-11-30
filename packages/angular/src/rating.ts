@@ -128,9 +128,12 @@ class RatingItem {
     ratingItemValues(this.index(), this.#rating.step() ?? 1).map(String)
   )
   /** The star's state, as a signal. */
-  readonly state = usePart(this.#rating.handle, "item", () => ({
-    index: this.index(),
-  })).state
+  readonly state = usePart(
+    this.#rating.handle,
+    "item",
+    () => ({ index: this.index() }),
+    { shared: true }
+  ).state
 }
 
 export { createRatingController } from "@ui-sdk/core/rating"

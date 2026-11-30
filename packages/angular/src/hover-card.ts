@@ -30,7 +30,12 @@ import {
   usePopupRoot,
   usePopupTrigger,
 } from "./popup.ts"
-import { usePart, usePrimitive, type PopupContainer } from "./use-primitive.ts"
+import {
+  useId,
+  usePart,
+  usePrimitive,
+  type PopupContainer,
+} from "./use-primitive.ts"
 
 /**
  * What `(beforeOpenChange)` emits: the value about to be set, why, and `cancel()` to keep the current one.
@@ -132,10 +137,13 @@ class HoverCardTrigger {
   readonly controller: InputSignal<HoverCardTriggerProps["controller"]> =
     input()
 
+  readonly #id = useId()
+
   readonly #part = usePopupTrigger(
     HoverCardScope,
     "trigger",
     () => ({
+      id: this.#id,
       payload: this.payload(),
     }),
     {

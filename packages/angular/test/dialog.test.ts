@@ -203,3 +203,28 @@ describe("dialog", () => {
     })
   }
 })
+
+@Component({
+  selector: "test-closes",
+  imports: [Dialog, DialogClose, DialogContent],
+  template: `
+    <ng-container uiDialog defaultOpen>
+      <div *uiDialogContent>
+        <button uiDialogClose id="x" value="cancel">Close</button>
+        <button uiDialogClose value="cancel" (action)="ran.push('discard')">
+          Discard
+        </button>
+      </div>
+    </ng-container>
+  `,
+})
+class Closes {
+  readonly ran: string[] = []
+}
+
+test("two close buttons with one value each run their own action", async () => {
+  const { instance, settle } = await mount(Closes)
+  document.querySelector<HTMLElement>("#x")!.click()
+  await settle()
+  expect(instance.ran).toEqual([])
+})

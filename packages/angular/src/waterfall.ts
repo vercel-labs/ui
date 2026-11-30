@@ -16,7 +16,7 @@ import {
 } from "@ui-sdk/core/waterfall"
 import { optionalBoolean, optionalNumber } from "./inputs.ts"
 import { emitChange } from "./outputs.ts"
-import { usePart, usePrimitive } from "./use-primitive.ts"
+import { useId, usePart, usePrimitive } from "./use-primitive.ts"
 import { useText } from "./text.ts"
 
 /**
@@ -168,9 +168,11 @@ class WaterfallIndicator {
 @Directive({ selector: "[uiWaterfallCell]", exportAs: "uiWaterfallCell" })
 class WaterfallCell {
   readonly #row = inject(WaterfallRow)
+  readonly #id = useId()
 
   /** The part's state, as a signal. */
   readonly state = usePart(inject(Waterfall).handle, "cell", () => ({
+    id: this.#id,
     value: this.#row.value(),
   })).state
 }

@@ -125,8 +125,11 @@ class ToolbarGroup {
   /** Disables every item in the group. They stay focusable with `aria-disabled`. */
   readonly disabled = input(undefined, { transform: optionalBoolean })
 
+  readonly #id = useId()
+
   /** The part's state, as a signal. */
   readonly state = usePart(inject(Toolbar).handle, "group", () => ({
+    id: this.#id,
     disabled: this.disabled(),
   })).state
 }

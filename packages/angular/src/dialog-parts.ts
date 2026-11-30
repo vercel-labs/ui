@@ -35,7 +35,7 @@ import {
   usePopupShortcut,
   usePopupTrigger,
 } from "./popup.ts"
-import { usePart, type PopupContainer } from "./use-primitive.ts"
+import { useId, usePart, type PopupContainer } from "./use-primitive.ts"
 
 // What a Dialog or an AlertDialog hands its parts. An alert dialog's slots
 // and state are the dialog's, so one set of parts binds to either, and it
@@ -81,10 +81,13 @@ class DialogTrigger {
     DialogController<any, any> | AlertDialogController<any, any>
   >()
 
+  readonly #id = useId()
+
   readonly #part = usePopupTrigger(
     DialogScope,
     "trigger",
     () => ({
+      id: this.#id,
       disabled: this.disabled(),
       focusableWhenDisabled: this.focusableWhenDisabled(),
       payload: this.payload(),
@@ -228,8 +231,12 @@ class DialogClose {
   readonly value = input<string>()
   /** Runs when the button is pressed, before the dialog closes. */
   readonly action = new ActionEmitter()
+
+  readonly #id = useId()
+
   /** The button's state, as a signal. */
   readonly state = usePart(inject(DialogScope).handle, "close", () => ({
+    id: this.#id,
     value: this.value(),
     action: this.action.handler(),
   })).state

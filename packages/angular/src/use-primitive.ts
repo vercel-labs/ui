@@ -329,6 +329,8 @@ type PartOptions = {
     part: () => Parameters<typeof partAttrs>[0] | undefined
     record: (el: HTMLElement | null) => void
   }
+  /** For a slot whose elements are one part, like a rating's stars: each renders it with its own props. */
+  shared?: boolean
 }
 
 // What an element shows while the component it belongs to isn't on the page yet.
@@ -340,7 +342,7 @@ function bindPart<P extends Primitive, S extends SlotName<P>>(
   ownerOf: () => PrimitiveHandle<P> | undefined,
   slot: S,
   props: () => PropsOf<P, S>,
-  { joined, portal, viewport, header }: PartOptions,
+  { joined, portal, viewport, header, shared }: PartOptions,
   plain?: Plain,
   unsettled?: StateOf<P, S>
 ) {
@@ -369,6 +371,7 @@ function bindPart<P extends Primitive, S extends SlotName<P>>(
       return false
     }
   }
+  let mine: PropsOf<P, S> | undefined
   // Core keeps one part per key and gives it the new props, so the same
   // object comes back and only this computed can say that it changed.
   const part = computed(
@@ -384,7 +387,10 @@ function bindPart<P extends Primitive, S extends SlotName<P>>(
         id?: string
         value?: unknown
       }
-      if (given.value !== undefined || given.id !== undefined) {
+      if (shared) {
+        mine = given
+      }
+      if (shared || given.value !== undefined || given.id !== undefined) {
         return instance.part(slot, given)
       }
       if (claimed?.instance !== instance) {
@@ -397,6 +403,15 @@ function bindPart<P extends Primitive, S extends SlotName<P>>(
     },
     { equal: () => false }
   )
+  // Another element of a shared part rendered it last, with its own props.
+  const asMine = <Current extends { props: unknown } | undefined>(
+    current: Current
+  ) => {
+    if (mine && current && current.props !== mine) {
+      ownerOf()?.instance.part(slot, mine)
+    }
+    return current
+  }
   const keyed = computed(() => part())
   const selection = computed(() => {
     const current = part()
@@ -530,7 +545,7 @@ function bindPart<P extends Primitive, S extends SlotName<P>>(
     if (!el || destroyed) {
       return
     }
-    const current = untracked(part)
+    const current = asMine(untracked(part))
     if (!current) {
       unbind()
       goHome()
@@ -752,7 +767,7 @@ function bindPart<P extends Primitive, S extends SlotName<P>>(
         return unsettled
       }
       stateChanges()
-      const current = part()
+      const current = asMine(part())
       return current && (partState(current) as StateOf<P, S>)
     },
     {
@@ -762,13 +777,13 @@ function bindPart<P extends Primitive, S extends SlotName<P>>(
   )
   const present = computed(() => {
     stateChanges()
-    const current = part()
+    const current = asMine(part())
     return !!current && isPresent(current)
   })
   const attrs = computed(
     () => {
       changes()
-      const current = part()
+      const current = asMine(part())
       return current ? partAttrs(current) : {}
     },
     { equal: () => false }

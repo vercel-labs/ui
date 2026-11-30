@@ -2,7 +2,7 @@
 
 What's already decided about `@ui-sdk/angular`, and what's known and open. The expert never re-raises a **Settled** item as a finding.
 
-Last reviewed: 2026-11-24, the whole adapter with its examples, docs and fixtures, at `a6176868` plus the fixes that review asked for.
+Last reviewed: 2026-11-30, the whole adapter with main merged at `35162ea9`, plus the fixes that review asked for.
 
 ## Settled
 
@@ -21,6 +21,10 @@ Last reviewed: 2026-11-24, the whole adapter with its examples, docs and fixture
 - **A star part that has `state` types its `let`** with `ngTemplateContextGuard`.
 - **Core's `href` gets Angular's URL check** in `use-primitive.ts`, since Angular never sees an attribute core writes.
 - **Callbacks run inside Angular's zone.** Core calls back from its own listeners, outside the zone. With Zone.js, `Renders.call` runs every `on*` and `action` callback of a root or a part through `NgZone.run` and queues a microtask there, so Angular renders once, after core is done with the event. Without it, a `*Change` callback renders in the same task through `Renders.soon()`.
+- **Every popup trigger has a key of its own**, and so does a Toolbar's group, as in every framework. A popup that several triggers share isn't named by the first of them, and a toolbar isn't named by its first group, when an agent reads the page.
+- **A Rating's stars are one part.** `shared` renders core's one `item` part with each star's props, so the stars carry no keys and an agent lists no items for a rating.
+- **A controlled text field goes back to the value its parent holds** after each change it hears, so text the parent refused doesn't stay in the field. It waits while an IME composes.
+- **Each Close button and each Waterfall cell has a key of its own**, so two with one value, or two cells in a row, are two parts.
 - **A moved popup leaves the page with its view.** On destroy the element is removed where it sits, not sent back to where Angular rendered it.
 - **CSP nonce**: a page sets it with `<meta property="csp-nonce" nonce="…">`. A tag with no nonce switches injected styles to constructed sheets, and the page declares `@layer ui-sdk;` first.
 - **Popups flip to the opposite side only**, never to a perpendicular one.

@@ -36,7 +36,12 @@ import {
   usePopupShortcut,
   usePopupTrigger,
 } from "./popup.ts"
-import { usePart, usePrimitive, type PopupContainer } from "./use-primitive.ts"
+import {
+  useId,
+  usePart,
+  usePrimitive,
+  type PopupContainer,
+} from "./use-primitive.ts"
 
 /**
  * What `(beforeOpenChange)` emits: the value about to be set, why, and `cancel()` to keep the current one.
@@ -163,10 +168,13 @@ class PopoverTrigger {
   /** Connects a trigger outside the popover to the popover with this controller. */
   readonly controller: InputSignal<PopoverTriggerProps["controller"]> = input()
 
+  readonly #id = useId()
+
   readonly #part = usePopupTrigger(
     PopoverScope,
     "trigger",
     () => ({
+      id: this.#id,
       disabled: this.disabled(),
       focusableWhenDisabled: this.focusableWhenDisabled(),
       payload: this.payload(),

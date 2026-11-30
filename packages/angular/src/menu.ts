@@ -329,10 +329,13 @@ class MenuTrigger {
   /** Connects a trigger outside the menu to the menu with this controller. */
   readonly controller: InputSignal<MenuTriggerProps["controller"]> = input()
 
+  readonly #id = useId()
+
   readonly #part = usePopupTrigger(
     MenuScope,
     "trigger",
     () => ({
+      id: this.#id,
       disabled: this.disabled(),
       focusableWhenDisabled: this.focusableWhenDisabled(),
       payload: this.payload(),
@@ -367,10 +370,16 @@ class MenuContextTrigger {
   readonly controller: InputSignal<MenuContextTriggerProps["controller"]> =
     input()
 
+  readonly #id = useId()
+
   readonly #part = usePopupTrigger(
     MenuScope,
     "context-trigger",
-    () => ({ disabled: this.disabled(), payload: this.payload() }),
+    () => ({
+      id: this.#id,
+      disabled: this.disabled(),
+      payload: this.payload(),
+    }),
     {
       controller: () => this.controller(),
       plain: () => ({}),
