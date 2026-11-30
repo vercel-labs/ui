@@ -185,7 +185,7 @@ const internalOf = (instance: PrimitiveInstance) =>
         keyOf?: (value: unknown) => string
         elementOf?: (key: string) => Element | undefined
         allowCustomValue?: () => boolean
-        options?: () => { emptyItems?: unknown }
+        options?: () => { emptyItems?: unknown; disabled?: unknown }
         isBranch?: (key: string) => boolean
         editor?: () => { element?: Element } | undefined
       }
@@ -609,11 +609,41 @@ function isWritable(el: Element) {
   return !!editable && editable.getAttribute("contenteditable") !== "false"
 }
 
+// A person opens a popup from its triggers, so a closed one whose triggers are all disabled stays
+// closed, and so does a disabled tooltip or hover card.
+function staysClosed(instance: PrimitiveInstance, parts: Bound[]) {
+  if ((instance.get() as { open?: unknown }).open !== false) {
+    return false
+  }
+  if (internalOf(instance)?.options?.().disabled === true) {
+    return true
+  }
+  const triggers = parts.filter((part) =>
+    /^(context-)?trigger$/.test(part.slot)
+  )
+  // A field opens it too, like a combobox's input.
+  const typed = parts.some((part) =>
+    part.el.matches("input:read-write, textarea:read-write")
+  )
+  return (
+    !typed &&
+    triggers.length > 0 &&
+    triggers.every(
+      (part) =>
+        (part.props as { disabled?: unknown } | undefined)?.disabled === true ||
+        part.el.matches(":disabled")
+    )
+  )
+}
+
 function isComponentDisabled(
   state: Record<string, unknown>,
   parts: Bound[],
   instance: PrimitiveInstance
 ) {
+  if (staysClosed(instance, parts)) {
+    return true
+  }
   if (
     state.disabled === true ||
     state.formDisabled === true ||
@@ -1645,7 +1675,8 @@ function createAgent(
       !found.button &&
       text !== undefined &&
       api.setOpen &&
-      !(instance.get() as { open?: boolean }).open
+      !(instance.get() as { open?: boolean }).open &&
+      !staysClosed(instance, bound(instance))
     ) {
       await beforeOpen()
       opened = true
