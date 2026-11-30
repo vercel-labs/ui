@@ -835,14 +835,20 @@ function navigationMenuApiBody(
   const api = {
     /** The open item's value, or null when every panel is closed. */
     getValue: () => store.get().value,
-    /** Opens an item's panel, or closes the open one with `null`. Returns false when canceled. */
+    /** Opens an item's panel, or closes the open one with `null`. Returns false when canceled or no item has a panel for the value. */
     setValue(
       value: string | null,
       { reason = "imperative", event }: ChangeOptions<string> = {}
     ) {
-      return value === null
-        ? close({ reason, event })
-        : open(value, { reason, event })
+      if (value === null) {
+        return close({ reason, event })
+      }
+      // An item holding only a link, or a value no item has, has no panel to
+      // open. Before the triggers mount, a value waits for them.
+      if (elements(context, "trigger").length && !triggerOf(value)) {
+        return false
+      }
+      return open(value, { reason, event })
     },
     /** Whether a panel is open. */
     isOpen: () => store.get().value !== null,
