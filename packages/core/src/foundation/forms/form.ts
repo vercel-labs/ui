@@ -614,7 +614,7 @@ function nameFromLegend(el: HTMLElement) {
   return labelledBy(el, () => {
     const labels = formInternals(el) ? labelsOf(el) : []
     const set = el.parentElement?.closest<HTMLElement>(setSelector)
-    if (labels.length || !set) {
+    if (labels.length || !set || el instanceof HTMLFieldSetElement) {
       return labels
     }
     return [
@@ -661,10 +661,14 @@ function labelledBy(
   let written: string | undefined
   const update = () => {
     const current = el.getAttribute("aria-labelledby")
-    if (
-      el.hasAttribute("aria-label") ||
-      (current !== null && current !== written)
-    ) {
+    if (current !== null && current !== written) {
+      return
+    }
+    if (el.hasAttribute("aria-label")) {
+      if (written !== undefined) {
+        el.removeAttribute("aria-labelledby")
+      }
+      written = undefined
       return
     }
     const labels = findLabels()

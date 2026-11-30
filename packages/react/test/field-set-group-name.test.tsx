@@ -79,3 +79,33 @@ test("a group takes the legend of the nearest field set", async () => {
   )
   expect(nameOf("radiogroup")).toBe("Size")
 })
+
+test("a group rendered as its own fieldset keeps its own legend", async () => {
+  await render(
+    <FieldSet>
+      <FieldLegend>Order</FieldLegend>
+      <RadioGroup render={<fieldset />}>
+        <legend>Size</legend>
+        <Radio value="small" aria-label="Small" />
+      </RadioGroup>
+    </FieldSet>
+  )
+  const group = document.querySelector('[role="radiogroup"]')!
+  expect(group.hasAttribute("aria-labelledby")).toBe(false)
+})
+
+test("a name the group gets later replaces the legend", async () => {
+  await render(
+    <FieldSet>
+      <FieldLegend>Size</FieldLegend>
+      <RadioGroup>
+        <Radio value="small" aria-label="Small" />
+      </RadioGroup>
+    </FieldSet>
+  )
+  const group = document.querySelector<HTMLElement>('[role="radiogroup"]')!
+  expect(nameOf("radiogroup")).toBe("Size")
+  group.setAttribute("aria-label", "Shirt size")
+  group.querySelector<HTMLElement>('[role="radio"]')!.focus()
+  expect(group.hasAttribute("aria-labelledby")).toBe(false)
+})
