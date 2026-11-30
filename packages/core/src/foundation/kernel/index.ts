@@ -62,10 +62,14 @@ export {
   bind,
   firstAsleep,
   held,
+  isAsleep,
   madeLabel,
+  nextAsleep,
   onProps,
+  partsOf,
   partState,
   present,
+  propsAsleep,
   subscribe,
 } from "./part"
 export { definePrimitive, schemaOf } from "./primitive"

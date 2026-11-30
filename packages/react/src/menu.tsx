@@ -76,6 +76,19 @@ function useMenu() {
   return useHandle(menuPrimitive)
 }
 
+// The platform arrives after the first render, and a hint without `mod`
+// changes no attribute, so nothing else renders the item again.
+function useApple(menu: ReturnType<typeof useMenu>, listen: boolean) {
+  const [, setApple] = React.useState(menu.state.apple)
+  React.useLayoutEffect(() => {
+    if (!listen) {
+      return
+    }
+    return menu.instance.subscribe(() => setApple(menu.instance.get().apple))
+  }, [menu.instance, listen])
+  return menu.state.apple
+}
+
 // The name of the radio group around the part rendering, in this menu.
 function useRadioGroup() {
   return useAround(menuPrimitive, "radio-group")?.name as string | undefined
@@ -107,23 +120,26 @@ function Menu({ children, items, container, ...options }: MenuProps) {
   useControllerEntry(options.controller, menu)
   // A data menu renders its content, unless the app placed a MenuContent: in
   // the markup, or inside a component of its own.
-  const found = hasChild(children, MenuContent)
+  const found = !!items && hasChild(children, MenuContent)
   const [placed, place] = usePlacedContent(!!items && !found)
   const own = placed || found
+  const body = <Placed value={place}>{children}</Placed>
   return (
     <HandleScope handle={menu}>
       <ContainerContext.Provider value={container}>
         {/* A menu inside this one's content is no item of the menubar. */}
-        <MenubarContext.Provider value={null}>
-          <Placed value={place}>{children}</Placed>
-        </MenubarContext.Provider>
-        <Placed value={null}>
-          {items && !own && (
+        {menubar ? (
+          <MenubarContext.Provider value={null}>{body}</MenubarContext.Provider>
+        ) : (
+          body
+        )}
+        {items && !own && (
+          <Placed value={null}>
             <MenuContent>
               <MenuItems items={items} />
             </MenuContent>
-          )}
-        </Placed>
+          </Placed>
+        )}
       </ContainerContext.Provider>
     </HandleScope>
   )
@@ -272,6 +288,7 @@ function MenuItem({
 }: Omit<PartProps<"div", MenuItemState>, Clashing> & MenuItemProps) {
   const menu = useMenu()
   const id = React.useId()
+  const apple = useApple(menu, !!shortcut)
   const item = {
     id,
     value,
@@ -286,9 +303,7 @@ function MenuItem({
     <>
       {typeof children === "function" ? children(state) : children}
       {shortcut && (
-        <MenuShortcut>
-          {formatShortcut(shortcut, menu.state.apple)}
-        </MenuShortcut>
+        <MenuShortcut>{formatShortcut(shortcut, apple)}</MenuShortcut>
       )}
     </>
   )

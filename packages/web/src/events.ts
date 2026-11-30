@@ -201,7 +201,7 @@ import type {
   CommandOptions,
   CommandPagesChangeReason,
   CommandQueryChangeReason,
-  CommandValueChangeReason,
+  CommandValueChangeDetails,
 } from "@ui-sdk/core/command"
 import type {
   UndoStackOptions,
@@ -311,6 +311,7 @@ import type {
   Primitive,
   PropsOf,
   SlotName,
+  TextChangeDetails,
   TypesOf,
 } from "@ui-sdk/core"
 
@@ -1587,7 +1588,10 @@ type UiLoadMoreEvent = CustomEvent<{}>
  */
 type SelectEvents = OpenEvents<SelectOpenChangeReason> & {
   valuechange: UiChangeEvent<unknown, SelectValueChangeReason>
-  querychange: UiChangeEvent<string, SelectQueryChangeReason>
+  querychange: UiDetailedChangeEvent<
+    string,
+    TextChangeDetails<SelectQueryChangeReason>
+  >
   highlight: UiHighlightEvent
   loadmore: UiLoadMoreEvent
   dismissattempt: UiDismissAttemptEvent<SelectDismissReason>
@@ -1637,7 +1641,10 @@ interface UiSelectElement
  */
 type ComboboxEvents = OpenEvents<ComboboxOpenChangeReason> & {
   valuechange: UiChangeEvent<unknown, ComboboxValueChangeReason>
-  querychange: UiChangeEvent<string, ComboboxQueryChangeReason>
+  querychange: UiDetailedChangeEvent<
+    string,
+    TextChangeDetails<ComboboxQueryChangeReason>
+  >
   highlight: UiHighlightEvent
   loadmore: UiLoadMoreEvent
   /** The create part was chosen, with the text. Pass a Promise to `waitUntil()` to keep it pending until it settles. */
@@ -1731,8 +1738,11 @@ interface UiAutocompleteElement
  * @stable
  */
 type CommandEvents = {
-  valuechange: UiChangeEvent<string | null, CommandValueChangeReason>
-  querychange: UiChangeEvent<string, CommandQueryChangeReason>
+  valuechange: UiDetailedChangeEvent<string | null, CommandValueChangeDetails>
+  querychange: UiDetailedChangeEvent<
+    string,
+    TextChangeDetails<CommandQueryChangeReason>
+  >
   pageschange: UiChangeEvent<string[], CommandPagesChangeReason>
   loadmore: UiLoadMoreEvent
   /** A command ran, with its value. Pass a Promise to `waitUntil()` to keep it pending until it settles. */
@@ -2080,7 +2090,8 @@ declare global {
     "ui-alert-dialog-content": UiPartElement<
       typeof alertDialog,
       "content",
-      "container" | "initialFocus" | "finalFocus" | "keepMounted" | "inline"
+      "container" | "keepMounted" | "inline",
+      "initialFocus" | "finalFocus"
     >
     "ui-alert-dialog-title": UiPartElement<typeof alertDialog, "title">
     "ui-alert-dialog-description": UiPartElement<
@@ -2275,8 +2286,8 @@ declare global {
       | "arrowPadding"
       | "container"
       | "anchor"
-      | "finalFocus"
-      | "keepMounted"
+      | "keepMounted",
+      "finalFocus"
     >
     "ui-date-picker-hint": UiPartElement<typeof datePicker, "hint">
     "ui-date-picker-clear": UiPartElement<typeof datePicker, "clear">
@@ -2299,7 +2310,8 @@ declare global {
     "ui-dialog-content": UiPartElement<
       typeof dialog,
       "content",
-      "container" | "initialFocus" | "finalFocus" | "keepMounted" | "inline"
+      "container" | "keepMounted" | "inline",
+      "initialFocus" | "finalFocus"
     >
     "ui-dialog-title": UiPartElement<typeof dialog, "title">
     "ui-dialog-description": UiPartElement<typeof dialog, "description">
@@ -2322,7 +2334,8 @@ declare global {
     "ui-drawer-content": UiPartElement<
       typeof drawer,
       "content",
-      "container" | "initialFocus" | "finalFocus" | "keepMounted"
+      "container" | "keepMounted",
+      "initialFocus" | "finalFocus"
     >
     "ui-drawer-handle": UiPartElement<typeof drawer, "handle">
     "ui-drawer-outlet": UiPartElement<
@@ -2425,8 +2438,8 @@ declare global {
       | "arrowPadding"
       | "anchor"
       | "container"
-      | "finalFocus"
-      | "keepMounted"
+      | "keepMounted",
+      "finalFocus"
     >
     "ui-menu-sub-content": UiPartElement<
       typeof menu,
@@ -2610,10 +2623,9 @@ declare global {
       | "container"
       | "arrowPadding"
       | "anchor"
-      | "initialFocus"
-      | "finalFocus"
       | "keepMounted"
-      | "inline"
+      | "inline",
+      "initialFocus" | "finalFocus"
     >
     "ui-popover-title": UiPartElement<typeof popover, "title">
     "ui-popover-description": UiPartElement<typeof popover, "description">

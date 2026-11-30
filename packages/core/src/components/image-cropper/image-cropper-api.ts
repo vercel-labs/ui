@@ -27,9 +27,9 @@ import {
   flipCrop,
   initialCrop,
   layoutOf,
+  limitCrop,
   resizeCrop,
   rotateCrop,
-  round,
   sameCrop,
   zoomCrop,
   zoomOf,
@@ -235,7 +235,23 @@ function imageCropperApiBody(
       crop: ImageCrop,
       { reason = "imperative", event }: ImageCropperChangeOptions = {}
     ) {
-      return step(() => round(complete(crop)), { reason, event })
+      // A crop from outside the types, like an agent's, would turn every edge into NaN.
+      if (
+        !crop ||
+        typeof crop !== "object" ||
+        !(["x", "y", "width", "height"] as const).every((edge) =>
+          Number.isFinite(crop[edge])
+        )
+      ) {
+        throw new TypeError(
+          "A crop has a number for each of x, y, width and height."
+        )
+      }
+      return step(
+        (_, natural) =>
+          limitCrop(complete(crop), natural, limitsOf(store.get())),
+        { reason, event }
+      )
     },
     /** Turns the image a quarter clockwise, or counterclockwise with `-1`. */
     rotate(
@@ -609,7 +625,12 @@ function imageCropperApiBody(
       },
       zoomInput(event: Event, el: HTMLInputElement) {
         const state = store.get()
-        if (isLocked(state)) {
+        // React runs onChange again on a range's `change` when the input
+        // reads back the zoom we wrote at its own precision, 15 digits.
+        if (
+          isLocked(state) ||
+          Math.abs(el.valueAsNumber - zoomText(state)) < 1e-9
+        ) {
           return
         }
         if (start === undefined) {

@@ -280,6 +280,8 @@ function selectApiBody(
   })
   keepListing(store, listbox, {
     entry: (key, value) => (selection.isSelected(key, value) ? "s" : ""),
+    selectedKeys: () =>
+      options().isItemEqualToValue ? undefined : selection.keys(),
     inputs: () => [store.get().value],
   })
   // What the features the parts register add, like select-all to choosing.
@@ -506,6 +508,7 @@ function selectApiBody(
     loading: () => store.get().status === "loading",
     shown: () => store.get().open && store.get().searchable,
     silent: () => elements(context, "status").length > 0,
+    empty: () => elements(context, "empty").length > 0,
     announcement: () => options().announcement,
   })
 

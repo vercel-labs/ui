@@ -96,6 +96,32 @@ function textOptions(props: TextProps, emit: Emit) {
   })
 }
 
+// A control that's a part of its own renders apart from its root, so a
+// controlled value the parent kept goes back to the element, as in React. It
+// goes to the control, never to the change's event target, which can be a button.
+function keepTyped(
+  props: { value?: string; modelValue?: string },
+  control: () => HTMLInputElement | undefined
+) {
+  const component = getCurrentInstance()
+  return (value: string, details: ChangeDetails<InputValueChangeReason>) => {
+    // Mid-composition the IME owns the text, and its last change comes after.
+    if ((details.event as InputEvent | undefined)?.isComposing) {
+      return
+    }
+    nextTick(() => {
+      const el = control()
+      const kept = orModel(props.value, props.modelValue)
+      const key =
+        props.value === undefined ? "modelModifiers" : "valueModifiers"
+      const modifiers = component?.vnode.props?.[key]
+      if (el && kept !== undefined && kept !== received(value, modifiers)) {
+        el.value = kept
+      }
+    })
+  }
+}
+
 // Whether a control is read-only: the `read-only` prop, or else a native
 // `readonly` attribute, which Vue keeps in `attrs`.
 const readOnlyOf = (
@@ -132,4 +158,11 @@ function elementProps(
   }
 }
 
-export { elementProps, readOnlyOf, textEmits, textOptions, textProps }
+export {
+  elementProps,
+  keepTyped,
+  readOnlyOf,
+  textEmits,
+  textOptions,
+  textProps,
+}

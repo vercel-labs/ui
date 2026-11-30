@@ -48,6 +48,8 @@ const restTimeout = 120
 // show a stretch before snapping back.
 const overscrollRoom = 24
 
+const closedSlack = 2
+
 function createScrollSnapDriver(options: SheetDriverOptions) {
   const { sheet, host } = options
   const doc = sheet.ownerDocument
@@ -74,6 +76,7 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
   // Each scroll area with its own inline overflow-y, put back at the largest
   // snap point, since frameworks don't write a style again that didn't change.
   const scrollAreas = new Map<HTMLElement, [string, string]>()
+  const restoreChaining = new Map<HTMLElement, () => void>()
   // A snap marker where a finger caught a moving sheet, so mandatory snapping
   // doesn't pull it to a snap point before the finger moves it.
   let caught: HTMLElement | null = null
@@ -153,6 +156,7 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
     for (const area of scrollAreas.keys()) {
       if (!sheet.contains(area)) {
         scrollAreas.delete(area)
+        restoreChaining.delete(area)
       }
     }
     for (const area of findScrollAreas(sheet)) {
@@ -161,6 +165,11 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
           area.style.getPropertyValue("overflow-y"),
           area.style.getPropertyPriority("overflow-y"),
         ])
+      }
+      // A pull-down at the top of a list moves the sheet by chaining to the
+      // viewport, which contains overscroll. A popup's list inside it doesn't chain there.
+      if (!restoreChaining.has(area) && !inNestedLayer(area, sheet)) {
+        restoreChaining.set(area, setStyle(area, "overscroll-behavior", "auto"))
       }
     }
   }
@@ -237,6 +246,15 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
       return
     }
     const config = options.config()
+    // iOS momentum can stop a swipe a pixel or two short of closed, where the
+    // sheet is below the screen but the visibility check still counts it as shown.
+    if (
+      config.dismissible &&
+      targetId !== null &&
+      host.scrollTop + extentAtTop <= closedSlack - toolbarBleed
+    ) {
+      return dismiss()
+    }
     const result = next(state, { type: "rest", extent: scrollExtent() }, config)
     state = result.state
     for (const effect of result.effects) {
@@ -261,6 +279,10 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
     ) {
       return
     }
+    dismiss()
+  }
+
+  function dismiss() {
     closing = "swipe"
     targetId = null
     options.onDismiss()
@@ -336,6 +358,15 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
       flip = null
       onFinish()
       animation.cancel()
+      // iOS Safari keeps the cancelled translate in the host's scrollable
+      // overflow, which halves the resting dim its scroll timeline reads, until
+      // the sheet lays out again.
+      if (isIOS()) {
+        const { minHeight } = sheet.style
+        sheet.style.minHeight = `${sheet.offsetHeight + 1}px`
+        void host.scrollHeight
+        sheet.style.minHeight = minHeight
+      }
     }
   }
 
@@ -509,6 +540,7 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
       for (const [area, [value, priority]] of scrollAreas) {
         area.style.setProperty("overflow-y", value, priority)
       }
+      restoreChaining.forEach((restore) => restore())
       if (dragging) {
         options.onDragChange(false)
       }
@@ -518,6 +550,11 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
       restoreHost()
     },
   } satisfies SheetDriver
+}
+
+function inNestedLayer(el: Element, sheet: Element) {
+  const layer = el.closest("[popover]")
+  return !!layer && layer !== sheet && sheet.contains(layer)
 }
 
 function findScrollAreas(sheet: HTMLElement) {

@@ -4,6 +4,7 @@ import type {
   DismissAttemptDetails,
   Side,
   StateOf,
+  TextChangeDetails,
 } from "@ui-sdk/core"
 import type { AsyncOptionsStatus } from "@ui-sdk/core/async-options"
 import {
@@ -67,6 +68,7 @@ import {
   withElement,
 } from "./create-parts"
 import {
+  copyProps,
   defaultSlot,
   optionalBoolean,
   orModel,
@@ -85,7 +87,7 @@ const ContainerKey: InjectionKey<() => PopupContainer> =
   Symbol("combobox-container")
 
 type ValueDetails = ChangeDetails<ComboboxValueChangeReason>
-type QueryDetails = ChangeDetails<ComboboxQueryChangeReason>
+type QueryDetails = TextChangeDetails<ComboboxQueryChangeReason>
 type OpenDetails = ChangeDetails<ComboboxOpenChangeReason>
 
 const useCombobox = () => useHandle(comboboxPrimitive)
@@ -199,13 +201,7 @@ const Combobox = /* @__PURE__ */ renderless(
     setup(props, { slots, attrs, emit }) {
       const field = useFieldControl()
       provide(ContainerKey, () => props.container)
-      const combobox = usePrimitive(comboboxPrimitive, () => ({
-        ...props,
-        value: orModel(props.value, props.modelValue),
-        container: undefined,
-        name: props.name ?? field?.name(),
-        disabled: props.disabled || field?.disabled(),
-        readOnly: readOnlyOf(props, attrs),
+      const callbacks = {
         onValueChange: (value: unknown, details: ValueDetails) => {
           // The change event runs first, so canceling it also keeps v-model as it was.
           emit("valueChange", value, details)
@@ -235,6 +231,14 @@ const Combobox = /* @__PURE__ */ renderless(
         onHighlight: (value: unknown, details: ListHighlightDetails) =>
           emit("highlight", value, details),
         onLoadMore: () => emit("loadMore"),
+      }
+      const combobox = usePrimitive(comboboxPrimitive, () => ({
+        ...copyProps(props, "container"),
+        value: orModel(props.value, props.modelValue),
+        name: props.name ?? field?.name(),
+        disabled: props.disabled || field?.disabled(),
+        readOnly: readOnlyOf(props, attrs),
+        ...callbacks,
       }))
       useControllerEntry(() => props.controller, combobox)
       provideSheetHeader()
@@ -359,10 +363,7 @@ const ComboboxContent = withElement(
       usePlaceContent()
       const combobox = useCombobox()
       const inherited = inject(ContainerKey, () => undefined)
-      const content = () => {
-        const { container, ...content } = props
-        return content
-      }
+      const content = () => copyProps(props, "container")
       const header = useSheetHeader(combobox)
       const part = usePart(combobox, "content", content, undefined, {
         tag: "div",

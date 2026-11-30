@@ -172,10 +172,9 @@ function pressOpening(core: PopupCore) {
       }
       return isBrowser && setting instanceof HTMLElement ? setting : content
     },
-    // Named by its title, else its trigger, and described by its description.
-    // Until the content binds, as on the server, the trigger names it: a title
-    // may not render, and a missing one would leave it with no name at all.
-    // Only a popup that can present as a sheet says how it presents.
+    // Named by its title, else its own `aria-label`, else its trigger. Until
+    // the content binds, as on the server, the trigger names it: a title may
+    // not render, and a missing one would leave it with no name at all.
     contentAttrs: (
       state: PopupState,
       id: string,
@@ -184,7 +183,9 @@ function pressOpening(core: PopupCore) {
       "aria-labelledby": role
         ? state.titled
           ? `${id}-title`
-          : `${id}-trigger`
+          : state.named
+            ? undefined
+            : `${id}-trigger`
         : undefined,
       "aria-describedby": state.described ? `${id}-description` : undefined,
       "aria-modal":
@@ -506,6 +507,16 @@ function warmGroup(core: PopupCore) {
 // prepared once however many instances there are.
 const resetSelectors = new Map<string, string[]>()
 
+function selectorsFor(name: string, contentSlot: string) {
+  const key = `${name}-${contentSlot}`
+  let known = resetSelectors.get(key)
+  if (!known) {
+    known = [`[data-slot="${key}"]`, `[data-slot="${name}-backdrop"]`]
+    resetSelectors.set(key, known)
+  }
+  return known
+}
+
 // Undoes the browser's own popover styles, including `overflow: auto`, which
 // turns content with an arrow sticking out into a scroller Tab stops on.
 const styleReset = {
@@ -513,13 +524,11 @@ const styleReset = {
   // a server, from the names the parts' `data-slot` has unless the primitive
   // has a `label`. Binding writes each part's own anyway.
   prepare(name: string, contentSlot: string) {
-    const key = `${name}-${contentSlot}`
-    const known = resetSelectors.get(key) ?? [
-      `[data-slot="${key}"]`,
-      `[data-slot="${name}-backdrop"]`,
-    ]
-    resetSelectors.set(key, known)
+    const known = selectorsFor(name, contentSlot)
     whenKept(() => prepareReset(known))
+  },
+  prepareClient(name: string, contentSlot: string) {
+    prepareReset(selectorsFor(name, contentSlot))
   },
   bind(el: HTMLElement) {
     resetPopoverStyles(el.ownerDocument, [

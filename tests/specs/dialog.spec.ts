@@ -213,6 +213,14 @@ test.describe("focus", () => {
         `<label><input type="radio" name="speed"> Standard</label><label><input type="radio" name="speed"> Express</label>`
       )
     )
+    // The group's checked radio is outside, so Tab reaches these once the page freezes.
+    await expect
+      .poll(() =>
+        page
+          .locator('input[aria-label="Page speed"]')
+          .evaluate((el) => !!el.closest("[inert]"))
+      )
+      .toBe(true)
     await page.getByRole("button", { name: "Close" }).focus()
     await tab()
     await expect(page.getByRole("radio", { name: "Standard" })).toBeFocused()
@@ -668,7 +676,38 @@ test.describe("presses", () => {
     await expect(page.getByRole("button", { name: "Advanced" })).toBeFocused()
   })
 
-  test("while the dialog animates out, a press on its backdrop doesn't reach the page", async ({
+  test("while a dialog a backdrop press closed animates out, the next press there doesn't reach the page", async ({
+    page,
+    open,
+  }) => {
+    await open("dialog", { animate: "" })
+    await page.addStyleTag({
+      content:
+        ".dialog, .dialog-backdrop { transition-duration: 3s !important }",
+    })
+    const after = outside(page, "After")
+    await after.evaluate((el) =>
+      el.addEventListener("click", () => (el.dataset.clicked = ""))
+    )
+    const box = (await after.boundingBox())!
+    await openWithKeyboard(page)
+    // Closing during the entrance would reverse it, which CSS shortens to how far it got.
+    await expect
+      .poll(() =>
+        dialog(page).evaluate(
+          (el) =>
+            !el.hasAttribute("data-starting-style") &&
+            !el.getAnimations().length
+        )
+      )
+      .toBe(true)
+    await page.mouse.click(5, 5)
+    await expect(page.locator(".dialog[data-ending-style]")).toHaveCount(1)
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    await expect(after).not.toHaveAttribute("data-clicked")
+  })
+
+  test("while a dialog closed with Escape animates out, a press on its backdrop reaches the page", async ({
     page,
     open,
   }) => {
@@ -696,7 +735,7 @@ test.describe("presses", () => {
     await page.keyboard.press("Escape")
     await expect(page.locator(".dialog[data-ending-style]")).toHaveCount(1)
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
-    await expect(after).not.toHaveAttribute("data-clicked")
+    await expect(after).toHaveAttribute("data-clicked")
   })
 
   test("Escape right after opening a nested dialog closes only the nested one", async ({
@@ -735,6 +774,13 @@ test.describe("modal", () => {
     await open("dialog", { layout: "tall" })
     await trigger(page).click()
     await expect(dialog(page)).toBeVisible()
+    await expect
+      .poll(() =>
+        outside(page, "After").evaluate(
+          (el) => !!el.closest('[inert], [aria-hidden="true"]')
+        )
+      )
+      .toBe(true)
     await page.mouse.move(5, 300)
     await page.mouse.wheel(0, 400)
     await page.waitForTimeout(200)
@@ -759,7 +805,7 @@ test.describe("modal", () => {
       )
     await trigger(page).click()
     await expect(dialog(page)).toBeVisible()
-    expect(await hidden()).toBe(true)
+    await expect.poll(hidden).toBe(true)
     await page.keyboard.press("Escape")
     await expect(dialog(page)).toBeHidden()
     await expect.poll(hidden).toBe(false)
