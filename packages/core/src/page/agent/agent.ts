@@ -2937,6 +2937,8 @@ function createAgent(
         `${action} on ${entry.label ?? entry.component} (${entry.ref}) failed: [redacted]`
       )
     }
+    // Read before any wait, while another agent's step can't clear it.
+    const refused = canceled.get(entry.id)
     // Some calls settle later, like a popup's `open()`, which resolves once it
     // closes. One that fails before the step ends fails the step. One that
     // fails later is the page's, unhandled as if the page had made the call.
@@ -3045,7 +3047,7 @@ function createAgent(
       // the step, unless the value already is what it asked for or the app
       // makes a change itself a moment later.
       const turnedDown =
-        goal && sameValue(now, goal.value) ? undefined : canceled.get(entry.id)
+        goal && sameValue(now, goal.value) ? undefined : refused
       // A private component says nothing of what it holds, not even that it stayed.
       if (
         !secret &&
