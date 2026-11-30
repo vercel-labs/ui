@@ -12,7 +12,11 @@ const wizard = definePrimitive({
     onValueChange: "callback",
   },
   controlled: ["value"],
-  state: (options: { value?: string; defaultValue?: string }) => ({
+  state: (options: {
+    value?: string
+    defaultValue?: string
+    onValueChange?: (value: string) => void
+  }) => ({
     value: options.value ?? options.defaultValue ?? "",
   }),
   sync: (options) =>
@@ -27,9 +31,9 @@ const wizard = definePrimitive({
   slots: (slot) => ({
     root: slot({}),
     nav: slot({}),
-    content: slot({
+    content: slot<{ value: string }, { value: string }>({
       props: { value: "string" },
-      attrs: (state: { value: string }, part: { key?: string }) => ({
+      attrs: (state, part) => ({
         hidden: part.key === state.value ? undefined : "",
       }),
     }),
