@@ -623,16 +623,10 @@ function isComponentDisabled(
     part.el.matches("input, textarea, select")
   )
   // A trigger menu writes into its field, which a person can't type in while it's read-only.
-  const editor = internalOf(instance)?.editor?.()?.element
-  const text = [
-    ...fields.map((part) => part.el),
-    ...(editor ? [editor] : []),
-  ].filter((el) =>
-    el.matches("textarea, input:not([type=checkbox], [type=radio])")
-  )
   if (
-    text.length > 0 &&
-    text.every((el) => el.matches(":disabled, [readonly]"))
+    internalOf(instance)
+      ?.editor?.()
+      ?.element?.matches("textarea:read-only, input:read-only")
   ) {
     return true
   }
