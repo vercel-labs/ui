@@ -455,12 +455,17 @@ function renderedItems(parts: Bound[]) {
       .filter((part) => part.slot === "trigger")
       .map((part) => [part.key, part.el])
   )
-  const shown = parts.filter((part) => isItem(part) && reachable(part.el))
-  // Among items that open through their own trigger, one without, like a
-  // navigation menu's link, opens nothing.
-  const opening = shown.some((part) => triggers.has(part.key))
+  const links = parts.filter((part) => part.slot === "link")
+  // An item holding a link and no trigger, like a navigation menu's
+  // top-level link, opens nothing.
   const items = inDocumentOrder(
-    shown.filter((part) => !opening || triggers.has(part.key))
+    parts.filter(
+      (part) =>
+        isItem(part) &&
+        reachable(part.el) &&
+        (triggers.has(part.key) ||
+          !links.some((link) => part.el.contains(link.el)))
+    )
   )
   const nested = items.map((part) => part.el)
   return items.map((part) => {
