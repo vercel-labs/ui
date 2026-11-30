@@ -4,6 +4,7 @@ import {
   ElementRef,
   HostAttributeToken,
   inject,
+  signal,
 } from "@angular/core"
 
 type TextStates = {
@@ -23,7 +24,17 @@ function useTextValue(read: () => Pick<TextStates, "value" | "defaultValue">) {
       ElementRef
     ).nativeElement
   let rendered = false
+  // A parent that keeps its value, like one that refuses a character, binds
+  // nothing new, so what was typed is checked against it after every change.
+  // Mid-composition the IME owns the text, and its last change comes after.
+  const typed = signal(0)
+  el.addEventListener("input", (event) => {
+    if (!(event as InputEvent).isComposing) {
+      typed.update((count) => count + 1)
+    }
+  })
   effect(() => {
+    typed()
     const { value, defaultValue } = read()
     if (!rendered) {
       rendered = true
