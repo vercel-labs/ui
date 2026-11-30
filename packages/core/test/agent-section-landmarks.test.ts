@@ -57,3 +57,23 @@ test.each(regions)(
     expect(pressed).toEqual(["Account"])
   }
 )
+
+test.each(["data-agent-hidden", "data-agent-secret"])(
+  "a legend inside %s names no section",
+  (mark) => {
+    const fieldset = document.body.appendChild(
+      document.createElement("fieldset")
+    )
+    const legend = fieldset.appendChild(document.createElement("legend"))
+    legend.setAttribute(mark, "")
+    legend.textContent = "Card 4242"
+    const el = fieldset.appendChild(document.createElement("button"))
+    el.textContent = "Delete"
+    const instance = button({ id: "delete" })
+    cleanups.push(bind(instance.part("root"), el), () => instance.destroy())
+    const [entry] = createAgent()
+      .snapshot()
+      .filter((each) => each.label === "Delete")
+    expect(entry.section).toBeUndefined()
+  }
+)
