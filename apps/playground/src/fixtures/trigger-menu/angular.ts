@@ -1,4 +1,5 @@
 import { Component, input, output } from "@angular/core"
+import { Textarea } from "@ui-sdk/angular/textarea"
 import {
   TriggerMenu,
   TriggerMenuContent,
@@ -26,6 +27,7 @@ let composers = 0
   selector: "fixture-composer",
   host: { style: "display: contents" },
   imports: [
+    Textarea,
     TriggerMenu,
     TriggerMenuContent,
     TriggerMenuEmpty,
@@ -46,6 +48,15 @@ let composers = 0
       <label class="label" [attr.for]="id">{{ name() }}</label>
       @if (options.input) {
         <input uiTriggerMenuInput class="input" name="message" [id]="id" />
+      } @else if (options.textarea) {
+        <textarea
+          uiTextarea
+          uiTriggerMenuInput
+          autoResize
+          class="input"
+          name="message"
+          [id]="id"
+        ></textarea>
       } @else {
         <textarea
           uiTriggerMenuInput
