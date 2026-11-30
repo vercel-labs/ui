@@ -45,7 +45,7 @@ function createRatingController() {
   return createController<{
     /** The score, or `null` before anyone rates. */
     getValue: () => number | null
-    /** Sets the score, as a user would. Disabled and read-only ratings ignore it. */
+    /** Sets the score, as a user would. Disabled and read-only ratings ignore it, and it returns false for a score no star has. */
     setValue: (value: number | null, details?: RatingChangeOptions) => boolean
     /** Moves focus to the checked star, or the first one. */
     focus: () => void
@@ -248,8 +248,22 @@ function ratingApiBody(
   return {
     ...radio,
     getValue: () => scoreOf(radio.getValue()),
-    setValue: (value: number | null, details?: RatingChangeOptions) =>
-      radio.setValue(keyOf(value) ?? null, details),
+    // A score no star has, like 4.5 with whole stars, checks no radio and submits nothing.
+    setValue(value: number | null, details?: RatingChangeOptions) {
+      const parts = partsPerStar(options().step ?? 1)
+      if (
+        value !== null &&
+        !(
+          Number.isFinite(value) &&
+          value >= 0 &&
+          value <= store.get().max &&
+          Math.abs(value * parts - Math.round(value * parts)) < 1e-9
+        )
+      ) {
+        return false
+      }
+      return radio.setValue(keyOf(value) ?? null, details)
+    },
     internal: {
       ...radio.internal,
       check: (key: string, details?: RatingChangeOptions) =>
