@@ -568,7 +568,7 @@ describe("createFocusRecovery", () => {
 })
 
 describe("bindPanel", () => {
-  test("a closing panel settles, and an exiting one reports when its exit ends", async () => {
+  test("a closing panel settles, and an exiting one reports when its exit ends", () => {
     let open = true
     let exiting = false
     const listeners = new Set<() => void>()
@@ -603,8 +603,7 @@ describe("bindPanel", () => {
     open = false
     exiting = true
     listeners.forEach((listener) => listener())
-    // No animation runs, so the exit ends once the size is read.
-    await Promise.resolve()
+    // No animation runs, so the exit ends at once.
     expect(exited).toHaveBeenCalledTimes(1)
     expect(el.hasAttribute("data-ending-style")).toBe(false)
     cleanup()

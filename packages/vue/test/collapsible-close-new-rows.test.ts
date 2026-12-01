@@ -53,6 +53,18 @@ test.each(["rows first", "close first"])(
     const panel = el.querySelector<HTMLElement>(
       '[data-slot="collapsible-panel"]'
     )!
+    Object.defineProperty(panel, "scrollHeight", {
+      get: () => panel.querySelectorAll("p").length * 28,
+    })
+    // A running exit animation, as the docs' height animation gives.
+    panel.getAnimations = () =>
+      panel.hasAttribute("data-ending-style")
+        ? [
+            {
+              finished: new Promise((resolve) => setTimeout(resolve, 10)),
+            } as unknown as Animation,
+          ]
+        : []
     const heights: string[] = []
     const write = panel.style.setProperty.bind(panel.style)
     vi.spyOn(panel.style, "setProperty").mockImplementation(
@@ -70,7 +82,7 @@ test.each(["rows first", "close first"])(
       open.value = false
       rows.value.push("three")
     }
-    await settled()
-    expect(heights).toEqual(["84px", "0px"])
+    await vi.waitFor(() => expect(heights.at(-1)).toBe("0px"))
+    expect(heights.slice(-2)).toEqual(["84px", "0px"])
   }
 )

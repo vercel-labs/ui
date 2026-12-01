@@ -176,14 +176,8 @@ function bindPanel(el: HTMLElement, panel: PanelBinding) {
     // Exit animations keyed on the state must be running when animateOut looks for them.
     el.removeAttribute("data-open")
     el.setAttribute("data-closed", "")
-    // Content added in the update that closes the panel renders after this
-    // change, so the size is read once it's there, still before the next paint.
-    let waiting = true
-    stop = () => (waiting = false)
-    queueMicrotask(() => {
-      if (!waiting) {
-        return
-      }
+    let left = false
+    const leave = () => {
       // From the size it has now, so an interrupted opening animates back from
       // where it is. Keyframes read the variable, so it holds until the end.
       const style = getComputedStyle(el)
@@ -192,10 +186,27 @@ function bindPanel(el: HTMLElement, panel: PanelBinding) {
       void el.offsetHeight
       // `stop` stays set, so reopening before the exit resets clears it at once.
       stop = animateOut(el, () => {
+        left = true
         size("0px")
         panel.exited()
         panel.settled(false)
       })
+      return stop
+    }
+    const exit = leave()
+    if (left) {
+      return
+    }
+    // Content added in the update that closes the panel renders after this
+    // change. Once it's there, still before a paint, the exit starts again from it.
+    const content = el.scrollHeight
+    queueMicrotask(() => {
+      if (stop !== exit || el.scrollHeight === content) {
+        return
+      }
+      exit()
+      size("auto")
+      leave()
     })
   }
 
