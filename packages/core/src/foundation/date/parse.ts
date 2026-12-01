@@ -136,7 +136,13 @@ function parseDate(
 
   let namedMonth: number | undefined
   let words = normalized.toLocaleLowerCase(locale)
-  const era = eras(locale).find(([name]) => wordIndex(words, name, true) >= 0)
+  const { named, first } = eras(locale)
+  for (const [name] of named) {
+    for (const word of first) {
+      words = words.replaceAll(name + word, `${name}1`)
+    }
+  }
+  const era = named.find(([name]) => wordIndex(words, name, true) >= 0)
   if (era) {
     const at = wordIndex(words, era[0], true)
     words = `${words.slice(0, at)} ${words.slice(at + era[0].length)}`
@@ -253,7 +259,8 @@ const eraStyles: Intl.DateTimeFormatOptions[] = [
   { dateStyle: "long" },
 ]
 
-const eraLists = new Map<string, Era[]>()
+// A locale's eras, and the words it writes an era's first year with, like Japanese "元".
+const eraLists = new Map<string, { named: Era[]; first: string[] }>()
 
 function eras(locale: string | undefined) {
   const key = locale ?? ""
@@ -266,10 +273,11 @@ function eras(locale: string | undefined) {
 
 function readEras(locale: string | undefined) {
   if (!eraNamesOf("2026-10-16", locale).length) {
-    return []
+    return { named: [], first: [] }
   }
   const offsets = new Map<string, number>()
   const counting = new Set<string>()
+  const first = new Set<string>()
   for (let year = 1868; year <= 2100; year++) {
     for (const style of eraStyles) {
       const parts = dateFormatter(locale, style).formatToParts(
@@ -283,9 +291,9 @@ function readEras(locale: string | undefined) {
       const era = name.value
         .replace(directionMarks, "")
         .toLocaleLowerCase(locale)
-      // Japanese writes an era's first year as "元".
       const offset = year - Number(toLatinDigits(written.value, locale))
       if (Number.isNaN(offset)) {
+        first.add(written.value.toLocaleLowerCase(locale))
         continue
       }
       // An era that counts down, like "民國前", has no one offset.
@@ -295,9 +303,10 @@ function readEras(locale: string | undefined) {
       offsets.set(era, offset)
     }
   }
-  return [...offsets]
+  const named = [...offsets]
     .filter(([name]) => !counting.has(name))
     .sort(([a], [b]) => b.length - a.length)
+  return { named, first: [...first] }
 }
 
 function eraNamesOf(date: ISODate, locale: string | undefined) {
