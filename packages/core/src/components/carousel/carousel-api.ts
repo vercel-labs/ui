@@ -170,8 +170,16 @@ function carouselApiBody(
     vertical: store.get().orientation === "vertical",
     rtl: isRtl,
   })
+  // A hidden slide has no box, so it isn't paged or counted. A hidden
+  // carousel keeps every slide until it shows.
+  function shownSlides() {
+    const slides = elements(context, "item")
+    return element("viewport")?.getClientRects().length
+      ? slides.filter(({ el }) => el.getClientRects().length > 0)
+      : slides
+  }
   const loop = createCarouselLoop({
-    slides: () => elements(context, "item"),
+    slides: shownSlides,
     motion: () => motion,
     pages: () => layout,
     visual: () => visual,
@@ -300,14 +308,14 @@ function carouselApiBody(
   function measure() {
     measureQueued = false
     const viewport = element("viewport")
-    const slides = elements(context, "item")
     if (!viewport || !viewport.isConnected || store.get().disabled) {
       return
     }
     // Slides that bound before they were in the page, as Vue binds them, get watched now.
-    for (const { el } of slides) {
+    for (const { el } of elements(context, "item")) {
       resizeObserver?.observe(el)
     }
+    const slides = shownSlides()
     items = slides.map(({ el }) => el)
     readDirection()
     // A loop rotates the slides, unless they don't lay out by CSS order, and

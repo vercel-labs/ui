@@ -418,3 +418,18 @@ test.describe("more", () => {
     await expectShown(page, 2)
   })
 })
+
+test.describe("hidden slides", () => {
+  test("a hidden slide isn't paged or counted", async ({ page, open }) => {
+    await open("carousel")
+    const slide = (index: number) =>
+      slideLink(page, index).locator("xpath=ancestor::*[@role='group'][1]")
+    await slide(1).evaluate((el) => el.setAttribute("hidden", ""))
+    await expect(slide(2)).toHaveAttribute("aria-label", "2 of 4")
+    await expect(slide(4)).toHaveAttribute("aria-label", "4 of 4")
+    await nextButton(page).click()
+    await expect(slideLink(page, 2)).toBeInViewport({ ratio: 1 })
+    await expect(slide(1)).not.toHaveAttribute("data-active")
+    await expect(slide(2)).toHaveAttribute("data-active")
+  })
+})
