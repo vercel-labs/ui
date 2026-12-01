@@ -1,5 +1,58 @@
 # @ui-sdk/react
 
+## 0.1.0-beta.23
+
+### Patch Changes
+
+- Updated @ui-sdk/core to 0.1.0-beta.23
+
+## 0.1.0-beta.22
+
+### Patch Changes
+
+- Updated @ui-sdk/core to 0.1.0-beta.22
+
+## 0.1.0-beta.21
+
+### Patch Changes
+
+- 795748d: A `TreeGroup` inside a component of your own, like a styled wrapper, makes its `TreeItem` a branch, as it already does in Solid and Svelte. Before, the item stayed a leaf unless it had `branch`.
+- Updated @ui-sdk/core to 0.1.0-beta.21
+
+## 0.1.0-beta.20
+
+### Patch Changes
+
+- 9facdd9: A menu item's shortcut hint shows the Mac keys on a Mac from the first open, like `⌫` for `Backspace`, also when the shortcut has no `mod`.
+- 32e8817: A Button rendered through a part's `render`, like a tooltip trigger, shows its pending state again: a merged event handler returns what the element's own handler returns.
+- f3c85ae: A part whose props, attributes and the state it reads haven't changed hands React the same element when a root option changes, so a memoized item and everything inside it skip rendering again.
+- Updated @ui-sdk/core to 0.1.0-beta.20
+
+## 0.1.0-beta.19
+
+### Patch Changes
+
+- 287cab6: A closed Popover, Hover Card, Dialog, Alert Dialog and Drawer waits for its first use to set itself up, like Menu and Tooltip, unless it has `open`, `defaultOpen`, a `controller` or a `presentation`. Parts that aren't shown take less work to mount in every framework.
+- f49311f: Each `ColorPickerInput` in a color picker is its own part, so every one shows the picker's value and takes a typed color, like a field beside the trigger and another in a popover.
+- f8f3301: A Menu radio group without a `name` keeps the person's choice after the menu closes and its content unmounts. It's kept by the group's place among the menu's unnamed radio groups, so give a group that's shown only some of the time a `name`.
+- a404878: A React Date Picker input whose date the app set reports `null` when it's cleared. Its text no longer changes behind React's back, and every Date Picker input writes its text again after a form reset.
+- bceabfe: A Number Input that starts empty reports `null` when it's cleared after a step, instead of keeping the stepped value while the field shows nothing.
+- 38cd51d: A part that takes over another part's key in one update binds with its own props, as the docs say for a slot's `bind` and `asleep`, not with the props of the part that held the key before.
+- Updated @ui-sdk/core to 0.1.0-beta.19
+
+## 0.1.0-beta.18
+
+### Patch Changes
+
+- 0dbff31: A Checkbox in a Field of its own inside a CheckboxGroup takes that field from the server's HTML on: its label names it and the field's `disabled` disables it, like a checkbox outside a group.
+- Updated @ui-sdk/core to 0.1.0-beta.18
+
+## 0.1.0-beta.17
+
+### Patch Changes
+
+- Updated @ui-sdk/core to 0.1.0-beta.17
+
 ## 0.1.0-beta.16
 
 ### Patch Changes

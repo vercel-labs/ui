@@ -37,7 +37,7 @@ import {
 import { whenKept } from "../../foundation/kernel/keep"
 import { aliasReferences } from "../../foundation/kernel/part"
 import { idPart } from "../../foundation/kernel/attrs"
-import { applyAttrs } from "../../foundation/kernel/live"
+import { applyAttrs, releaseAttrs } from "../../foundation/kernel/live"
 import type { PrimitiveContext } from "../../foundation/kernel/primitive-types"
 import type {
   TextEditorAdapter,
@@ -406,13 +406,19 @@ function triggerMenuApiBody(
   // Counted when they bind, so an Empty that rebinds, or mounts as the last
   // row unmounts, never reads as gone within the commit.
   let empties = 0
+  // An Empty that unmounts with its content on close still counts to reopen
+  // the menu, until the content mounts again.
+  let closedEmpty = false
 
   // The list for the current level shows while items match, while they
   // load, or while an empty part can say there are none.
   const visible = () =>
     !!levels.current() &&
     !isFreeText() &&
-    (hasEntries() || loadingStatus() === "loading" || empties > 0)
+    (hasEntries() ||
+      loadingStatus() === "loading" ||
+      empties > 0 ||
+      closedEmpty)
 
   function settle(reason: TriggerMenuOpenChangeReason, event?: Event) {
     if (visible()) {
@@ -449,7 +455,8 @@ function triggerMenuApiBody(
   // matching, or the argument being typed.
   function statusMessage() {
     const state = store.get()
-    if (!state.open && !levels.current()) {
+    // With `open` controlled, the menu is still open while it closes.
+    if (!levels.current()) {
       return ""
     }
     if (loadingStatus() === "loading") {
@@ -548,15 +555,23 @@ function triggerMenuApiBody(
       document.addEventListener("keydown", onKey, true)
       cleanups.push(() => document.removeEventListener("keydown", onKey, true))
       // On a channel of its own, so the editor's own attributes stay.
-      const writeAttrs = () =>
-        next.element &&
-        applyAttrs(
-          next.element,
-          aliasReferences(context, fieldAttrs(store.get(), "multiline")),
-          "trigger-menu"
-        )
+      let field: HTMLElement | undefined
+      const writeAttrs = () => {
+        field = next.element ?? field
+        if (next.element) {
+          applyAttrs(
+            next.element,
+            aliasReferences(context, fieldAttrs(store.get(), "multiline")),
+            "trigger-menu"
+          )
+        }
+      }
       writeAttrs()
-      cleanups.push(store.subscribe(writeAttrs), next.subscribe(writeAttrs))
+      cleanups.push(
+        store.subscribe(writeAttrs),
+        next.subscribe(writeAttrs),
+        () => field && releaseAttrs(field, "trigger-menu")
+      )
     }
     connected = {
       editor: next,
@@ -718,12 +733,16 @@ function triggerMenuApiBody(
       options,
       listbox,
       popup,
+      editor,
       choose: select.choose,
       onKeyDown,
       fieldAttrs,
       itemCount: () => listbox.entries().length,
       announceState,
-      settle: () => settle("input-change"),
+      settle: () => {
+        closedEmpty = false
+        settle("input-change")
+      },
       // The list is named like the field: by its labels, or its own aria-label.
       // Not by the field itself, whose name as a reference would be its text.
       listLabel() {
@@ -775,7 +794,14 @@ function triggerMenuApiBody(
       // While an empty part is rendered, no matches keeps the menu open.
       countEmptyPart(delta: 1 | -1) {
         empties += delta
+        if (delta > 0) {
+          closedEmpty = false
+        }
         queueMicrotask(() => {
+          const { open, settled } = store.get()
+          if (delta < 0 && !empties && !open && !settled) {
+            closedEmpty = true
+          }
           const hasEmpty = empties > 0
           if (store.get().hasEmpty === hasEmpty) {
             return

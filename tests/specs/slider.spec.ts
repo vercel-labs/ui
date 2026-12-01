@@ -140,6 +140,16 @@ test.describe("pointer", () => {
     await expect(volume(page)).toBeFocused()
   })
 
+  test("pressing the track shows no focus ring, as a native range doesn't", async ({
+    page,
+  }) => {
+    await pressAt(page, track(page, 0), 0.8)
+    await expect(volume(page)).toBeFocused()
+    expect(
+      await volume(page).evaluate((el) => el.matches(":focus-visible"))
+    ).toBe(false)
+  })
+
   test("pressing a range's track moves the nearest thumb", async ({ page }) => {
     await pressAt(page, track(page, 1), 0.3)
     await expect(minimum(page)).toHaveValue("30")
@@ -216,6 +226,18 @@ test.describe("pointer", () => {
     await expect(volume(page)).toHaveValue("70")
     await page.evaluate(() => new Promise((resolve) => setTimeout(resolve)))
     expect(await formEventCounts(page)).toEqual({ input: 1, change: 1 })
+  })
+
+  test("a browser agent's snapshot gives the thumb a ref, and filling it sets the value", async ({
+    page,
+  }) => {
+    // Playwright gives a ref only to an element that takes pointer events.
+    const snapshot = await page.ariaSnapshot({ mode: "ai" })
+    const ref = /slider "Volume" \[ref=(\w+)\]/.exec(snapshot)?.[1]
+    expect(ref).toBeDefined()
+    await page.locator(`aria-ref=${ref}`).fill("70")
+    await expect(volume(page)).toHaveValue("70")
+    await expect.poll(() => status(page, "Committed")).toBe("volume:70")
   })
 
   test("a drag sends input as it moves, and change once when the pointer lifts", async ({

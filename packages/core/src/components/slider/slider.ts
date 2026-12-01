@@ -316,7 +316,6 @@ const rangeInputStyle = css({
   overflow: "hidden",
   "clip-path": "inset(50%)",
   "white-space": "nowrap",
-  "pointer-events": "none",
 })
 
 // The first thumb's input takes the field's id even in a range, whose root
@@ -418,6 +417,9 @@ const sliderPrimitive = /* @__PURE__ */ definePrimitive({
       on: {
         pointerdown: (event, { api, el }) =>
           el && api.internal.press(event, el),
+        // WebKit sends a tap on a surface that ignores clicks to a clickable
+        // node nearby, like a button beside the track, so this one listens.
+        click: () => {},
       },
     }),
 

@@ -1,5 +1,67 @@
 # @ui-sdk/svelte
 
+## 0.1.0-beta.23
+
+### Patch Changes
+
+- Updated @ui-sdk/core to 0.1.0-beta.23
+
+## 0.1.0-beta.22
+
+### Patch Changes
+
+- Updated @ui-sdk/core to 0.1.0-beta.22
+
+## 0.1.0-beta.21
+
+### Patch Changes
+
+- Updated @ui-sdk/core to 0.1.0-beta.21
+
+## 0.1.0-beta.20
+
+### Patch Changes
+
+- 9facdd9: A menu item's shortcut hint shows the Mac keys on a Mac from the first open, like `⌫` for `Backspace`, also when the shortcut has no `mod`.
+- 4031c84: Svelte components do less work as they mount and update, which speeds up pages with many parts, like long lists and menus.
+- 2c85022: Svelte components no longer render a space beside their hidden native input or textarea, so nothing but the control and the input lands in your layout, as in React.
+- e3322b2: A waterfall row with more than one cell no longer warns that its cells share a key.
+- Updated @ui-sdk/core to 0.1.0-beta.20
+
+## 0.1.0-beta.19
+
+### Patch Changes
+
+- 287cab6: A closed Popover, Hover Card, Dialog, Alert Dialog and Drawer waits for its first use to set itself up, like Menu and Tooltip, unless it has `open`, `defaultOpen`, a `controller` or a `presentation`. Parts that aren't shown take less work to mount in every framework.
+- f49311f: Each `ColorPickerInput` in a color picker is its own part, so every one shows the picker's value and takes a typed color, like a field beside the trigger and another in a popover.
+- a19503d: CheckboxGroup and ToggleGroup in Svelte and Vue, and Accordion in Svelte, type their value from `value`, `defaultValue` or the change handler, as the docs say, so a handler typed with your own union of values type-checks.
+- f8f3301: A Menu radio group without a `name` keeps the person's choice after the menu closes and its content unmounts. It's kept by the group's place among the menu's unnamed radio groups, so give a group that's shown only some of the time a `name`.
+- 798e7c1: A part rendered through `render` as a component, like UI SDK's own Button, gets `disabled`, `hidden`, `readonly`, `required`, `inert` and `multiple` as `true`, as React's and Vue's adapters give them. A disabled Popover trigger, File Input trigger or Image Cropper button rendered as a Button is now disabled.
+- 518ca7d: A part binds once per element, even when its `bind` reads app state through a function option, like a format function: that state changing no longer unbinds and binds it again.
+- 537f315: A part written by hand with `usePart` gives its props to the parts inside it that take them `from` its slot, as a generated part does. An item inside a hand-written group now reads the group's `value`.
+- a3b6cd5: An SVG part no longer takes a Tab stop in Chrome. Only a part that handles `focusout` gets the listener that notes a focused element Svelte removes.
+- Updated @ui-sdk/core to 0.1.0-beta.19
+
+## 0.1.0-beta.18
+
+### Patch Changes
+
+- 0dbff31: A Checkbox in a Field of its own inside a CheckboxGroup takes that field from the server's HTML on: its label names it and the field's `disabled` disables it, like a checkbox outside a group.
+- a3f6abe: RadioGroup, SegmentedControl and NavigationMenu in Svelte and Vue, and Tabs in Svelte, type their value from `value`, `defaultValue` or the change handler, as the docs say, so a handler typed with your own union of values type-checks.
+- 8829403: A handler on an element inside a part, like `onkeydown` on a field in a tree row, now runs before the part's own keys and clicks, so its `stopPropagation()` keeps the event from the part, as in React.
+- 6ec9019: A part from `createParts` mapped to an SVG tag, like `circle` or `path`, is created as an SVG element, as in the other adapters.
+- 1de2cde: A click or key press on a part inside a popup that renders outside the app, like a button in a popover, reaches the popup's own handlers again.
+- 875a20b: A part made with `createParts` and given an `id`, like one rendered through a trigger's `render`, no longer takes that id as its key, so an agent can press it as in the other frameworks.
+- ab810de: A Textarea's default value leaves the caret at the start of the text, as a native textarea does.
+- Updated @ui-sdk/core to 0.1.0-beta.18
+
+## 0.1.0-beta.17
+
+### Patch Changes
+
+- 922763f: Relative imports in the published files name their file, like `./create-parts.js`, where a folder of the same name sat beside it, so Node and test runners that load the package without a bundler no longer throw `ERR_UNSUPPORTED_DIR_IMPORT`.
+- Updated @ui-sdk/core to 0.1.0-beta.17
+
 ## 0.1.0-beta.16
 
 ### Patch Changes

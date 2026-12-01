@@ -6,7 +6,8 @@
 import { dev, warn } from "#dev"
 import { checkName } from "#name-check"
 import {
-  ownContent,
+  contents,
+  ownsKey,
   type DialogApi,
   type DialogState,
 } from "../dialog/dialog-api"
@@ -29,10 +30,7 @@ import {
   type PopupController,
 } from "../../foundation/popups/popup"
 import { modalAttribute } from "../../foundation/popups/modal-attribute"
-import {
-  ownsEvent,
-  registerPopupElement,
-} from "../../foundation/popups/popup-elements"
+import { registerPopupElement } from "../../foundation/popups/popup-elements"
 import { settleFlag } from "../../foundation/kernel/bound-keys"
 import type {
   SheetDriverName,
@@ -66,6 +64,7 @@ import type {
   SlotDefinition,
 } from "../../foundation/kernel/primitive-types"
 import { live } from "../../foundation/kernel/live"
+import { propsAsleep } from "../../foundation/kernel/part"
 
 /**
  * Why a drawer opened or closed.
@@ -398,6 +397,11 @@ const drawerPrimitive = /* @__PURE__ */ definePrimitive({
   },
   live: ["dragging"],
   controlled: ["open", "snapPoint"],
+  asleep: (options) =>
+    options.open === undefined &&
+    !options.defaultOpen &&
+    !options.controller &&
+    options.snapPoint === undefined,
   sync: (options) => ({
     ...(options.open !== undefined && { open: options.open }),
     ...(options.snapPoint !== undefined && { snapPoint: options.snapPoint }),
@@ -420,8 +424,12 @@ const drawerPrimitive = /* @__PURE__ */ definePrimitive({
           nestedOpen: state.stack > 0,
           interactive: state.interactive,
         }),
-        present: (state, { api }) =>
-          state.mounted || !!api.internal.contentProps().keepMounted,
+        present: (state, part) =>
+          state.mounted ||
+          !!(
+            propsAsleep<{ keepMounted?: boolean }>(part, "content") ??
+            part.api.internal.contentProps()
+          ).keepMounted,
         role: "presentation",
         attrs: (state) => ({
           hidden: state.mounted ? undefined : "",
@@ -453,8 +461,12 @@ const drawerPrimitive = /* @__PURE__ */ definePrimitive({
       // around it. It's what goes into the top layer, and the scroller for
       // the scroll-snap driver.
       viewport: slot<{}, {}>({
-        present: (state, { api }) =>
-          state.mounted || !!api.internal.contentProps().keepMounted,
+        present: (state, part) =>
+          state.mounted ||
+          !!(
+            propsAsleep<{ keepMounted?: boolean }>(part, "content") ??
+            part.api.internal.contentProps()
+          ).keepMounted,
         attrs: (state) => ({
           hidden: state.mounted ? undefined : "",
           "data-side": state.side,
@@ -508,12 +520,13 @@ const drawerPrimitive = /* @__PURE__ */ definePrimitive({
         on: {
           keydown(event, { api, el }) {
             // Keys from a dialog or drawer nested inside bubble through this one. Only the owner handles them.
-            if (ownsEvent(el!, event, ownContent)) {
+            if (ownsKey(el!, event)) {
               api.internal.popup.keydown(event)
             }
           },
         },
         bind(el, { api, id, store }) {
+          contents.add(el)
           settleFlag(store, "titled")
           if (dev && el.parentElement?.closest("form")) {
             warn(
@@ -538,6 +551,7 @@ const drawerPrimitive = /* @__PURE__ */ definePrimitive({
             api.internal.attach(el, host, api.internal.backdropElement)
             const unbind = api.internal.popup.bind(el, {
               initialFocus: api.internal.initialFocus,
+              chosenFocus: api.internal.chosenFocus,
               backdrop: api.internal.backdropElement,
               host: () => host,
             })
@@ -559,6 +573,7 @@ const drawerPrimitive = /* @__PURE__ */ definePrimitive({
           return () => {
             cancelled = true
             detach?.()
+            contents.delete(el)
           }
         },
       }),

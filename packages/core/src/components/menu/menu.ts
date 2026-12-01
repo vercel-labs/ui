@@ -70,6 +70,7 @@ type MenuOpenChangeReason =
   | "back"
   | "shortcut"
   | "swipe"
+  | "anchor-hidden"
   | "imperative"
 
 /**
@@ -314,9 +315,13 @@ type MenuCheckboxItemProps = CheckboxProps
  */
 type MenuRadioGroupProps<T extends string = string> = Omit<
   RadioGroupProps<T>,
-  "name"
+  "name" | "unnamed"
 > & {
-  /** Identifies the group in the menu's `onValueChange`. Defaults to a generated id. */
+  /**
+   * Identifies the group in the menu's `onValueChange`. Defaults to a generated id, and the
+   * group then keeps its choice by its place among the menu's groups. Give a group that's
+   * shown only some of the time a name, so it keeps its own.
+   */
   name?: string
 }
 /**
@@ -482,6 +487,8 @@ const menuPrimitive = /* @__PURE__ */ definePrimitive({
     menubar: "value",
   },
   state: (options: MenuInternalOptions): MenuState => ({
+    nested: !!options.parent,
+    barred: !options.parent && !!options.menubar,
     open: options.defaultOpen ?? false,
     mounted: options.open ?? options.defaultOpen ?? false,
     highlighted: null,
@@ -501,13 +508,22 @@ const menuPrimitive = /* @__PURE__ */ definePrimitive({
     error: null,
   }),
   live: ["highlighted", "shortcutItems"],
+  // Closed and on its own, it waits for its trigger to be used.
+  asleep: (options) =>
+    options.open === undefined &&
+    !options.defaultOpen &&
+    !options.controller &&
+    !options.parent &&
+    !options.menubar,
   sync: (options) => ({
     shortcutItems: options.itemShortcuts === false ? undefined : options.items,
     ...(options.open === undefined ? {} : { open: options.open }),
   }),
   api: (context) => {
     const api = menuApi(context)
-    context.options().parent?.internal.children.add(api)
+    const parent = context.options().parent
+    parent?.internal.children.add(api)
+    context.onDestroy(() => parent?.internal.children.delete(api))
     return api
   },
   // Checked items keep their state in one record, `values`, so every slot

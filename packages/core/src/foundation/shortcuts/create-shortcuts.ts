@@ -99,7 +99,9 @@ function escapesLayerAbove(order: number) {
   const top = activeLayers()
     .filter((layer) => (layer.el?.ownerDocument ?? document) === document)
     .at(-1)
-  return !!top?.onEscape && (top.order ?? 0) > order
+  return (
+    !!top?.onEscape && top.takesEscape?.() !== false && (top.order ?? 0) > order
+  )
 }
 
 // The same keys on every platform, to tell conflicting registrations apart.
@@ -151,11 +153,7 @@ function createShortcuts() {
     const apple = isApple()
     for (const entry of entries) {
       const keys = keysOf(entry)
-      if (
-        !keys ||
-        (event.repeat && !entry.options.repeat) ||
-        !matchesShortcut(event, keys, apple)
-      ) {
+      if (!keys || !matchesShortcut(event, keys, apple)) {
         continue
       }
       context ??= {
@@ -182,7 +180,11 @@ function createShortcuts() {
         best = { entry, order }
       }
     }
-    if (!best || (event.key === "Escape" && escapesLayerAbove(best.order))) {
+    if (
+      !best ||
+      (event.repeat && !best.entry.options.repeat) ||
+      (event.key === "Escape" && escapesLayerAbove(best.order))
+    ) {
       return
     }
     event.preventDefault()

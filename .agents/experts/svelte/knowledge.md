@@ -2,7 +2,7 @@
 
 What the Svelte expert knows. Part 1 is Svelte itself, part 2 is how `@ui-sdk/svelte` is built, part 3 is the checklist a review walks. Pinned to what the repo installs: Svelte 5.57.2 (`packages/svelte` peer range `svelte >=5.33`). Anything newer than 5.33 that the adapter uses needs the peer range raised.
 
-Last checked: 2026-10-28, against `node_modules/svelte` 5.57.2 (exports checked: `createContext`, `getAbortSignal`, `fork`, `settled`, `hydratable`, `createRawSnippet`; `svelte/attachments`: `createAttachmentKey`, `fromAction`).
+Last checked: 2026-11-26, against `node_modules/svelte` 5.57.2 (exports checked: `createContext`, `getAbortSignal`, `fork`, `settled`, `hydratable`, `createRawSnippet`; `svelte/attachments`: `createAttachmentKey`, `fromAction`).
 
 ## 1. Svelte, as its docs write it
 
@@ -48,6 +48,7 @@ Last checked: 2026-10-28, against `node_modules/svelte` 5.57.2 (exports checked:
 ### Transitions
 
 - `transition:`, `in:` and `out:` from `svelte/transition` run when an element enters or leaves through a block (`{#if}`, `{#each}`). Local by default: only the block directly around it triggers them; `|global` for any. An element with an outro stays in the DOM until it ends. `introstart`, `introend`, `outrostart`, `outroend` events fire on the element.
+- Svelte sets `inert` on an element for the length of its outro, while it stays bound and visible. In dev, every `__svelte_meta` has a `parent` stack that gives the component's usage `file:line`.
 
 ### Server rendering and SvelteKit
 
@@ -71,9 +72,9 @@ Last checked: 2026-10-28, against `node_modules/svelte` 5.57.2 (exports checked:
 Core holds every behavior; the adapter renders. Read `packages/svelte/src/use-primitive.svelte.ts`, `part.svelte`, `instance.ts`, and one component folder like `src/tabs/`.
 
 - **Hand-written components.** Each component is `.svelte` files (`tabs/tabs.svelte`, `tabs/tabs-tab.svelte`, ...) written on `useHandlePart(handle, slot, props, portal)` from `use-primitive.svelte.ts`, with typed `$props()` and JSDoc per prop. `usePart` (`instance.ts`) is the public wrapper: it takes the primitive or a handle and finds the nearest instance in context. `createParts` (`src/create-parts/`) also exists for custom primitives. The two can drift; that's known.
-- **`usePrimitive(primitive, () => options)`** makes one core instance during init (the first options untracked, since effects never run on the server), id `ui-sdk-${$props.id()}`, destroyed in `onDestroy`. Options are handed over in `$effect.pre`.
+- **`usePrimitive(primitive, () => options)`** makes one core instance during init (the first options untracked, since effects never run on the server), id `ui-sdk-${$props.id()}`, destroyed in `onDestroy`. Options are handed over in `$effect.pre`. A closed, uncontrolled popup without a controller (menu, dialog, alert dialog, drawer, popover, hover card, tooltip) sleeps until opened or its `api` is read.
 - **Lists.** `usePrimitive` passes core's `createListSnapshots` a `$derived`-backed memo per data array, so a `$state` array changed in place, like `items.push(...)`, reaches core as a new array and its keyboard and press logic see the new items.
-- **Bindable rule** (`packages/svelte/src/bindable.svelte.ts`, `trackBindable`). A key with a default or a change callback is controlled when it starts defined, once the parent sets it to a value the component didn't write, or once the parent keeps its value through a change, like a function binding whose setter refuses it. The component tells its own write-backs from the parent's by the value it last wrote. The root calls the user's callback first and writes `value = next` only when `details.canceled` is false; each change the parent refuses is then canceled with `details.cancel()`, after the user's callback, so the instance keeps the parent's value.
+- **Bindable rule** (`packages/svelte/src/bindable.svelte.ts`, `trackBindable`). A key with a default or a change callback is controlled when it starts defined, once the parent sets it to a value the component didn't write, or once the parent keeps its value through a change, like a function binding whose setter refuses it. The component tells its own write-backs from the parent's by the value it last wrote. The root calls the user's callback first and writes `value = next` only when `details.canceled` is false; each change the parent refuses is then canceled with `details.cancel()`, after the user's callback, so the instance keeps the parent's value. A function binding whose setter writes later is canceled the same way, so the api method returns `false` though the value arrives.
 - **Object options handed over again.** A core `sync` that builds a new object from a controlled object option, like the cropper's `crop`, tears on every handover, since `$effect.pre` hands options over on every prop change and `sameShape` can't help inside core. Build it once per input object.
 - **Same-update reads.** The instance follows what the props deliver (`instance.follow`), so a part renders a bound value in the same update as the parent's state, before `$effect.pre` hands it over. One `$derived` per part counts what changed by name, so a value moving between two of 500 items updates two.
 - **Bindable props as getters.** Roots pass bindable props as getters, and `usePrimitive` reads one only once the parent controls it, so a value written back on every move of a drag makes no part check again.

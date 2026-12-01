@@ -10,7 +10,12 @@ import {
   watchFieldsets,
 } from "../../foundation/forms/form"
 import { afterReset } from "../../foundation/forms/value"
-import { activateControl, findControl } from "../../foundation/forms/control"
+import {
+  activateControl,
+  findControl,
+  pressesInside,
+  unfocusableControl,
+} from "../../foundation/forms/control"
 import {
   controlsIn,
   isRequired,
@@ -20,6 +25,7 @@ import {
   type Validity,
   type ValidityKey,
 } from "./field-control"
+import { fieldOf, holdRoot } from "../../foundation/forms/field-root"
 import {
   bindFoundControl,
   controlAttrs,
@@ -125,7 +131,7 @@ type FieldErrorState = FieldState & {
 
 // A control inside a nested field belongs to that field.
 const ownControl = (root: HTMLElement) => (el: HTMLElement) =>
-  el.closest('[data-slot="field"]') === root
+  fieldOf(el) === root
 
 function fieldApiBody(
   context: PrimitiveContext<FieldOptions, FieldStore, string>
@@ -245,7 +251,12 @@ function fieldApiBody(
       descriptionId: (key: string) => descriptionId(parts(), id, key),
       bindRoot(el: HTMLElement) {
         root = el
-        return bindRoot(el)
+        const release = holdRoot(el)
+        const cleanup = bindRoot(el)
+        return () => {
+          release()
+          cleanup()
+        }
       },
       // A microtask after binding, since Vue binds mid-hydration. Each takes out
       // only its own entry, so two parts sharing an id don't drop each other.
@@ -386,6 +397,12 @@ function fieldApiBody(
         store.set({ focused: false })
       }),
     ]
+    // A control can take focus before the field binds, like React's `autoFocus`,
+    // or lose it while unbound, like inside a hidden `<Activity>`.
+    const focused = el.contains(el.ownerDocument.activeElement)
+    if (focused !== store.get().focused) {
+      store.set({ focused })
+    }
 
     // React applies a controlled input's onChange in a microtask it queues from
     // its root listener. Rendering the field before that would put the input
@@ -554,9 +571,16 @@ const fieldPrimitive = /* @__PURE__ */ definePrimitive({
           : undefined,
         ...dataAttrs(state, api),
       }),
-      // A label that isn't a native one for the control activates it all the same.
+      // A label that isn't a native one for the control activates it all the
+      // same, and so does a native one whose control takes no focus itself,
+      // like a color picker's group, which the browser would leave unfocused.
       press({ api, el }, event) {
-        if (el instanceof HTMLLabelElement && el.control) {
+        const label = el instanceof HTMLLabelElement ? el : undefined
+        if (
+          label?.control &&
+          (!unfocusableControl(label) ||
+            (event && pressesInside(event, label, label.control)))
+        ) {
           return
         }
         api.activate(event)

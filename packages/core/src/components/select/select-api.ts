@@ -2,6 +2,10 @@
 // its labels, and what the form asks of it.
 import { afterBind } from "../../foundation/kernel/after-bind"
 import { type AsyncOptionsStatus } from "../../foundation/lists/async-options"
+import {
+  composingInput,
+  endComposition,
+} from "../../foundation/lists/composition"
 import { modalityOf, trackModality } from "../../foundation/kernel/modality"
 import {
   deriveOpen,
@@ -78,6 +82,7 @@ type SelectState = PopupState & {
   pageLocale: string | null
   // The text in the search field, which filters the list while it's open.
   query: string
+  composingFrom: string | null
   // A search field is in the list, so typing filters and focus stays in the field.
   searchable: boolean
   // Real focus moved into the list for a touch screen reader, instead of staying in the search field.
@@ -146,6 +151,7 @@ function initialSelectState(options: SelectOptions<any, any>): SelectState {
     icons: 0,
     pageLocale: null,
     query: options.query ?? options.defaultQuery ?? "",
+    composingFrom: null,
     searchable: false,
     focusInList: false,
     virtualFocus: !!options.virtualFocus,
@@ -209,8 +215,8 @@ function selectApiBody(
   const searching = () => virtual(store.get())
   // The text the list is filtered by: the search field's, while the list is in the page.
   const filterQuery = () => {
-    const { searchable, mounted, query } = store.get()
-    return searchable && mounted ? query : ""
+    const { searchable, mounted, query, composingFrom } = store.get()
+    return searchable && mounted ? (composingFrom ?? query) : ""
   }
 
   const loadMore = createLoadMore({
@@ -219,6 +225,9 @@ function selectApiBody(
     onLoadMore: () => options().onLoadMore,
   })
 
+  // Where the pointer last moved over an item.
+  let pointerX = NaN
+  let pointerY = NaN
   const listbox = createFilteredListbox({
     store,
     focus: () => (searching() ? "virtual" : "real"),
@@ -228,7 +237,7 @@ function selectApiBody(
     showEmpty: () =>
       store.get().searchable &&
       store.get().mounted &&
-      !store.get().query.trim(),
+      !(store.get().composingFrom ?? store.get().query).trim(),
     toKey,
     filter: () =>
       store.get().searchable ? (options().filter ?? "contains") : undefined,
@@ -271,6 +280,8 @@ function selectApiBody(
   })
   keepListing(store, listbox, {
     entry: (key, value) => (selection.isSelected(key, value) ? "s" : ""),
+    selectedKeys: () =>
+      options().isItemEqualToValue ? undefined : selection.keys(),
     inputs: () => [store.get().value],
   })
   // What the features the parts register add, like select-all to choosing.
@@ -391,20 +402,69 @@ function selectApiBody(
   function setQuery(
     query: string,
     reason: SelectQueryChangeReason,
-    event?: Event
+    event?: Event,
+    composing = false
   ) {
-    if (!change("query", query, { reason, event })) {
+    if (!change("query", query, { reason, event, composing })) {
       return false
     }
-    if (!store.get().open) {
-      return true
-    }
-    const first = listbox.firstEnabled() ?? null
-    if (store.get().highlighted !== first) {
-      listbox.highlight(first, { focus: false, event })
-    }
+    highlightFirst(event)
     return true
   }
+
+  function highlightFirst(event?: Event) {
+    if (!store.get().open) {
+      return
+    }
+    const first = listbox.firstEnabled() ?? null
+    settling = true
+    try {
+      if (store.get().highlighted !== first) {
+        listbox.highlight(first, { focus: false, event })
+      }
+    } finally {
+      settling = false
+    }
+    placed = first
+  }
+
+  // The highlight the search placed last, until the user moves it. It follows
+  // the list, like results arriving from a server after typing, and so does a
+  // highlight whose item left.
+  let placed: string | null | undefined
+  let settling = false
+  let highlighted = store.get().highlighted
+  let listed = { items: store.get().items, mounts: store.get().mounts }
+  store.subscribe(() => {
+    const state = store.get()
+    if (
+      !state.open ||
+      (state.highlighted !== highlighted && state.highlighted && !settling)
+    ) {
+      placed = undefined
+    }
+    highlighted = state.highlighted
+    if (state.items === listed.items && state.mounts === listed.mounts) {
+      return
+    }
+    listed = { items: state.items, mounts: state.mounts }
+    queueMicrotask(() => {
+      const { open, searchable, highlighted } = store.get()
+      if (!open || !searchable) {
+        return
+      }
+      const kept =
+        highlighted !== null &&
+        listbox.entries().some((entry) => entry.key === highlighted)
+      if (
+        highlighted === null
+          ? placed !== undefined
+          : !kept || highlighted === placed
+      ) {
+        highlightFirst()
+      }
+    })
+  })
 
   // The element that takes part in the form: the custom element, or the hidden input.
   const formElement = () => {
@@ -492,6 +552,7 @@ function selectApiBody(
     loading: () => store.get().status === "loading",
     shown: () => store.get().open && store.get().searchable,
     silent: () => elements(context, "status").length > 0,
+    empty: () => elements(context, "empty").length > 0,
     announcement: () => options().announcement,
   })
 
@@ -528,18 +589,24 @@ function selectApiBody(
     }
   }
 
+  const hasValueIcon = () => context.props("value-icon") !== undefined
+  // Whether the closed list must mount hidden for the value: for a label only
+  // its item knows, or for a value icon, which copies its item's icon.
+  // `items` and `itemToLabel` know every label, but not an icon.
+  const needsList = () =>
+    store.get().items || options().itemToLabel
+      ? hasValueIcon() && selection.keys().length > 0
+      : selection.needsItems(hasValueIcon())
+
   // Values whose items never mounted, like from a controller: mount the list hidden so they say their labels.
   let previousValue = store.get().value
   store.subscribe(() => {
-    const { value, items, prepared } = store.get()
+    const { value, prepared } = store.get()
     if (value === previousValue) {
       return
     }
     previousValue = value
-    if (prepared || items || options().itemToLabel) {
-      return
-    }
-    if (selection.needsItems(false)) {
+    if (!prepared && needsList()) {
       store.set({ prepared: true })
     }
   })
@@ -585,7 +652,8 @@ function selectApiBody(
       hide,
       choose,
       // Whether a value icon rendered, which copies the selected item's icon.
-      hasValueIcon: () => context.props("value-icon") !== undefined,
+      hasValueIcon,
+      needsList,
       prepare,
       initialFocus,
       loadMore,
@@ -597,15 +665,32 @@ function selectApiBody(
         setQuery(
           (event.target as HTMLInputElement).value,
           "input-change",
-          event
+          event,
+          composingInput(store, event, filterQuery)
         ),
+      onCompositionEnd: (event: Event) => {
+        const text = (event.target as HTMLInputElement).value
+        if (text === store.get().query) {
+          endComposition(context, store, "query", text, event)
+          highlightFirst(event)
+        } else {
+          setQuery(text, "input-change", event)
+        }
+      },
       // The pointer highlights what it moves onto, focusing it unless focus stays in the search field.
       hover(key: string, event: PointerEvent) {
         const { open, highlighted } = store.get()
+        if (event.pointerType === "touch") {
+          return
+        }
+        // WebKit fires pointermove without movement when the list scrolls under the pointer.
+        const moved = pointerX !== event.clientX || pointerY !== event.clientY
+        pointerX = event.clientX
+        pointerY = event.clientY
         if (
-          event.pointerType === "touch" ||
           !open ||
-          listbox.isItemDisabled(key)
+          listbox.isItemDisabled(key) ||
+          (!moved && highlighted !== null)
         ) {
           return
         }

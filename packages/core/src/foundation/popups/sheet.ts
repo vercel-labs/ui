@@ -252,7 +252,11 @@ function attachSheet(el: HTMLElement, input: SheetOptions) {
 
   const scrollSnap = side === "bottom" && usesScrollSnap(view, options)
   sheets.add(el)
-  const restoreStyles = [styleHost(host, side, el), styleSheet(el)]
+  let atEnd = endOf(host, side, el)
+  const restoreStyles = [
+    styleHost(host, side, atEnd),
+    styleSheet(el, scrollSnap),
+  ]
 
   let ancestors: HTMLElement[] = []
   const effects = createSheetEffects({
@@ -279,16 +283,22 @@ function attachSheet(el: HTMLElement, input: SheetOptions) {
   let measured = false
   function measure() {
     measured = true
+    // A host that wasn't in the page yet, like a Vue one, read no direction.
     const nextSide = resolveSide(options.side(), el)
-    if (nextSide !== side) {
+    const nextAtEnd = endOf(host, nextSide, el)
+    if (nextSide !== side || nextAtEnd !== atEnd) {
       side = nextSide
+      atEnd = nextAtEnd
       restoreStyles[0]()
-      restoreStyles[0] = styleHost(host, side, el)
+      restoreStyles[0] = styleHost(host, side, atEnd)
     }
     // The scroll-snap host reaches below the screen, under Safari's toolbar.
-    const container =
-      (isVertical(side) ? host.clientHeight : host.clientWidth) -
-      (scrollSnap ? toolbarBleed : 0)
+    const height = host.clientHeight - (scrollSnap ? toolbarBleed : 0)
+    const width = host.clientWidth
+    const container = isVertical(side) ? height : width
+    // The room a popover's content gets, so one max-height fits both presentations.
+    el.style.setProperty("--available-height", `${height}px`)
+    el.style.setProperty("--available-width", `${width}px`)
     viewportHeight ??= view.visualViewport?.height
     size = sizeAlong(el, side)
     const rootFontSize =
@@ -614,6 +624,8 @@ function attachSheet(el: HTMLElement, input: SheetOptions) {
       restoreBackdrop?.()
       theme?.restore()
       restoreStyles.forEach((restore) => restore())
+      el.style.removeProperty("--available-height")
+      el.style.removeProperty("--available-width")
       el.removeAttribute("data-driver")
       sheets.delete(el)
     },
@@ -621,14 +633,16 @@ function attachSheet(el: HTMLElement, input: SheetOptions) {
   return sheet
 }
 
-function styleHost(host: HTMLElement, side: PhysicalSide, sheet: HTMLElement) {
-  const vertical = isVertical(side)
-  // Read only when it matters: the read styles the sheet before its own writes restyle it.
-  const atEnd = vertical
+// Read only when it matters: the read styles the sheet before its own writes restyle it.
+const endOf = (host: HTMLElement, side: PhysicalSide, sheet: HTMLElement) =>
+  isVertical(side)
     ? side === "bottom"
     : (side === "right") !==
       (sheet.ownerDocument.defaultView?.getComputedStyle(host).direction ===
         "rtl")
+
+function styleHost(host: HTMLElement, side: PhysicalSide, atEnd: boolean) {
+  const vertical = isVertical(side)
   return setStyles(host, {
     position: "fixed",
     inset: "0 0 var(--keyboard-inset, 0px) 0",
@@ -649,10 +663,12 @@ function styleHost(host: HTMLElement, side: PhysicalSide, sheet: HTMLElement) {
   })
 }
 
-function styleSheet(sheet: HTMLElement) {
+function styleSheet(sheet: HTMLElement, scrollSnap: boolean) {
   return setStyles(sheet, {
     "pointer-events": "auto",
-    "overscroll-behavior": "contain",
+    // A scroll-snap sheet moves by scroll chaining, so a pull-down at the top of
+    // its content must reach the viewport, which contains overscroll instead.
+    "overscroll-behavior": scrollSnap ? "auto" : "contain",
     "will-change": "translate",
   })
 }

@@ -7,7 +7,7 @@ import {
 } from "./anchoring"
 import { shadowRootsAround, watchMoves, watchShadowRoots } from "./moves"
 import { opposite, physicalSide, type PhysicalSide, type Side } from "./sides"
-import { ahead, registerUninherited } from "./style"
+import { ahead, entering, registerUninherited } from "./style"
 
 /**
  * How a popup lines up along the side it opens on.
@@ -438,7 +438,8 @@ function visibleViewport() {
  * `data-side`, `data-align`, `--available-width`, `--available-height` and
  * `--transform-origin`. Works in the top layer and inside transformed
  * containers. Options can be a function, read on every check, so a popup
- * follows changes like a new side while it's open. Returns the cleanup.
+ * follows changes like a new side while it's open. `onAnchorHidden` runs once
+ * each time an anchor element still on the page stops rendering. Returns the cleanup.
  *
  * ```ts
  * const stop = position({ x: event.clientX, y: event.clientY }, menu, { side: "bottom", align: "start", sideOffset: 2 })
@@ -448,7 +449,8 @@ function visibleViewport() {
 function position(
   anchorOrGetter: Anchor | (() => Anchor | null | undefined),
   el: HTMLElement,
-  optionsOrGetter: PositionOptions | (() => PositionOptions) = {}
+  optionsOrGetter: PositionOptions | (() => PositionOptions) = {},
+  onAnchorHidden?: () => void
 ) {
   const read = () =>
     typeof optionsOrGetter === "function" ? optionsOrGetter() : optionsOrGetter
@@ -477,6 +479,7 @@ function position(
   let last = ""
   let insideAt = ""
   let placed = false
+  let renderedAnchor: Element | undefined
   // Sizes are left to `platform/moves.ts` and the slow check, not a
   // `ResizeObserver`: components whose own observers resize a popup, like a
   // navigation menu's viewport, would make the browser report "ResizeObserver
@@ -528,8 +531,15 @@ function position(
       if (anchoring) {
         unanchor(anchoredAt)
       }
+      // Only an anchor seen rendering, since jsdom renders nothing, and once
+      // each time it hides, so a close that was canceled isn't asked again.
+      if (node.isConnected && renderedAnchor === node) {
+        renderedAnchor = undefined
+        onAnchorHidden?.()
+      }
       return false
     }
+    renderedAnchor = shown ? node : undefined
     // Read each time, since the same anchor can move to another shadow root.
     const around = node ? shadowRootsAround(node) : []
     if (
@@ -567,8 +577,9 @@ function position(
     // place to move from, and a `left` or `top` transition would fly it in
     // from the corner. Later moves, between anchors, animate.
     const first = !placed
+    const settles = first && entering.has(el)
     const transition = el.style.transition
-    if (first) {
+    if (first && !settles) {
       el.style.transition = "none"
     }
     const a = anchorRect(shown ?? anchor)
@@ -577,22 +588,8 @@ function position(
     const arrowSize = arrow
       ? { width: arrow.offsetWidth, height: arrow.offsetHeight }
       : undefined
-    const key = [
-      a.x,
-      a.y,
-      a.width,
-      a.height,
-      offsets.width,
-      offsets.height,
-      viewport.x,
-      viewport.y,
-      viewport.width,
-      viewport.height,
-      arrowSize?.width,
-      arrowSize?.height,
-      ...Object.values(resolved),
-      arrowPadding,
-    ].join()
+    const surroundings = `${a.x},${a.y},${a.width},${a.height},${viewport.x},${viewport.y},${viewport.width},${viewport.height},${resolved.side},${resolved.align},${resolved.sideOffset},${resolved.alignOffset},${resolved.collisionPadding}`
+    const key = `${surroundings},${offsets.width},${offsets.height},${arrowSize?.width ?? ""},${arrowSize?.height ?? ""},${arrowPadding}`
     // A new arrow element, even one the same size, has no placement of its own yet.
     if (key === last && (!arrow || arrow === arrowWriter?.el)) {
       return false
@@ -633,17 +630,6 @@ function position(
     }
     // Once inside the anchor, it stays while nothing but its own size changes: a
     // popup that shrinks to fit is wider inside than beside, and would swap every frame.
-    const surroundings = [
-      a.x,
-      a.y,
-      a.width,
-      a.height,
-      viewport.x,
-      viewport.y,
-      viewport.width,
-      viewport.height,
-      ...Object.values(resolved),
-    ].join()
     const placement = {
       ...resolved,
       inside: insideAt === surroundings,
@@ -672,7 +658,9 @@ function position(
         near(computePlacement(previous, size, viewport, placement))
       if (!caughtUp && !behind) {
         unanchor()
-        el.style.transition = transition
+        if (!settles) {
+          el.style.transition = transition
+        }
         return update()
       }
       if (behind) {
@@ -699,9 +687,11 @@ function position(
     const across = isVertical(result.side) ? scale.x : scale.y
     if (first) {
       placed = true
-      // Reading a style applies the placement before transitions come back.
-      void style.left
-      el.style.transition = transition
+      if (!settles) {
+        // Reading a style applies the placement before transitions come back.
+        void style.left
+        el.style.transition = transition
+      }
     }
 
     popup.attribute("data-side", result.side)
@@ -884,6 +874,13 @@ const angle = (value: string) => {
   return (number * Math.PI) / 180
 }
 
+// Offsets round, so a box under a pixel off may be the size they gave.
+// Sizes from styles are exact, so any visible difference is a scale.
+const remainingScale = (shown: number, whole: number, exact = false) =>
+  whole > 0.01 && Math.abs(shown - whole) >= (exact ? 0.05 : 1)
+    ? shown / whole
+    : 1
+
 // Where a popup's box would be on screen without its own transforms, like an
 // entrance animation's: each corner goes through them around the transform
 // origin. The scale left over is an ancestor's `zoom` or a scaled containing block.
@@ -902,6 +899,20 @@ function untransformed(
     transform?: string
   }
 ) {
+  const hasTranslate = !!style.translate && style.translate !== "none"
+  const hasRotate = !!style.rotate && style.rotate !== "none"
+  const hasScale = !!style.scale && style.scale !== "none"
+  const hasTransform = !!style.transform && style.transform !== "none"
+  if (!hasTranslate && !hasRotate && !hasScale && !hasTransform) {
+    return {
+      x: rect.x,
+      y: rect.y,
+      scale: {
+        x: remainingScale(rect.width, size.width, size.exact?.width),
+        y: remainingScale(rect.height, size.height, size.exact?.height),
+      },
+    }
+  }
   const [originX = 0, originY = 0] = style.transformOrigin
     .split(" ")
     .map((part) => parseFloat(part) || 0)
@@ -912,16 +923,12 @@ function untransformed(
       : part.endsWith("%")
         ? (parseFloat(part) / 100) * whole
         : parseFloat(part) || 0
-  const moves =
-    style.translate && style.translate !== "none"
-      ? style.translate.split(" ")
-      : []
+  const moves = hasTranslate ? style.translate.split(" ") : []
   const moveX = length(moves[0], size.width)
   const moveY = length(moves[1], size.height)
   // A turn around any axis shows on screen as its rotation matrix's top left
   // corner: a tilt around x or y squashes the box rather than turning it.
-  const turn =
-    style.rotate && style.rotate !== "none" ? style.rotate.split(" ") : []
+  const turn = hasRotate ? style.rotate!.split(" ") : []
   const named = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }[turn[0]]
   const [kx, ky, kz] =
     named ?? (turn.length === 4 ? turn.slice(0, 3).map(parseFloat) : [0, 0, 1])
@@ -935,11 +942,12 @@ function untransformed(
     (1 - cos) * ux * uy + sin * uz,
     cos + (1 - cos) * uy * uy,
   ]
-  const [scaleX = 1, scaleY = scaleX] =
-    style.scale && style.scale !== "none"
-      ? style.scale.split(" ").map(parseFloat)
-      : []
-  const matrix = /^matrix(3d)?\((.*)\)$/.exec(style.transform ?? "")
+  const [scaleX = 1, scaleY = scaleX] = hasScale
+    ? style.scale!.split(" ").map(parseFloat)
+    : []
+  const matrix = hasTransform
+    ? /^matrix(3d)?\((.*)\)$/.exec(style.transform!)
+    : null
   const m = matrix?.[2].split(",").map(parseFloat) ?? []
   // A `perspective()` puts depth in the last row, which divides each corner.
   const [a, b, c, d, e, f, p, q, w] = !matrix
@@ -967,15 +975,9 @@ function untransformed(
   const ys = corners.map(([, y]) => y)
   const left = Math.min(...xs)
   const top = Math.min(...ys)
-  // Offsets round, so a box under a pixel off may be the size they gave.
-  // Sizes from styles are exact, so any visible difference is a scale.
-  const rest = (shown: number, whole: number, exact = false) =>
-    whole > 0.01 && Math.abs(shown - whole) >= (exact ? 0.05 : 1)
-      ? shown / whole
-      : 1
   const scale = {
-    x: rest(rect.width, Math.max(...xs) - left, size.exact?.width),
-    y: rest(rect.height, Math.max(...ys) - top, size.exact?.height),
+    x: remainingScale(rect.width, Math.max(...xs) - left, size.exact?.width),
+    y: remainingScale(rect.height, Math.max(...ys) - top, size.exact?.height),
   }
   return { x: rect.x - scale.x * left, y: rect.y - scale.y * top, scale }
 }

@@ -13,8 +13,16 @@ afterEach(() => {
   unmount = undefined
 })
 
-async function mountCase(component: ComponentCase, markup = component.markup) {
-  const mounted = mount(component.primitive, { ...component.options }, markup)
+async function mountCase(
+  component: ComponentCase,
+  markup = component.markup,
+  options: Record<string, unknown> = {}
+) {
+  const mounted = mount(
+    component.primitive,
+    { ...component.options, ...options },
+    markup
+  )
   unmount = mounted.unmount
   await mounted.settle()
   return mounted
@@ -24,13 +32,22 @@ const onPage = (agent: ReturnType<typeof createAgent>) =>
   agent.snapshot().filter((entry) => !entry.offPage)
 
 // A step for each action, with the arguments that get it as far as `allow`:
-// none, true for a setter of a flag, no files for a file input, or a button's
-// text for a press.
-const argsToTry = (buttons: string[] = []) => [
+// none, true for a flag, no files, text for a field, a button's text for a
+// press, or one of a list's items.
+const argsToTry = ({
+  buttons = [],
+  items = [],
+}: {
+  buttons?: string[]
+  items?: { value: string }[]
+}) => [
   [],
   [true],
   [[]],
+  ["Ada"],
+  [1],
   ...buttons.map((text) => [text]),
+  ...items.map((item) => [item.value]),
 ]
 
 // What the component offers an agent while nothing guards it.
@@ -55,7 +72,7 @@ describe.each(componentCases)("$name", (component) => {
     const neverAsked: string[] = []
     for (const action of entry.actions) {
       allow.mockClear()
-      for (const args of argsToTry(entry.buttons)) {
+      for (const args of argsToTry(entry)) {
         const result = await agent.act({
           steps: [{ ref: entry.ref, action, args }],
         })
@@ -89,7 +106,7 @@ describe.each(componentCases)("$name", (component) => {
     )
     for (const ref of names) {
       for (const action of plain.actions) {
-        for (const args of argsToTry(plain.buttons)) {
+        for (const args of argsToTry(plain)) {
           const result = await agent.act({ steps: [{ ref, action, args }] })
           expect(result.ok).toBe(false)
         }
@@ -111,7 +128,7 @@ describe.each(componentCases)("$name", (component) => {
     const [entry] = onPage(agent)
     expect(entry).toMatchObject({ disabled: true, actions: [] })
     for (const action of plain.actions) {
-      for (const args of argsToTry(plain.buttons)) {
+      for (const args of argsToTry(plain)) {
         const result = await agent.act({
           steps: [{ ref: entry.ref, action, args }],
         })
@@ -153,14 +170,16 @@ describe.each(componentCases)("$name", (component) => {
     const logged: ObservedChange[] = []
     const stop = observe((change) => logged.push(change))
     const agent = createAgent()
+    // A range wide enough for the number below, which a slider's own would refuse.
     const mounted = await mountCase(
       component,
-      `<div data-agent-secret>${component.markup}</div>`
+      `<div data-agent-secret>${component.markup}</div>`,
+      component.name === "slider" ? { max: 1_000_000 } : {}
     )
     const [entry] = onPage(agent)
     const told: unknown[] = []
     const held: string[] = []
-    for (const value of ["zq7canary", 739146]) {
+    for (const value of ["zq7canary", "2031-07-19", 739146]) {
       const outcome = await agent.act({
         steps: [{ ref: entry.ref, action: "setValue", args: [value] }],
       })

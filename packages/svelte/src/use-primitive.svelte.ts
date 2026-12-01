@@ -16,7 +16,7 @@ import {
   followed,
   handlers as partHandlers,
   noteEarlyText,
-  on,
+  on as listen,
   partState,
   present as isPresent,
   ref as partRef,
@@ -31,6 +31,7 @@ import {
 } from "@ui-sdk/core/renderer"
 import { onDestroy, untrack, type Snippet } from "svelte"
 import { createAttachmentKey, type Attachment } from "svelte/attachments"
+import { on as delegated } from "svelte/events"
 import type { SvelteHTMLElements } from "svelte/elements"
 import { trackBindable } from "./bindable.svelte"
 
@@ -56,7 +57,7 @@ type PrimitiveHandle<P extends Primitive> = {
 // Each instance's reads of what its props deliver, from `usePrimitive`: the
 // names a part reads them by (`followed`), as one string that changes only
 // when one of them does.
-const deliveries = new WeakMap<object, (part: CorePart) => string>()
+const deliveries = new WeakMap<object, (partOf: () => CorePart) => string>()
 
 // Per instance with `onOpenChangeComplete`: its popup elements that stopped
 // being present since the last call, each settling once Svelte removed it.
@@ -68,10 +69,100 @@ const exits = new WeakMap<object, Promise<void>[]>()
 // Reads from such a cleanup get the options delivered last.
 let tearingDown = 0
 
+// Svelte's root listener resumes delegation from the element whose `on` ran
+// it, but a part moved out of the root, into its container, is past it: the
+// container resumes instead, for any type a part inside it may bind.
+const delegatedTypes = [
+  "beforeinput",
+  "click",
+  "change",
+  "dblclick",
+  "contextmenu",
+  "focusin",
+  "focusout",
+  "input",
+  "keydown",
+  "keyup",
+  "mousedown",
+  "mousemove",
+  "mouseout",
+  "mouseover",
+  "mouseup",
+]
+const resumed = new WeakSet<Node>()
+
+function resumeDelegation(container: Node | null) {
+  if (!container || resumed.has(container)) {
+    return
+  }
+  resumed.add(container)
+  for (const type of delegatedTypes) {
+    delegated(container as Element, type, () => {})
+  }
+}
+
 const memo = <Value>(compute: () => Value) => {
   const value = $derived.by(compute)
   return () => value
 }
+
+const emptyObject: Record<string, unknown> = Object.freeze({})
+const emptyProps = () => emptyObject
+const refOptions = { by: "framework", attaches: "all" } as const
+const noop = () => {}
+
+const handledCache = new WeakMap<object, Set<string> | null>()
+
+function handledOf(part: CorePart) {
+  const handlers = partHandlers(part)
+  let cached = handledCache.get(handlers)
+  if (cached !== undefined) {
+    return cached
+  }
+  let set: Set<string> | null = null
+  for (const type in handlers) {
+    ;(set ??= new Set()).add(`on${type}`)
+  }
+  handledCache.set(handlers, set)
+  return set
+}
+
+function sameInitialOptions(
+  a: Record<string, unknown>,
+  b: Record<string, unknown>
+) {
+  let aCount = 0
+  for (const key in a) {
+    aCount++
+    if (!(key in b)) {
+      return false
+    }
+    const left = a[key]
+    const right = b[key]
+    if (typeof left === "function" && typeof right === "function") {
+      continue
+    }
+    if (!Object.is(left, right)) {
+      return false
+    }
+  }
+  let bCount = 0
+  for (const _ in b) {
+    bCount++
+  }
+  return aCount === bCount
+}
+
+function isNativeEvent(type: string) {
+  return (
+    type.startsWith("pointer") ||
+    type.startsWith("touch") ||
+    type.startsWith("wheel")
+  )
+}
+
+// The primitive each instance was made from, for a part given only its handle.
+const primitives = new WeakMap<object, Primitive>()
 
 /**
  * Creates the instance for a component's life. `options` is a getter, so
@@ -80,36 +171,42 @@ const memo = <Value>(compute: () => Value) => {
  * from its HTML. Part ids stay unprefixed, since some are keys, like saved
  * resizable layouts. Only a component's script can call `$props.id()`, and
  * only it matches between the server and the client, so the id is passed in.
- * @stable
+ * With `refuses`, a parent that kept its value through a change callback refused it.
  */
 function usePrimitive<P extends Primitive>(
   primitive: P,
-  options: () => OptionsOf<P> & { id: string }
+  options: () => OptionsOf<P> & { id: string },
+  refuses = true
 ) {
   const snapshot = createListSnapshots(primitive, memo)
   // The first options go into the constructor, since effects never run on the server.
-  const first = untrack(() => snapshot(options()))
+  const first = untrack(() => snapshot(options())) as Record<string, unknown>
   const prefixed = `ui-sdk-${first.id}`
-  noteEarlyText()
-  const instance = primitive({ ...first, id: prefixed }) as ReturnType<P>
-  const bindable = trackBindable(primitive, instance.get(), first, options)
-  const removals: Promise<void>[] = []
-  if ("onOpenChangeComplete" in schemaOf(primitive).options) {
-    exits.set(instance, removals)
-  }
+  const bindable = trackBindable(primitive, first, options, refuses)
+  const hasComplete = "onOpenChangeComplete" in schemaOf(primitive).options
+  const removals: Promise<void>[] | undefined = hasComplete ? [] : undefined
   const resolve = (next: Record<string, unknown>) => {
     const resolved = bindable.resolve(next)
     const complete = next.onOpenChangeComplete
-    if (typeof complete === "function") {
-      resolved.onOpenChangeComplete = (open: boolean) => {
+    if (removals && typeof complete === "function") {
+      const target = resolved === next ? { ...next } : resolved
+      target.onOpenChangeComplete = (open: boolean) => {
         const pending = removals.splice(0)
         if (open || !pending.length) {
           return complete(open)
         }
         void Promise.all(pending).then(() => complete(open))
       }
+      return target
     }
     return resolved
+  }
+  const firstResolved = { ...resolve(first), id: prefixed }
+  noteEarlyText()
+  const instance = primitive(firstResolved as OptionsOf<P>) as ReturnType<P>
+  primitives.set(instance, primitive)
+  if (removals) {
+    exits.set(instance, removals)
   }
   // Leaving the page settles a pending controller `open()` and detaches the
   // controller. On the server this runs once the component has rendered.
@@ -117,7 +214,10 @@ function usePrimitive<P extends Primitive>(
   // The options as the instance takes them, made again when a prop changes.
   // A key the parent doesn't control stays unread (`controlledOnly`).
   const current = $derived(
-    snapshot({ ...bindable.controlledOnly(options()), id: prefixed })
+    snapshot({
+      ...bindable.controlledOnly(options()),
+      id: prefixed,
+    } as OptionsOf<P> & { id: string })
   )
   // The instance's state reads what the props deliver, like a controlled
   // `value`, from here: a read sees it in the same update as the parent's own
@@ -138,8 +238,12 @@ function usePrimitive<P extends Primitive>(
   let before: typeof current | undefined
   const marks = $derived.by(() => {
     const next = current
+    if (before === undefined) {
+      before = next
+      return 0
+    }
     untrack(() =>
-      touched(before && delivered(undefined, before), delivered(), (name) => {
+      touched(delivered(undefined, before), delivered(), (name) => {
         counts[name] = (counts[name] ?? 0) + 1
         changes++
       })
@@ -147,18 +251,35 @@ function usePrimitive<P extends Primitive>(
     before = next
     return changes
   })
-  deliveries.set(instance, (part) => {
+  deliveries.set(instance, (partOf) => {
     marks
-    return followed(part, untrack(delivered), part.props)
-      .map((name) => counts[name] ?? 0)
-      .join()
+    const part = partOf()
+    const names = followed(part, untrack(delivered), part.props)
+    if (names.length === 1) {
+      return String(counts[names[0]] ?? 0)
+    }
+    return names.map((name) => counts[name] ?? 0).join()
   })
   // Hands the options to the instance before the DOM updates. What they change
   // is counted first, against the state before them, so parts hear a key
   // derived from that state too, like a drawer's snap point.
+  let firstEffect = true
   $effect.pre(() => {
     marks
-    instance.setOptions({ ...resolve(snapshot(options())), id: prefixed })
+    const snapped = snapshot(options()) as Record<string, unknown>
+    const next = { ...resolve(snapped), id: prefixed } as OptionsOf<P> & {
+      id: string
+    }
+    // The first run has the constructor's options. Previewing them reads what
+    // they hold, so an object changed in place is heard, and finds what the
+    // instance derives from them, like a group's value put in order.
+    if (firstEffect) {
+      firstEffect = false
+      if (sameInitialOptions(first, snapped) && !instance.preview(next)) {
+        return
+      }
+    }
+    instance.setOptions(next)
   })
   const handle: PrimitiveHandle<P> = {
     instance,
@@ -213,24 +334,49 @@ type Part<P extends Primitive, S extends SlotName<P>> = {
   slot: (user?: Record<string, unknown>) => SlotAttributes
 }
 
-// What `<Part>` takes beside the attributes, which `slot()` leaves off the element.
-const partProps = new Set(["render", "children"])
-
 function withoutPartProps(props: Record<string, unknown>) {
-  const result: SlotAttributes = { ...props }
-  for (const key of partProps) {
-    delete result[key]
+  const result: SlotAttributes = {}
+  for (const key in props) {
+    if (key !== "render" && key !== "children") {
+      result[key] = props[key]
+    }
+  }
+  // Attachments are keyed by symbols, which `for...in` leaves out.
+  for (const key of Object.getOwnPropertySymbols(props)) {
+    result[key] = (props as SlotAttributes)[key]
   }
   return result
 }
 
+// Svelte writes these through a property of another name, `readOnly` for
+// `readonly`, and caches `""` under that name but clears it under this one, so a
+// second `""` is skipped. `true` sets the property each time and renders the same.
+const aliased = new Set([
+  "readonly",
+  "novalidate",
+  "formnovalidate",
+  "playsinline",
+  "allowfullscreen",
+  "ismap",
+  "nomodule",
+  "disablepictureinpicture",
+  "disableremoteplayback",
+])
+
 // Attributes in `skip` may differ.
-function sameAttrs(a: Attrs, b: Attrs, skip: readonly string[] = []) {
-  const keys = Object.keys(a)
-  return (
-    keys.length === Object.keys(b).length &&
-    keys.every((key) => a[key] === b[key] || skip.includes(key))
-  )
+function sameAttrs(a: Attrs, b: Attrs, skip?: readonly string[]) {
+  let aCount = 0
+  for (const key in a) {
+    aCount++
+    if ((a[key] !== b[key] || !(key in b)) && !skip?.includes(key)) {
+      return false
+    }
+  }
+  let bCount = 0
+  for (const _ in b) {
+    bCount++
+  }
+  return aCount === bCount
 }
 
 // Later styles win, so a part's own inline styles beat the user's.
@@ -257,31 +403,33 @@ function mergeStyles(user: unknown, own: string | undefined) {
 function useHandlePart<P extends Primitive, S extends SlotName<P>>(
   owner: PrimitiveHandle<P> | (() => PrimitiveHandle<P>),
   name: S,
-  props: () => PropsOf<P, S> = () => ({}) as PropsOf<P, S>,
+  props: () => PropsOf<P, S> = emptyProps as () => PropsOf<P, S>,
   portal?: Portal
 ) {
-  const handleOf = typeof owner === "function" ? owner : () => owner
+  const isDynamicOwner = typeof owner === "function"
   // Read where it's used, so a getter's change reaches the effect and deriveds that read it.
-  const instanceOf = () => handleOf().instance
+  const instanceOf = isDynamicOwner
+    ? () => (owner as () => PrimitiveHandle<P>)().instance
+    : () => (owner as PrimitiveHandle<P>).instance
   // The instance the part is subscribed to, which its listener and element binding use.
-  let instance = untrack(instanceOf)
+  let instance = isDynamicOwner
+    ? untrack(instanceOf)
+    : (owner as PrimitiveHandle<P>).instance
   // Bumped when the attributes or presence changed, and when a read state key did.
   let tick = $state(0)
+  let presentTick = $state(0)
   let stateTick = $state(0)
+  let absentTick = $state(0)
+  let readAbsent = false
   // What the last render showed, which the listener compares against.
-  let shown: { attrs: Attrs; present: boolean } | undefined
+  let shown: { attrs: Attrs | undefined; present: boolean } | undefined
   let version = renderVersion(instance)
   // The state keys snippets read, and the snapshot they read them from.
-  const read = new Set<string>()
+  let read: Set<string> | undefined
   let snapshot: Record<string, unknown> | undefined
   // The user's props from the last `slot()` call, for its listeners.
-  let user: Record<string, unknown> = {}
-  // The DOM event types the core handles on this part. Constant per slot.
-  const handled = new Set(
-    Object.keys(partHandlers(untrack(() => instance.part(name, props())))).map(
-      (type) => `on${type}`
-    )
-  )
+  let user: Record<string, unknown> = emptyObject
+  let handled: Set<string> | null | undefined
 
   // The core notifies from anywhere, a part's own `bind` included, which runs
   // inside its attachment's effect. Nothing read here, the ticks' own reads
@@ -295,7 +443,7 @@ function useHandlePart<P extends Primitive, S extends SlotName<P>>(
         return
       }
       const current = instance.part(name, props())
-      if (read.size && snapshot) {
+      if (read && read.size && snapshot) {
         const next = partState(current) as Record<string, unknown>
         for (const key of read) {
           if (sameSlotState(next[key], snapshot[key])) {
@@ -313,9 +461,12 @@ function useHandlePart<P extends Primitive, S extends SlotName<P>>(
       }
       // Presence may read live state, so it is checked on every change.
       const present = isPresent(current)
+      // Read before a popup moves below, which can render the part and so
+      // replace `shown`.
+      const wasPresent = shown.present
       // Back in its block before Svelte removes it. The core can notify again
       // before Svelte renders, so each removal is waited for once.
-      if (!present && shown.present) {
+      if (!present && wasPresent) {
         restore()
         restored = bound
         if (portal && bound && !removed) {
@@ -328,6 +479,9 @@ function useHandlePart<P extends Primitive, S extends SlotName<P>>(
       // content as its viewport binds again: it goes back where it renders.
       if (present && restored && restored === bound) {
         back = portal?.(restored)
+        if (back) {
+          resumeDelegation(restored.parentNode)
+        }
       }
       if (present) {
         restored = undefined
@@ -341,8 +495,10 @@ function useHandlePart<P extends Primitive, S extends SlotName<P>>(
         }
         removed = undefined
       }
-      if (present !== shown.present) {
-        return void tick++
+      if (present !== wasPresent) {
+        presentTick++
+        tick++
+        return
       }
       // Live state changes no attributes, so there's nothing to compare. Core
       // writes a slot's `direct` attributes to the element itself.
@@ -354,6 +510,12 @@ function useHandlePart<P extends Primitive, S extends SlotName<P>>(
         return
       }
       version = latest
+      if (!shown.attrs) {
+        if (readAbsent) {
+          absentTick++
+        }
+        return
+      }
       if (!sameAttrs(partAttrs(current), shown.attrs, directNames(current))) {
         tick++
       }
@@ -378,34 +540,70 @@ function useHandlePart<P extends Primitive, S extends SlotName<P>>(
     // Tracked, so a new container moves the element and binds it again.
     back = portal?.(el)
     const current = untrack(() => instance.part(name, props()))
-    const ref = partRef(current, { by: "framework", attaches: "all" })
-    ref(el)
+    const ref = partRef(current, refOptions)
+    // A slot's `bind` runs in here, and what it reads, like app state behind
+    // a function option, would bind the element again each time it changes.
+    untrack(() => ref(el))
     bound = el
     // The declarations the spread wrote are recorded, so a later change can drop them.
     if (typeof styleShown === "string") {
       applyAttrs(el, { style: styleShown }, "svelte-style")
     }
-    const cleanups = Object.entries(partHandlers(current)).map(
-      ([type, handler]) =>
-        on(el, type as keyof HTMLElementEventMap, (event) => {
-          const own = user[`on${type}`]
-          if (typeof own === "function") {
-            own(event)
+    // Svelte's `on` runs the delegated handlers inside the part first, so their
+    // `stopPropagation()` keeps the event from the part. Pointer, touch and
+    // wheel stay native: through it, a slider unmounted mid-drag leaked.
+    const handlers = partHandlers(current)
+    if (back) {
+      resumeDelegation(el.parentNode)
+    }
+    // Chrome fires `focusout` as Svelte removes a focused element, inside the
+    // effect removing it, where a write throws. The core hears it after, if
+    // the element stays. Svelte's `on` runs outside the effect: noted first.
+    let removing: WeakSet<Event> | undefined
+    let noteRemoval: ((event: Event) => void) | undefined
+    // Only for a part that handles it: Chrome makes an SVG element with a
+    // focus listener a Tab stop.
+    if (handlers.focusout) {
+      const seen = (removing = new WeakSet<Event>())
+      noteRemoval = (event: Event) => {
+        if ($effect.tracking()) {
+          seen.add(event)
+        }
+      }
+      el.addEventListener("focusout", noteRemoval, true)
+    }
+    const cleanups: (() => void)[] = []
+    for (const type in handlers) {
+      const handler = handlers[type as keyof typeof handlers]!
+      const userKey = `on${type}`
+      cleanups.push(
+        (isNativeEvent(type) ? listen : delegated)(
+          el,
+          type as keyof HTMLElementEventMap,
+          (event: Event) => {
+            const own = user[userKey]
+            if (typeof own === "function") {
+              own(event)
+            }
+            if (event.defaultPrevented) {
+              return
+            }
+            if (removing?.has(event) || $effect.tracking()) {
+              queueMicrotask(() => el.isConnected && handler(event))
+            } else {
+              handler(event)
+            }
           }
-          if (event.defaultPrevented) {
-            return
-          }
-          // Chrome fires `focusout` as Svelte removes a focused element, inside
-          // the effect removing it, where a write throws. The core hears it after.
-          if ($effect.tracking()) {
-            queueMicrotask(() => el.isConnected && handler!(event))
-          } else {
-            handler!(event)
-          }
-        })
-    )
+        )
+      )
+    }
     return () => {
-      cleanups.forEach((cleanup) => cleanup())
+      for (const cleanup of cleanups) {
+        cleanup()
+      }
+      if (noteRemoval) {
+        el.removeEventListener("focusout", noteRemoval, true)
+      }
       bound = undefined
       tearingDown++
       try {
@@ -441,10 +639,10 @@ function useHandlePart<P extends Primitive, S extends SlotName<P>>(
     applyAttrs(bound, { style: merged }, "svelte-style")
     return bound.style.cssText
   }
-  let attachment = $state.raw<Attachment<HTMLElement>>()
+  let attachment = $state.raw<Attachment<HTMLElement>>(createAttachment())
   let subscribed: ReturnType<typeof instance.part> | undefined
   let selected: string | undefined
-  let unsubscribe = () => {}
+  let unsubscribe = noop
   // Before the DOM updates, so the first render is subscribed. Runs again
   // when the props change, and subscribes again only when the part, or the
   // values it selects on, do.
@@ -455,19 +653,22 @@ function useHandlePart<P extends Primitive, S extends SlotName<P>>(
     if (current === subscribed && values === selected) {
       return
     }
+    const rebind = subscribed !== undefined
     instance = owned
     subscribed = current
     selected = values
     unsubscribe()
     unsubscribe = subscribe(current, check)
-    attachment = createAttachment()
+    if (rebind) {
+      attachment = createAttachment()
+    }
   })
   onDestroy(() => unsubscribe())
 
   // What the part reads of the props' delivery: changes when one of its own names does.
   const delivery = $derived.by(() => {
     const owned = instanceOf()
-    return deliveries.get(owned)?.(owned.part(name, props()))
+    return deliveries.get(owned)?.(() => owned.part(name, props()))
   })
   // Read without tracking: state reads the props, which every part would otherwise hear.
   const rendered = $derived.by(() => {
@@ -476,51 +677,84 @@ function useHandlePart<P extends Primitive, S extends SlotName<P>>(
     const owned = instanceOf()
     const current = owned.part(name, props())
     return untrack(() => {
-      const attrs = partAttrs(current)
       const present = isPresent(current)
+      const attrs = present ? partAttrs(current) : undefined
       version = renderVersion(owned)
       shown = { attrs, present }
-      return { attrs, present }
+      return { attrs, present, part: current }
     })
   })
-  // A boolean of its own: a part that reads another's presence, like content
-  // whose portal depends on its viewport, then hears only when it flips, not
-  // on every attribute change, which would bind its element again mid-exit.
-  const present = $derived(rendered.present)
+  const currentAttrs = () => {
+    if (rendered.attrs) {
+      return rendered.attrs
+    }
+    readAbsent = true
+    absentTick
+    return untrack(() => partAttrs(instanceOf().part(name, props())))
+  }
+  // Derived so readers like `portalTo` gate on the boolean and don't re-run
+  // when a delivered prop changes without flipping presence.
+  const present = $derived.by(() => {
+    presentTick
+    delivery
+    const current = instanceOf().part(name, props())
+    return untrack(() => {
+      const next = isPresent(current)
+      if (!shown) {
+        shown = { attrs: undefined, present: next }
+      } else {
+        shown.present = next
+      }
+      return next
+    })
+  })
   const attach = createAttachmentKey()
+  let stateProxy: StateOf<P, S> | undefined
 
   const part: Part<P, S> = {
     get present() {
       return present
     },
     get attrs() {
-      return rendered.attrs
+      return currentAttrs()
     },
-    state: new Proxy({} as StateOf<P, S>, {
-      get(_, property) {
-        stateTick
-        delivery
-        const current = instanceOf().part(name, props())
-        snapshot = untrack(() => partState(current)) as Record<string, unknown>
-        if (typeof property === "string") {
-          read.add(property)
-        }
-        return snapshot[property as string]
-      },
-    }),
-    slot(attributes = {}) {
+    get state() {
+      return (stateProxy ??= new Proxy({} as StateOf<P, S>, {
+        get(_, property) {
+          stateTick
+          delivery
+          const current = instanceOf().part(name, props())
+          snapshot = untrack(() => partState(current)) as Record<
+            string,
+            unknown
+          >
+          if (typeof property === "string") {
+            ;(read ??= new Set()).add(property)
+          }
+          return snapshot[property as string]
+        },
+      }))
+    },
+    slot(attributes = emptyObject) {
       user = attributes
+      const current = rendered
+      if (handled === undefined) {
+        handled = handledOf(current.part)
+      }
       if (attributes.id != null) {
-        takeOwnId(
-          untrack(() => instance.part(name, props())),
-          attributes.id
-        )
+        takeOwnId(current.part, attributes.id)
       }
       const result: SlotAttributes = {}
       // The core's listeners for a type run from the attachment, after the
       // user's. Other listeners go through Svelte as they are.
-      for (const [key, value] of Object.entries(attributes)) {
-        if (value !== undefined && !handled.has(key) && !partProps.has(key)) {
+      for (const key in attributes) {
+        const value = attributes[key]
+        if (
+          value !== undefined &&
+          key !== "render" &&
+          key !== "children" &&
+          (!handled || !handled.has(key))
+        ) {
           result[key] = value
         }
       }
@@ -531,19 +765,16 @@ function useHandlePart<P extends Primitive, S extends SlotName<P>>(
       // Attributes left undefined are absent, so they never replace a value merged
       // in, like a field's on its control. An `id` the user gives, and what
       // `yieldToAuthor` leaves to the user, stay the user's.
-      const own = yieldToAuthor(
-        rendered.attrs,
-        (key) => attributes[key] != null
-      )
-      for (const [key, value] of Object.entries(own)) {
+      const resolved = current.attrs ?? currentAttrs()
+      const own = yieldToAuthor(resolved, (key) => attributes[key] != null)
+      for (const key in own) {
+        const value = own[key]
         if (value !== undefined && !(key === "id" && attributes.id != null)) {
-          result[key] = value
+          result[key] = value === "" && aliased.has(key) ? true : value
         }
       }
-      if ("style" in rendered.attrs) {
-        result.style = styleFor(
-          mergeStyles(attributes.style, rendered.attrs.style)
-        )
+      if ("style" in resolved) {
+        result.style = styleFor(mergeStyles(attributes.style, resolved.style))
       }
       result[attach] = attachment
       return result
@@ -623,6 +854,7 @@ export {
   plainPart,
   type PopupContainer,
   type Portal,
+  primitives,
   type PrimitiveHandle,
   type SlotAttributes,
   useHandlePart,

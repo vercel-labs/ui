@@ -147,14 +147,33 @@ describe("menu items select on the highlighted item and on their checked entry",
     expect(heard["toggle the item that mounted"]).toBe(1)
     // The group, and the items and indicators of the two values.
     expect(heard["choose a radio item"]).toBe(5)
-    // Items select on the highlight, so moving it between two of them reaches
-    // those two and the parts that don't select on it.
-    const items = parts.filter((part) =>
-      ["item", "checkbox-item", "radio-item"].includes(part.slot)
+    // Moving the highlight between two items reaches those two and the parts
+    // that hear every change. The rest select on the little they show.
+    const loud = parts.filter((part) =>
+      ["trigger", "shortcut", "item-icon"].includes(part.slot)
     )
-    expect(heard["highlight another item"]).toBe(
-      parts.length - items.length + 2
+    expect(heard["highlight another item"]).toBe(loud.length + 2)
+    // Opening reaches those and the content, and closing also the item that
+    // loses the highlight.
+    expect(heard["open"]).toBe(loud.length + 1)
+    expect(heard["close"]).toBe(loud.length + 2)
+  })
+
+  test("the trigger drops aria-controls once an animated close unmounts the content", async () => {
+    const instance = menu({ id: "m-exit" })
+    const trigger = instance.part("trigger")
+    const heard = await expectNoMissedUpdates(
+      instance,
+      [
+        { slot: "trigger", props: {} },
+        { slot: "content", props: {} },
+      ],
+      [
+        ["exiting", () => trigger.store.set({ mounted: true })],
+        ["finish exit", () => trigger.store.set({ mounted: false })],
+      ]
     )
+    expect(heard["finish exit"]).toBe(2)
   })
 })
 

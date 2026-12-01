@@ -10,7 +10,7 @@
 
 ## Layout
 
-- `apps/docs/content/docs/` has one folder per section: `core` and `agents`, which are shared across frameworks, and `react`, `vue`, `svelte`, `solid` and `web-components`, one full copy of the docs per framework.
+- `apps/docs/content/docs/` has one folder per section: `core` and `agents`, which are shared across frameworks, and `react`, `vue`, `svelte`, `solid`, `web-components` and `angular`, one full copy of the docs per framework.
 - A framework's name alone, like `/react`, redirects to its docs at `/docs/react`.
 - A framework's docs have no `<Framework only>` blocks. A page differs per framework in its own copy, so an edit that holds for every framework is made in each copy. A component a framework doesn't have gets no page there.
 - Core and Agents link to a framework's pages without naming one, like `/docs/components/field`, which redirects to the framework the reader last read (a cookie its pages set), else React. Switching framework keeps the page: a framework's page goes to its copy in the other, and Get Started, Core, Agents and Guides stay put and fetch the page built for the new one (`FollowFramework` in `site-preferences.tsx`). On phones the switch is a select at the top of the menu.
@@ -35,6 +35,7 @@
   examples/components/<name>/svelte/<example>.svelte
   examples/components/<name>/solid/<example>.tsx     exports Example
   examples/components/<name>/web/<example>.ts        exports mount(root)
+  examples/components/<name>/angular/<example>.ts    exports Example
   ```
 
 - Next never compiles the examples. `examples/vite.config.ts` builds each framework's, with the SDK bundled, to `apps/docs/public/examples/<framework>` (`pnpm --filter examples build`, or `node examples/scripts/build.mjs react vue` for some). Every file name carries a hash, so the site serves them as immutable static files.
@@ -59,6 +60,7 @@
 - `/docs/core.md` and `/docs/agents.md` serve each section as one Markdown file (`lib/section-markdown.ts`), and `/llms.txt` points to them.
 - `/docs/<framework>/llms.txt` (`app/docs/[section]/llms.txt/route.ts`, `lib/llms.ts`) is where an agent starts building with that framework: its guides whole, then an index of every component with its import and a link to its page, then its utilities in compact form (`pageMarkdown(..., { compact: true })`). It stays small enough to read in one go.
 - `pnpm docs:packages` writes the same docs as Markdown into each package's `docs/` folder (gitignored) with `scripts/package-docs.mjs`, so the docs reach whoever installs a package. The release workflow runs it before packing. It bundles `apps/docs/lib/package-docs.ts` and reads the same MDX and tables as the site, so a new docs tag needs a Markdown case in `apps/docs/lib/page-markdown.ts`. A table's data lives in `apps/docs/lib`, its rendering in `apps/docs/components`.
+- `@ui-sdk/web`'s `docs/components.md` (`apps/docs/lib/components-reference.ts`) is every web component in one file, for a page with no build step: each page's Composition, or its Usage markup when it has none, then each element's attributes, properties and events from the same data as the manifest below. Its rules for loading, attributes, events and styling are written in that file, so update them with the framework guides.
 - `@ui-sdk/web` also ships `custom-elements.json` and VS Code's `html-custom-data.json`, generated from the real define calls by `apps/docs/lib/custom-elements.ts`. Descriptions come from the docs page's summary and the comment above each define call, so write that comment for users. `packages/web/test/custom-elements.test.ts` fails on any attribute, property, event or method without a description. A slot takes its part's public prop type, never an inline copy, or the JSDoc doesn't reach the manifest.
 
 ## Writing

@@ -88,6 +88,8 @@ const plans: ListData = [
 
 The select can render bare items from this data. To style them, keep `items` on `Select` and render `SelectItem` parts inside `SelectContent`, as the example does. Keeping the data on the root also makes labels available before the list opens, including during server rendering.
 
+With only `SelectItem` parts, Solid can't read their labels until they render. On the server the trigger shows the value's key, and once mounted the closed list stays in the page, hidden, so each item can give its label. For a server-rendered page, pass `items` or `itemToLabel`.
+
 <ComponentExample
   name="select/data"
   caption="Open Plan to see the options, separator, and Contact sales group. Education is disabled; choose Enterprise to update the value."
@@ -608,15 +610,15 @@ Every write method takes an optional `{ reason, event }`, passed to the change c
 
 Callbacks get the new state first, then the details.
 
-| Prop                   | On       | Receives                                                        |
-| ---------------------- | -------- | --------------------------------------------------------------- |
-| `onValueChange`        | `Select` | `(value, details)`: the new value, and the [reason](#reasons)   |
-| `onOpenChange`         | `Select` | `(open, details)`: the new state, and the [reason](#reasons)    |
-| `onOpenChangeComplete` | `Select` | `(open)`, after the animation                                   |
-| `onHighlight`          | `Select` | `(value, { index, event })`: the highlighted item and its row   |
-| `onQueryChange`        | `Select` | `(query, details)`: the search text, and the [reason](#reasons) |
-| `onLoadMore`           | `Select` | `()`, when the last item is reached                             |
-| `onDismissAttempt`     | `Select` | `({ reason, event })`, when a dismissal was refused             |
+| Prop                   | On       | Receives                                                                                       |
+| ---------------------- | -------- | ---------------------------------------------------------------------------------------------- |
+| `onValueChange`        | `Select` | `(value, details)`: the new value, and the [reason](#reasons)                                  |
+| `onOpenChange`         | `Select` | `(open, details)`: the new state, and the [reason](#reasons)                                   |
+| `onOpenChangeComplete` | `Select` | `(open)`, after the animation                                                                  |
+| `onHighlight`          | `Select` | `(value, { index, event })`: the highlighted item and its row                                  |
+| `onQueryChange`        | `Select` | `(query, details)`: the search text, the [reason](#reasons) and whether it's still `composing` |
+| `onLoadMore`           | `Select` | `()`, when the last item is reached                                                            |
+| `onDismissAttempt`     | `Select` | `({ reason, event })`, when a dismissal was refused                                            |
 
 ## Accessibility
 

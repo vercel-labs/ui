@@ -1,4 +1,10 @@
-import { type TextControl, afterReset, watchValue, writeValue } from "./value"
+import {
+  type TextControl,
+  afterReset,
+  pageDocument,
+  watchValue,
+  writeValue,
+} from "./value"
 import type { ChangeDetails, ChangeOptions } from "../kernel/details"
 import { on } from "../kernel/events"
 import type { PrimitiveContext } from "../kernel/primitive-types"
@@ -81,13 +87,17 @@ function textFieldApi<Slot extends string>(
   // A change the user or a controller asked for. The element follows unless
   // it was canceled. A controlled field waits for its new `value`.
   function write(value: string, reason: InputValueChangeReason, event?: Event) {
+    const el = control()
+    // Code can only empty a file input: the browser throws on any other text.
+    if (el?.type === "file" && value !== "") {
+      return false
+    }
     if (!change("value", value, { reason, event })) {
       return false
     }
     if (!isControlled()) {
       read(value)
     }
-    const el = control()
     if (!el || el.value === value) {
       return true
     }
@@ -119,10 +129,16 @@ function textFieldApi<Slot extends string>(
     if ((event as InputEvent).isComposing) {
       return
     }
-    const inserted = next.length - previous.length
-    const caret = Math.max(0, (el.selectionStart ?? next.length) - inserted)
+    const { selectionStart } = el
     el.value = previous
-    el.setSelectionRange?.(caret, caret)
+    // A date, time, email or number input has no selection, and setting one throws.
+    if (selectionStart !== null) {
+      const caret = Math.max(
+        0,
+        selectionStart - (next.length - previous.length)
+      )
+      el.setSelectionRange(caret, caret)
+    }
   }
 
   const api = {
@@ -140,6 +156,7 @@ function textFieldApi<Slot extends string>(
     }: ChangeOptions<InputValueChangeReason> = {}) => write("", reason, event),
     focus: () => control()?.focus(),
     internal: {
+      control,
       clearPress: (event?: Event) => write("", "clear-press", event),
       bind(el: TextControl) {
         textFields.set(el, api)
@@ -167,7 +184,7 @@ function textFieldApi<Slot extends string>(
           // browser restores the element's own default, which React moves with
           // a controlled input's value, so `defaultValue` wins when it's set.
           on(
-            el.ownerDocument,
+            pageDocument(el),
             "reset",
             (event) => {
               if (event.target !== el.form) {
@@ -206,14 +223,20 @@ function textFieldApi<Slot extends string>(
 }
 
 // A press on a field's surroundings, like its group's text and icons, focuses
-// the field the way a label would. Presses on anything interactive keep their own behavior.
+// the field the way a label would. Presses on anything interactive keep their
+// own behavior, even one that removed what was pressed, like a file's remove button.
 function focusFromSurroundings(
   event: Event | undefined,
   container: HTMLElement | undefined,
   field: TextControl | undefined
 ) {
   const target = event?.target
-  if (!(target instanceof Element) || !container || !field) {
+  if (
+    !(target instanceof Element) ||
+    !target.isConnected ||
+    !container ||
+    !field
+  ) {
     return
   }
   const interactive = target.closest(

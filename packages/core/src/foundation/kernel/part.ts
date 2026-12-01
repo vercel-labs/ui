@@ -37,15 +37,25 @@ type Host =
 // What the kernel keeps on a part beside what adapters read.
 type PartRecord = Part & {
   readonly owner: PartOwner
+  readonly mapKey: string
+  // Where it comes among them, which rises as it joins and as it binds.
+  rank?: number
   // The bind that set `el`. Unbinding can change state that binds the part
   // again, so an earlier bind's cleanup leaves a newer bind's element.
   binding?: object
   leases: number
+  dropped?: boolean
   ref?: (el: HTMLElement | null) => void
+  view?: { id: string; key: string; props: unknown; api: unknown }
+  handlers?: Partial<Record<keyof EventMap, (event: Event) => void>>
+  handlersFor?: AnySlot
   // What `onProps` registered, which hears each render.
   propsListeners?: Set<() => void>
   // The bound element's id when it isn't the one the slot makes, like an author's.
   own?: string
+  // The id the slot made when it last rendered, null when it made none, and
+  // undefined when it rendered an author's instead.
+  made?: string | null
 }
 
 // The instance's side of its parts.
@@ -53,17 +63,25 @@ type PartOwner = {
   readonly name: string
   // What warnings call the component.
   readonly label: string
-  readonly slots: Record<string, AnySlot>
+  slots: Record<string, AnySlot>
+  readonly slotNames: Record<string, string>
+  api?: unknown
   // One record per part, by `slot:key`. Binding moves a part to the end, so
-  // `element(slot)` finds the part of a slot that bound first.
+  // `element(slot)` finds the part of a slot that bound first. Read in that
+  // order through `ordered`: a bind only ranks its part last.
   readonly parts: Map<string, PartRecord>
+  rank: number
+  unordered?: boolean
+  // The same records by slot, then key, which a render finds its part in
+  // without making `slot:key`. Single-part slots hold the record directly.
+  readonly keyed: Map<string, PartRecord | Map<string, PartRecord>>
   // While the instance is asleep: what wakes it, and the binds that wait for it.
   sleeping?: { wake: () => void; binds: Set<() => void> }
   // A part stays while something leases it: its bound element or a
   // subscription. Once released, it's dropped a microtask later unless leased
   // again, so StrictMode's unmount and remount in one task, or Suspense hiding
   // and showing it, keeps its props and its ref callback.
-  released: PartRecord[]
+  released?: PartRecord[]
   // Parts with an `own` id, and, once per version of state, the own id that
   // stands for each id their slots make.
   named?: Set<PartRecord>
@@ -75,32 +93,128 @@ type PartOwner = {
   renamed?: boolean
 }
 
+const emptyState: Readonly<Record<string, never>> = Object.freeze({})
+const emptyAttrs: Attrs = Object.freeze({})
+const emptyHandlers: Partial<Record<keyof EventMap, (event: Event) => void>> =
+  Object.freeze({})
+
+// The part a sleeping instance's view was made for, which `firstAsleep` reads.
+const viewed = Symbol()
 // Every part an adapter holds came from `instance.part()`, which makes a record.
 const ownerOf = (part: Part) => (part as PartRecord).owner
 const definitionOf = (part: Part) => ownerOf(part).slots[part.slot]
-// What pure reads see of a part: no element and no store.
-const view = <Api, Props>(part: Part<any, Api>, props: Props) => ({
-  id: part.id,
-  key: part.key,
-  props,
-  api: part.api,
-})
-const context = (part: Part, props = part.props) => ({
-  el: part.el,
-  id: part.id,
-  key: part.key,
-  props,
-  store: part.store,
-  api: part.api,
-})
+
+// Prototype getters avoid per-object `DefineGetterProperty` overhead while an instance sleeps.
+class AsleepPart implements PartRecord {
+  readonly slot: string
+  readonly key: string
+  readonly mapKey: string
+  readonly id: string
+  readonly store: Part["store"]
+  props: Part["props"]
+  el: HTMLElement | undefined = undefined
+  readonly owner: PartOwner
+  leases = 0
+  constructor(
+    slot: string,
+    key: string,
+    mapKey: string,
+    id: string,
+    store: Part["store"],
+    props: Part["props"],
+    owner: PartOwner
+  ) {
+    this.slot = slot
+    this.key = key
+    this.mapKey = mapKey
+    this.id = id
+    this.store = store
+    this.props = props
+    this.owner = owner
+  }
+  get api() {
+    return this.owner.api
+  }
+}
+
+class AsleepView<Props> {
+  readonly id: string
+  readonly key: string
+  readonly props: Props
+  readonly [viewed]: PartRecord
+  constructor(part: PartRecord, props: Props) {
+    this.id = part.id
+    this.key = part.key
+    this.props = props
+    this[viewed] = part
+  }
+  get api() {
+    return awake(this[viewed])
+  }
+}
+
+class AsleepContext {
+  readonly el: HTMLElement | undefined
+  readonly id: string
+  readonly key: string
+  readonly props: Part["props"]
+  readonly store: Part["store"]
+  #part: Part
+  constructor(part: Part, props: Part["props"]) {
+    this.el = part.el
+    this.id = part.id
+    this.key = part.key
+    this.props = props
+    this.store = part.store
+    this.#part = part
+  }
+  get api() {
+    return awake(this.#part)
+  }
+}
+
+const isAsleep = (value: object) => value instanceof AsleepContext
+
+// What pure reads see of a part: no element and no store. Reading the api
+// wakes an instance that sleeps, so a part that can render asleep reads none.
+function view<Api, Props>(part: Part<any, Api>, props: Props) {
+  const kept = part as PartRecord
+  if (kept.owner.sleeping) {
+    return new AsleepView(kept, props) as unknown as {
+      id: string
+      key: string
+      props: Props
+      api: Api
+    }
+  }
+  const cached = kept.view
+  if (cached && cached.props === props && cached.api === part.api) {
+    return cached as { id: string; key: string; props: Props; api: Api }
+  }
+  const next = { id: part.id, key: part.key, props, api: part.api }
+  if (props === part.props) {
+    kept.view = next
+  }
+  return next
+}
+const context = (part: Part, props = part.props) =>
+  ownerOf(part).sleeping
+    ? new AsleepContext(part, props)
+    : {
+        el: part.el,
+        id: part.id,
+        key: part.key,
+        props,
+        store: part.store,
+        api: part.api,
+      }
 
 // A part the sweep dropped while a framework kept it, like content Suspense
 // hid and shows again, comes back as it's leased.
 function lease(part: PartRecord) {
-  const { parts } = part.owner
-  const mapKey = `${part.slot}:${part.key}`
-  if (!parts.has(mapKey)) {
-    parts.set(mapKey, part)
+  if (part.dropped && !part.owner.parts.has(part.mapKey)) {
+    enlist(part)
+    part.dropped = false
   }
   part.leases++
   let held = true
@@ -113,10 +227,12 @@ function lease(part: PartRecord) {
       return
     }
     const { owner } = part
-    if (!owner.released.length) {
+    if (!owner.released) {
+      owner.released = [part]
       queueMicrotask(() => sweep(owner))
+    } else {
+      owner.released.push(part)
     }
-    owner.released.push(part)
   }
 }
 
@@ -124,20 +240,79 @@ function lease(part: PartRecord) {
 // with the next sweep unless something leases it first.
 function provisional(part: PartRecord) {
   const { owner } = part
-  if (!owner.released.length) {
+  if (!owner.released) {
+    owner.released = [part]
     queueMicrotask(() => sweep(owner))
+  } else {
+    owner.released.push(part)
   }
-  owner.released.push(part)
 }
 
 function sweep(owner: PartOwner) {
-  for (const part of owner.released) {
-    const mapKey = `${part.slot}:${part.key}`
-    if (!part.leases && owner.parts.get(mapKey) === part) {
-      owner.parts.delete(mapKey)
+  const released = owner.released
+  if (!released) {
+    return
+  }
+  owner.released = undefined
+  for (let index = 0; index < released.length; index++) {
+    const part = released[index]
+    if (!part.leases && owner.parts.get(part.mapKey) === part) {
+      owner.parts.delete(part.mapKey)
+      const slot = owner.keyed.get(part.slot)
+      if (slot === part) {
+        owner.keyed.delete(part.slot)
+      } else if (slot instanceof Map && slot.get(part.key) === part) {
+        slot.delete(part.key)
+      }
+      part.dropped = true
     }
   }
-  owner.released = []
+}
+
+// The instance's parts in the order they joined and bound. Parts mostly bind
+// in the order they joined, which leaves them in order already.
+function ordered(owner: PartOwner) {
+  const { parts } = owner
+  if (owner.unordered) {
+    owner.unordered = false
+    let last = 0
+    let sorted = true
+    for (const part of parts.values()) {
+      if (part.rank! < last) {
+        sorted = false
+        break
+      }
+      last = part.rank!
+    }
+    if (!sorted) {
+      const all = [...parts.values()].sort((a, b) => a.rank! - b.rank!)
+      parts.clear()
+      for (const part of all) {
+        parts.set(part.mapKey, part)
+      }
+    }
+  }
+  return parts
+}
+
+function enlist(part: PartRecord) {
+  const { owner } = part
+  const { parts, keyed } = owner
+  part.rank = ++owner.rank
+  parts.set(part.mapKey, part)
+  const slot = keyed.get(part.slot)
+  if (!slot) {
+    keyed.set(part.slot, part)
+  } else if (slot instanceof Map) {
+    slot.set(part.key, part)
+  } else if (slot.key === part.key) {
+    keyed.set(part.slot, part)
+  } else {
+    const map = new Map<string, PartRecord>()
+    map.set(slot.key, slot)
+    map.set(part.key, part)
+    keyed.set(part.slot, map)
+  }
 }
 
 // Reads take the props to read with, so an adapter can compare against the
@@ -152,28 +327,54 @@ function sweep(owner: PartOwner) {
  * @stable
  */
 function attrs(part: Part, props = part.props, state = part.store.get()) {
-  const definition = definitionOf(part) as AnySlot & RoleFields<any, any, any>
-  const context = view(part, props)
-  const own = definition.attrs?.(state, context)
+  const owner = ownerOf(part)
+  const definition = owner.slots[part.slot] as AnySlot &
+    RoleFields<any, any, any>
   const declared = definition.role
+  const context =
+    definition.attrs ||
+    typeof declared === "function" ||
+    (dev && definition.live)
+      ? view(part, props)
+      : undefined
+  const own = definition.attrs?.(state, context!)
   const role =
-    typeof declared === "function" ? declared(state, context) : declared
+    typeof declared === "function" ? declared(state, context!) : declared
   if (dev) {
     checkRole(
       definition,
       part.slot,
       own,
       role,
-      { component: ownerOf(part).label, id: part.id },
-      definition.live?.read(state, context)
+      { component: owner.label, id: part.id },
+      definition.live?.read(state, context!)
     )
   }
-  const { name } = ownerOf(part)
-  const result: Attrs = {
-    "data-slot": part.slot === "root" ? name : `${name}-${part.slot}`,
-    ...(declared === undefined ? undefined : { role }),
-    ...own,
+  if (own) {
+    const known = slotFlags.get(definition)
+    if (known === undefined) {
+      slotFlags.set(
+        definition,
+        ("hidden" in own ? canHide : 0) | ("id" in own ? canMakeId : 0)
+      )
+    } else if (!(known & canMakeId) && "id" in own) {
+      slotFlags.set(definition, known | canMakeId)
+    }
   }
+  // A slot renders an author's id as it is, so any other id is one it made.
+  const authored = (props as { id?: unknown }).id
+  ;(part as PartRecord).made =
+    authored === undefined || own?.id !== authored
+      ? (own?.id ?? null)
+      : undefined
+  const dataSlot =
+    owner.slotNames[part.slot] ??
+    (owner.slotNames[part.slot] =
+      part.slot === "root" ? owner.name : `${owner.name}-${part.slot}`)
+  const result: Attrs =
+    declared === undefined
+      ? { "data-slot": dataSlot, ...own }
+      : { "data-slot": dataSlot, role: role as Attrs[string], ...own }
   // The declared role wins over one in `attrs`, and keeps its place first.
   if (declared !== undefined) {
     result.role = role as Attrs[string]
@@ -218,7 +419,8 @@ const madeLabel = (value: unknown) =>
  * @stable
  */
 function partState(part: Part, props = part.props, state = part.store.get()) {
-  return definitionOf(part).state?.(state, view(part, props)) ?? {}
+  const read = definitionOf(part).state
+  return read ? read(state, view(part, props)) : emptyState
 }
 
 /**
@@ -226,7 +428,8 @@ function partState(part: Part, props = part.props, state = part.store.get()) {
  * @stable
  */
 function present(part: Part, props = part.props, state = part.store.get()) {
-  return definitionOf(part).present?.(state, view(part, props)) ?? true
+  const read = definitionOf(part).present
+  return read ? read(state, view(part, props)) : true
 }
 
 /** Whether the part's presence depends on state, so a renderer shows and hides it. */
@@ -239,10 +442,13 @@ const held = (part: Part) => (part as PartRecord).leases > 0
 
 /** Live attributes, which core writes to a bound element itself. */
 function liveAttrs(part: Part, props = part.props) {
-  return aliased(
-    part as PartRecord,
-    definitionOf(part).live?.read(part.store.get(), view(part, props)) ?? {}
-  )
+  const read = definitionOf(part).live
+  return read
+    ? aliased(
+        part as PartRecord,
+        read.read(part.store.get(), view(part, props))
+      )
+    : emptyAttrs
 }
 
 /** The attributes core keeps current on an element a framework rendered. */
@@ -255,6 +461,8 @@ const directNames = (part: Part) => definitionOf(part).direct?.names
 const selectedKeys = (part: Part, props = part.props) =>
   definitionOf(part).selects?.selection(part, props) ?? ""
 
+const onlyKeys = ["#keys"]
+
 /**
  * The names a part reads `synced` by, the state a framework delivers through
  * `instance.follow`: a key's name for a key it reads whole, and `key:value`
@@ -263,19 +471,23 @@ const selectedKeys = (part: Part, props = part.props) =>
  * when a key starts or stops being delivered.
  */
 function followed(part: Part, synced: object | undefined, props = part.props) {
-  const reads = definitionOf(part).selects?.reading(part, props)
-  const names = ["#keys"]
+  if (!synced) {
+    return onlyKeys
+  }
+  let names: string[] | undefined
+  const narrowed = definitionOf(part).selects
   for (const key in synced) {
-    const values = reads?.get(key)
+    const values = narrowed?.reading(part, props, key)
     if (!values) {
-      names.push(key)
-    } else {
+      ;(names ??= ["#keys"]).push(key)
+    } else if (values.length) {
+      names ??= ["#keys"]
       for (const value of values) {
         names.push(`${key}:${value}`)
       }
     }
   }
-  return names
+  return names ?? onlyKeys
 }
 
 /**
@@ -317,18 +529,28 @@ const skipNone = {}
  */
 function subscribe(part: Part, listener: Listener, props = part.props) {
   const narrowed = definitionOf(part).selects
-  const cleanups = [
-    lease(part as PartRecord),
-    narrowed
-      ? narrowed.subscribe(part, listener, props)
-      : subscribeSkipping(part.store, skipNone, listener),
-  ]
-  return () => cleanups.forEach((cleanup) => cleanup())
+  const unlease = lease(part as PartRecord)
+  const unsubscribe = narrowed
+    ? narrowed.subscribe(part, listener, props)
+    : subscribeSkipping(part.store, skipNone, listener)
+  return () => {
+    unlease()
+    unsubscribe()
+  }
 }
 
 /** Event handlers, for adapters that attach events through the framework. */
 function handlers(part: Part) {
-  const { on: events, press: activate } = definitionOf(part)
+  const kept = part as PartRecord
+  const definition = definitionOf(part)
+  if (kept.handlersFor === definition && kept.handlers) {
+    return kept.handlers
+  }
+  const { on: events, press: activate } = definition
+  if (!events && typeof activate !== "function") {
+    kept.handlersFor = definition
+    return (kept.handlers = emptyHandlers)
+  }
   const result: Partial<Record<keyof EventMap, (event: Event) => void>> = {}
   for (const type in events) {
     const handler = events[type as keyof EventMap] as (
@@ -336,22 +558,22 @@ function handlers(part: Part) {
       context: unknown
     ) => void
     result[type as keyof EventMap] = (event) => {
-      if (event.defaultPrevented || composing(event)) {
+      if (event.defaultPrevented || ignoredKey(event)) {
         return
       }
-      ownerOf(part).sleeping?.wake()
       handler(event, context(part))
     }
   }
   if (typeof activate === "function" && !result.click) {
     result.click = (event) => {
       if (!event.defaultPrevented) {
-        ownerOf(part).sleeping?.wake()
+        kept.owner.sleeping?.wake()
         activate(context(part), event)
       }
     }
   }
-  return result
+  kept.handlersFor = definition
+  return (kept.handlers = result)
 }
 
 /**
@@ -368,9 +590,69 @@ function commit(part: Part, props: Part["props"]) {
   propsRendered(part as PartRecord)
 }
 
+/**
+ * For a render while the instance sleeps and has no api to ask: the key of
+ * the slot's first part that's bound and in the page, else the first rendered.
+ */
+function firstAsleep(view: object, slot: string) {
+  const part = (view as { [viewed]?: PartRecord })[viewed]
+  if (!part) {
+    return undefined
+  }
+  let first: string | undefined
+  for (const other of ordered(part.owner).values()) {
+    if (other.slot === slot) {
+      if (other.el?.isConnected) {
+        return other.key
+      }
+      first ??= other.key
+    }
+  }
+  return first
+}
+
+// The instance's parts in order, for work that runs while it sleeps.
+const partsOf = (part: Part) => ordered(ownerOf(part)).values()
+
+// The next bound, connected part of `slot` besides `except`, without waking `api`.
+function nextAsleep(part: Part, slot: string, except?: string) {
+  for (const other of ordered(ownerOf(part)).values()) {
+    if (other.slot === slot && other.key !== except && other.el?.isConnected) {
+      return other.key
+    }
+  }
+}
+
+// Props of `slot`'s bound or first registered part while asleep, or undefined once awake.
+function propsAsleep<Props extends object>(view: object, slot: string) {
+  const part = (view as { [viewed]?: PartRecord })[viewed]
+  if (!part) {
+    return undefined
+  }
+  let first: Props | undefined
+  for (const other of ordered(part.owner).values()) {
+    if (other.slot === slot) {
+      if (other.el?.isConnected) {
+        return other.props as Props
+      }
+      first ??= other.props as Props
+    }
+  }
+  return (first ?? {}) as Props
+}
+
 // Tells the part's `onProps` listeners it rendered with new props.
 function propsRendered(part: PartRecord) {
   part.propsListeners?.forEach((listener) => listener())
+}
+
+/**
+ * The part's api, for work a part set up while its instance slept, like a
+ * shortcut it registered: the instance wakes first.
+ */
+function awake<Api>(part: Part<object, Api>) {
+  ownerOf(part).sleeping?.wake()
+  return part.api
 }
 
 /** Activation without a DOM event, for headless tests and the docs' generated tables. */
@@ -397,34 +679,50 @@ function onProps(part: Part, listener: () => void) {
   }
 }
 
-// A slot names `hidden` in its attributes whether it's set or not, so one
-// read per slot says whether its parts can be hidden.
-const hidingSlots = new WeakMap<object, boolean>()
+// A slot names `hidden` and `id` in its attributes whether they're set or
+// not, so one read per slot says whether its parts can hide or make an id.
+const canHide = 1
+const canMakeId = 2
+const slotFlags = new WeakMap<object, number>()
+const attachedSets = new WeakMap<readonly string[], Set<string>>()
 
-function canHide(part: Part) {
-  const definition = definitionOf(part)
-  let hides = hidingSlots.get(definition)
-  if (hides === undefined) {
-    hides =
-      !!definition.attrs &&
-      "hidden" in definition.attrs(part.store.get(), view(part, part.props))
-    hidingSlots.set(definition, hides)
+function attachedSet(list: readonly string[]) {
+  let set = attachedSets.get(list)
+  if (!set) {
+    set = new Set(list)
+    attachedSets.set(list, set)
   }
-  return hides
+  return set
+}
+
+function flagsOf(part: Part) {
+  const definition = definitionOf(part)
+  let flags = slotFlags.get(definition)
+  if (flags === undefined) {
+    const own = definition.attrs?.(part.store.get(), view(part, part.props))
+    flags = own
+      ? ("hidden" in own ? canHide : 0) | ("id" in own ? canMakeId : 0)
+      : 0
+    slotFlags.set(definition, flags)
+  }
+  return flags
 }
 
 /** Attaches behavior to an element. Leases the part while bound. Returns the cleanup. */
 function bind(part: Part, el: HTMLElement, host: Host = { by: "core" }) {
   const kept = part as PartRecord
-  const { parts } = kept.owner
-  const mapKey = `${part.slot}:${part.key}`
-  if (!part.el && (parts.get(mapKey) ?? kept) === kept) {
-    parts.delete(mapKey)
-    parts.set(mapKey, kept)
+  const { owner } = kept
+  const listed = part.el ? kept : owner.parts.get(kept.mapKey)
+  if (!listed) {
+    enlist(kept)
+  } else if (!part.el && listed === kept && kept.rank !== owner.rank) {
+    kept.rank = ++owner.rank
+    owner.unordered = true
   }
+  const definition = definitionOf(part)
   if (dev) {
     checkShared(part, part.el, el)
-    const { focus } = definitionOf(part) as RoleFields<any, any, any>
+    const { focus } = definition as RoleFields<any, any, any>
     checkFocus(
       typeof focus === "function"
         ? focus(part.store.get(), view(part, part.props))
@@ -432,7 +730,7 @@ function bind(part: Part, el: HTMLElement, host: Host = { by: "core" }) {
       part.slot,
       el,
       {
-        component: ownerOf(part).label,
+        component: owner.label,
         id: part.id,
       }
     )
@@ -441,20 +739,51 @@ function bind(part: Part, el: HTMLElement, host: Host = { by: "core" }) {
   part.el = el
   kept.binding = binding
   const cleanups = [lease(kept)]
-  if (canHide(part)) {
+  const flags = flagsOf(part)
+  if (flags & canHide) {
     enforceHidden(el.ownerDocument)
   }
 
-  for (const [type, handler] of Object.entries(handlers(part))) {
-    if (
-      host.by === "core" ||
-      (host.attaches !== "all" && !host.attaches.includes(type))
-    ) {
-      cleanups.push(on(el, type as keyof EventMap, handler))
+  if (
+    (host.by === "core" || host.attaches !== "all") &&
+    (definition.on || typeof definition.press === "function")
+  ) {
+    const attached =
+      host.by === "framework" && host.attaches !== "all"
+        ? attachedSet(host.attaches)
+        : undefined
+    let needsAttach = host.by === "core"
+    if (attached) {
+      for (const type in definition.on) {
+        if (!attached.has(type)) {
+          needsAttach = true
+          break
+        }
+      }
+      if (
+        !needsAttach &&
+        typeof definition.press === "function" &&
+        !attached.has("click")
+      ) {
+        needsAttach = true
+      }
+    }
+    if (needsAttach) {
+      const boundHandlers = handlers(part)
+      for (const type in boundHandlers) {
+        if (!attached || !attached.has(type)) {
+          cleanups.push(
+            on(
+              el,
+              type as keyof EventMap,
+              boundHandlers[type as keyof EventMap]!
+            )
+          )
+        }
+      }
     }
   }
 
-  const definition = definitionOf(part)
   if (definition.live) {
     cleanups.push(definition.live.attach(part, el))
   }
@@ -466,26 +795,31 @@ function bind(part: Part, el: HTMLElement, host: Host = { by: "core" }) {
   if (early) {
     cleanups.push(early)
   }
-  const late = () => {
-    const cleanup = definition.bind?.(el, part)
+  const { sleeping } = owner
+  if (sleeping && definition.bind) {
+    const late = () => {
+      const cleanup = definition.bind?.(el, part)
+      if (cleanup) {
+        cleanups.push(cleanup)
+      }
+    }
+    sleeping.binds.add(late)
+    cleanups.push(() => sleeping.binds.delete(late))
+  } else if (definition.bind) {
+    const cleanup = definition.bind(el, part)
     if (cleanup) {
       cleanups.push(cleanup)
     }
   }
-  const { sleeping } = kept.owner
-  if (sleeping && definition.bind) {
-    sleeping.binds.add(late)
-    cleanups.push(() => sleeping.binds.delete(late))
-  } else {
-    late()
-  }
   // Stand-ins that unit tests bind in Node have no ids to follow.
-  if (definition.attrs && typeof MutationObserver !== "undefined") {
+  if (flags & canMakeId && typeof MutationObserver !== "undefined") {
     cleanups.push(followId(kept, el))
   }
 
   return () => {
-    cleanups.forEach((cleanup) => cleanup())
+    for (let index = 0; index < cleanups.length; index++) {
+      cleanups[index]()
+    }
     if (kept.binding !== binding) {
       return
     }
@@ -644,14 +978,68 @@ function aliasesOf(owner: PartOwner, store: Part["store"]) {
 }
 
 // Reads the element's id as it binds and whenever it changes, like a
-// framework's `id` prop or a script setting it.
+// framework's `id` prop or a script setting it. An element that binds with
+// the id its part just made has nothing to read.
 function followId(part: PartRecord, el: HTMLElement) {
-  if (el.hasAttribute("id") || part.own !== undefined) {
+  const id = idOf(el)
+  if (part.own !== undefined || (id && id !== part.made)) {
     readIdLater(part)
   }
-  const observer = new MutationObserver(() => readIdLater(part))
-  observer.observe(el, { attributeFilter: ["id"] })
-  return () => observer.disconnect()
+  // One observer watches each element directly, so moving into another shadow
+  // root or document keeps following it, and shared elements notify every part.
+  const existing = idParts.get(el)
+  if (!existing) {
+    idParts.set(el, part)
+    watchIds().observe(el, idWatchOptions)
+  } else if (existing instanceof Set) {
+    existing.add(part)
+  } else if (existing !== part) {
+    idParts.set(el, new Set([existing, part]))
+  }
+  idBound++
+  let active = true
+  return () => {
+    if (!active) {
+      return
+    }
+    active = false
+    const current = idParts.get(el)
+    if (current === part) {
+      idParts.delete(el)
+    } else if (current instanceof Set) {
+      current.delete(part)
+      if (!current.size) {
+        idParts.delete(el)
+      }
+    }
+    if (!--idBound && idWatcher) {
+      idWatcher.disconnect()
+      idWatcher = undefined
+    }
+  }
+}
+
+const idWatchOptions = { attributeFilter: ["id"] }
+const idParts = new WeakMap<Node, PartRecord | Set<PartRecord>>()
+let idWatcher: MutationObserver | undefined
+let idBound = 0
+
+function watchIds() {
+  if (!idWatcher) {
+    idWatcher = new MutationObserver((records) => {
+      for (const { target } of records) {
+        const entry = idParts.get(target)
+        if (entry instanceof Set) {
+          for (const part of entry) {
+            readIdLater(part)
+          }
+        } else if (entry) {
+          readIdLater(entry)
+        }
+      }
+    })
+  }
+  return idWatcher
 }
 
 // A microtask later, once every part binding with it has bound, so the
@@ -682,10 +1070,14 @@ function readIds(owner: PartOwner, store: Part["store"]) {
 }
 
 // Every bound element with an id is read once, so through the `id` property,
-// which needs no lookup by name. A form's `id` property is a control named
-// "id", so a form's comes from its attribute.
-const idOf = (el: HTMLElement) =>
-  el.localName === "form" ? el.getAttribute("id") : el.id
+// which needs no lookup by name. A form's `id` property can be a control named
+// "id", so then it comes from its attribute.
+function idOf(el: HTMLElement) {
+  const id: unknown = el.id
+  return id && typeof id === "object"
+    ? el.getAttribute("id")
+    : (id as string | undefined)
+}
 
 /**
  * Takes the id an author gives a part's element as the part renders, so the
@@ -725,36 +1117,47 @@ function rename(part: PartRecord, id: string | null | undefined) {
   return made !== undefined
 }
 
-// Keys an input method owns while it composes text, like Enter confirming a
-// Japanese candidate. Components never act on them.
-function composing(event: Event) {
+// Key events components never act on: one an input method owns while it
+// composes text, like Enter confirming a Japanese candidate, and one with no
+// key, like the keydown Chrome's autofill sends, which isn't a KeyboardEvent.
+function ignoredKey(event: Event) {
   return (
     (event.type === "keydown" || event.type === "keyup") &&
-    isComposing(event as KeyboardEvent)
+    (typeof (event as KeyboardEvent).key !== "string" ||
+      isComposing(event as KeyboardEvent))
   )
 }
 
 export {
+  AsleepPart,
   aliasReferences,
   attrs,
   authorOwned,
+  awake,
   bind,
   commit,
   conditional,
   connect,
   directNames,
+  enlist,
+  firstAsleep,
   followed,
   handlers,
   held,
+  isAsleep,
   liveAttrs,
   madeLabel,
+  nextAsleep,
   onProps,
+  ordered,
   type PartOwner,
+  partsOf,
   provisional,
   type PartRecord,
   partState,
   present,
   press,
+  propsAsleep,
   propsRendered,
   ref,
   references,

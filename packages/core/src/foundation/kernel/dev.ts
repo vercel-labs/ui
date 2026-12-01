@@ -384,6 +384,7 @@ const reasonEvents: Record<string, string[]> = {
   "window-blur": ["Event"],
   "submenu-switch": ["PointerEvent", "KeyboardEvent"],
   "parent-close": [],
+  "anchor-hidden": [],
   "trigger-release": ["PointerEvent"],
   "find-in-page": ["Event"],
   "item-removed": [],
@@ -569,7 +570,8 @@ const controls = new WeakMap<
 function checkControlled(
   from: { component: string; id: string },
   keys: string[],
-  options: object
+  options: object,
+  paired: string[]
 ) {
   const values = options as Record<string, unknown>
   let control = controls.get(from)
@@ -588,7 +590,12 @@ function checkControlled(
     const fallback = defaultName(key)
     const isControlled = values[key] !== undefined
     // Both from the start. A value that arrives later takes over from where the default started.
-    if (isControlled && !was.has(key) && values[fallback] !== undefined) {
+    if (
+      isControlled &&
+      !was.has(key) &&
+      values[fallback] !== undefined &&
+      !paired.includes(key)
+    ) {
       once(`${key}+`, `got \`${key}\` and \`${fallback}\`. Pass one.`)
     }
     if (was.get(key) && !isControlled) {

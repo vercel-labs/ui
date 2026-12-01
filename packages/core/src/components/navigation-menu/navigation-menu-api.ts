@@ -361,6 +361,8 @@ function navigationMenuApiBody(
   // Crossing other triggers on the way to the open panel doesn't switch to them.
   const aim = createSafeArea()
   let pointerOn: string | null = null
+  let from: { x: number; y: number } | undefined
+  let at: { x: number; y: number } | undefined
   context.onDestroy(stopHover)
 
   function stopHover() {
@@ -414,7 +416,29 @@ function navigationMenuApiBody(
     intent.enter(event)
   }
 
+  // Where the pointer was before its latest move over the triggers. The
+  // events of one move share a point, so the step before it gives the way.
+  function track(event: PointerEvent) {
+    if (at?.x !== event.clientX || at?.y !== event.clientY) {
+      from = at
+      at = { x: event.clientX, y: event.clientY }
+    }
+  }
+
+  // A move along the bar, from one trigger to the next, isn't headed for the
+  // panel, even when a wide panel's safe area covers it.
+  function alongBar() {
+    if (!from || !at) {
+      return false
+    }
+    const horizontal = store.get().orientation === "horizontal"
+    const toward = Math.abs(horizontal ? at.y - from.y : at.x - from.x)
+    const sideways = Math.abs(horizontal ? at.x - from.x : at.y - from.y)
+    return sideways > toward * 3
+  }
+
   function leaveTrigger(event: PointerEvent, key: string) {
+    track(event)
     if (pointerOn === key) {
       pointerOn = null
     }
@@ -431,6 +455,7 @@ function navigationMenuApiBody(
       return
     }
     pointerOn = key
+    track(event)
     if (store.get().value !== null) {
       intent.enter(event)
       if (store.get().value === key) {
@@ -441,6 +466,7 @@ function navigationMenuApiBody(
       // Another trigger takes the open menu over at once, unless the pointer
       // is only crossing it on its way to the open panel.
       if (
+        !alongBar() &&
         aim.contains(
           { x: event.clientX, y: event.clientY },
           () => pointerOn === key && switchTo()
@@ -498,8 +524,10 @@ function navigationMenuApiBody(
     panel: () => surface().element(),
     open: (key, event) =>
       open(key, { reason: "trigger-press", event, by: "keyboard" }),
+    close: (event) => close({ reason: "focus-out", event, focus: false }),
   })
   const topLevel = keys.topLevel
+  store.subscribe(keys.valueChanged)
 
   // A link was pressed: the menu closes, and so does every menu it's nested in.
   function linkPress(event: Event, closeOnSelect: boolean | undefined) {
@@ -784,8 +812,13 @@ function navigationMenuApiBody(
 
   // The indicator covers the open item's trigger, or the top-level link for
   // the current page while nothing is open.
-  function indicator(el: HTMLElement) {
+  function indicator(
+    el: HTMLElement,
+    part: { props: { followHover?: boolean } }
+  ) {
     return bindIndicator(el, {
+      followHover: () => !!part.props.followHover,
+      itemOf: (target) => topLevel().find((item) => item.contains(target)),
       target: () =>
         triggerOf(store.get().value) ??
         topLevel().find((item) =>
@@ -802,14 +835,21 @@ function navigationMenuApiBody(
   const api = {
     /** The open item's value, or null when every panel is closed. */
     getValue: () => store.get().value,
-    /** Opens an item's panel, or closes the open one with `null`. Returns false when canceled. */
+    /** Opens an item's panel, or closes the open one with `null`. Returns false when canceled or no item has a panel for the value. */
     setValue(
       value: string | null,
       { reason = "imperative", event }: ChangeOptions<string> = {}
     ) {
-      return value === null
-        ? close({ reason, event })
-        : open(value, { reason, event })
+      if (value === null) {
+        return close({ reason, event })
+      }
+      // An item holding only a link, or a value no item has, has no panel to
+      // open. Before the menu mounts, a value waits for its triggers.
+      const mounted = element("list") || elements(context, "trigger").length
+      if (mounted && !triggerOf(value)) {
+        return false
+      }
+      return open(value, { reason, event })
     },
     /** Whether a panel is open. */
     isOpen: () => store.get().value !== null,
@@ -833,6 +873,7 @@ function navigationMenuApiBody(
       surfaces,
       hoverEnter,
       hoverMove(event: PointerEvent, key: string, disabled?: boolean) {
+        track(event)
         if (aim.active() && store.get().value !== key) {
           hoverEnter(event, key, disabled)
         }

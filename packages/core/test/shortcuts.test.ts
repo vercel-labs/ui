@@ -41,6 +41,23 @@ describe("matching shortcuts", () => {
     expect(matchesShortcut(autofill, "mod+k", false)).toBe(false)
   })
 
+  test("a symbol matches the character it types, whether or not the layout needs Shift for it", () => {
+    const typed = (init: Parameters<typeof key>[0], shortcut: string) =>
+      matchesShortcut(key(init), shortcut, false)
+    expect(typed({ key: "?", code: "Slash", shift: true }, "?")).toBe(true)
+    expect(typed({ key: "!", code: "Digit1", shift: true }, "!")).toBe(true)
+    expect(typed({ key: "!", code: "Slash" }, "!")).toBe(true)
+    expect(typed({ key: "?", code: "Slash", shift: true }, "shift+?")).toBe(
+      true
+    )
+    expect(typed({ key: "!", code: "Slash" }, "shift+!")).toBe(false)
+    expect(
+      typed({ key: "?", code: "Slash", shift: true, ctrl: true }, "?")
+    ).toBe(false)
+    expect(typed({ key: "A", code: "KeyA", shift: true }, "a")).toBe(false)
+    expect(typed({ key: "Ä", code: "Quote", shift: true }, "ä")).toBe(false)
+  })
+
   test("letters match the typed key, case-insensitively", () => {
     expect(
       matchesShortcut(
@@ -175,8 +192,17 @@ describe("matching shortcuts", () => {
 })
 
 describe("formatting shortcuts", () => {
+  test("Apple platforms order modifiers as Control, Option, Shift, Command", () => {
+    expect(plain(formatShortcut("mod+shift+o", true))).toBe("⇧⌘O")
+    expect(plain(formatShortcut("shift+mod+o", true))).toBe("⇧⌘O")
+    expect(plain(formatShortcut("mod+alt+i", true))).toBe("⌥⌘I")
+    expect(plain(formatShortcut("mod+ctrl+f", true))).toBe("⌃⌘F")
+    expect(plain(formatShortcut("shift+alt+ctrl+mod+k", true))).toBe("⌃⌥⇧⌘K")
+    expect(plain(formatShortcut("mod+shift+o", false))).toBe("Ctrl+Shift+O")
+  })
+
   test("Apple platforms show glyphs", () => {
-    expect(plain(formatShortcut("mod+shift+n", true))).toBe("⌘⇧N")
+    expect(plain(formatShortcut("mod+shift+n", true))).toBe("⇧⌘N")
     expect(plain(formatShortcut("mod+n", true))).toBe("⌘N")
     expect(plain(formatShortcut("alt+n", true))).toBe("⌥N")
     expect(plain(formatShortcut("mod+backspace", true))).toBe("⌘⌫")

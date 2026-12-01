@@ -5,6 +5,7 @@ import { announce } from "../../foundation/platform/announce"
 import {
   ariaKeyshortcuts,
   initialApple,
+  isApple,
 } from "../../foundation/platform/platform"
 import {
   createPopupController,
@@ -15,6 +16,7 @@ import {
   type PortalProps,
   type PositionProps,
 } from "../../foundation/platform/position"
+import { apart } from "../../foundation/text/accessible-name"
 import { textOf } from "../../foundation/text/typeahead"
 import {
   createPopup,
@@ -54,6 +56,7 @@ type TooltipOpenChangeReason =
   | "outside-press"
   | "window-blur"
   | "back"
+  | "anchor-hidden"
   | "imperative"
 
 /**
@@ -286,11 +289,33 @@ function hasOwnName(el: HTMLElement, contentId: string) {
   )
 }
 
-// The content's text as a screen reader hears it open: without the parts
-// hidden from it, like a shortcut's keys, even while the content is hidden.
-// `textOf` reads past the content's own `hidden`, and skips hidden parts inside it.
-const spokenText = (content: HTMLElement) =>
-  textOf(content).replace(/\s+/g, " ").trim()
+// The content's text as it reads, with a space between its blocks as the
+// browser's own name has, since markup often has no whitespace there. `spoken`
+// leaves out the parts hidden from a screen reader, like a shortcut's keys.
+function readText(el: Element, spoken: boolean) {
+  let text = ""
+  for (const node of el.childNodes) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      text += node.nodeValue
+    } else if (
+      node.nodeType === Node.ELEMENT_NODE &&
+      !(spoken && isHiddenPart(node as Element))
+    ) {
+      const inner = readText(node as Element, spoken)
+      text +=
+        inner.trim() && apart(node as Element, inner) ? ` ${inner} ` : inner
+    }
+  }
+  return text
+}
+
+const isHiddenPart = (el: Element) =>
+  el.hasAttribute("hidden") || el.getAttribute("aria-hidden") === "true"
+
+const collapse = (text: string) => text.replace(/\s+/g, " ").trim()
+
+// Read even while the content itself is hidden, as a closed tooltip's is.
+const spokenText = (content: HTMLElement) => collapse(readText(content, true))
 
 // A closed tooltip's content is hidden, and hidden content names or describes
 // its trigger in full, so an icon button whose tooltip shows "Save ⌘S" was
@@ -305,10 +330,7 @@ function labelContent(el: HTMLElement) {
       return
     }
     const spoken = spokenText(el)
-    const label =
-      spoken === (el.textContent ?? "").replace(/\s+/g, " ").trim()
-        ? null
-        : spoken
+    const label = spoken === collapse(readText(el, false)) ? null : spoken
     if (label === written) {
       return
     }
@@ -335,13 +357,6 @@ function labelContent(el: HTMLElement) {
     }
   }
 }
-
-// A slot whose `bind` runs while the tooltip is asleep.
-const asleepToo = <Slot extends { bind?: unknown }>(slot: Slot) => ({
-  ...slot,
-  asleep: slot.bind,
-  bind: undefined,
-})
 
 /**
  * `tooltip`'s api, which its slots and controller call.
@@ -379,7 +394,7 @@ function tooltipApiBody(
       queueMicrotask(() => {
         const content = popup.internal.popup.element()
         if (content) {
-          announce(textOf(content).trim(), { doc: content.ownerDocument })
+          announce(spokenText(content), { doc: content.ownerDocument })
         }
       })
     }
@@ -388,7 +403,12 @@ function tooltipApiBody(
 
   // A press toggles a toggleable tooltip. Any other closes it, unless `closeOnPress` is false,
   // and it stays closed until the pointer leaves.
-  function press(key: string, payload: unknown, event?: Event) {
+  function press(
+    key: string,
+    payload: unknown,
+    event?: Event,
+    el?: HTMLElement
+  ) {
     const by = openerOf(event)
     if (options().toggleable) {
       if (store.get().open && popup.internal.popup.opener() !== "hover") {
@@ -407,7 +427,11 @@ function tooltipApiBody(
       })
       return
     }
-    if (options().closeOnPress === false) {
+    // An aria-disabled trigger keeps the tooltip that says why it's unavailable.
+    if (
+      options().closeOnPress === false ||
+      el?.getAttribute("aria-disabled") === "true"
+    ) {
       return
     }
     hover?.clear()
@@ -501,8 +525,8 @@ const tooltipPrimitive = /* @__PURE__ */ definePrimitive({
             api.internal.enter(event, key, props.payload),
           pointerleave: (event, { api }) => api.internal.leave(event),
         },
-        press: ({ api, key, props }, event) =>
-          api.internal.tooltipPress(key, props.payload, event),
+        press: ({ api, key, props, el }, event) =>
+          api.internal.tooltipPress(key, props.payload, event, el),
         // Asleep too, since the trigger is named or described before it's hovered or focused.
         bind: undefined,
         asleep(el, { key, store, id }) {
@@ -510,13 +534,32 @@ const tooltipPrimitive = /* @__PURE__ */ definePrimitive({
             checkName(el, "The trigger", { component: "tooltip", id })
           }
           const unbind = bindTrigger(store, key)
-          adoptPlatform(store)
           // Focus that wakes it opens it only from the keyboard, which this tells from the start.
           trackInput()
+          let bound = true
+          let unwatch: (() => void) | undefined
           // The client knows the trigger's name now. A microtask lets hydration finish first.
           queueMicrotask(() => {
-            if (store.get().trigger === key) {
-              store.set({ unnamed: !hasOwnName(el, `${id}-content`) })
+            const state = store.get()
+            const change: Partial<TooltipState> = {}
+            if (state.trigger === key) {
+              change.unnamed = !hasOwnName(el, `${id}-content`)
+            }
+            if (state.apple !== isApple()) {
+              if (state.shortcut) {
+                change.apple = isApple()
+              } else if (bound) {
+                // A shortcut that arrives later takes the platform's names then.
+                unwatch = store.subscribe(() => {
+                  if (store.get().shortcut) {
+                    unwatch!()
+                    adoptPlatform(store)
+                  }
+                })
+              }
+            }
+            if (change.unnamed !== undefined || change.apple !== undefined) {
+              store.set(change)
             }
           })
           // A popover or menu trigger on the same element checks for a name a task later. This
@@ -533,6 +576,8 @@ const tooltipPrimitive = /* @__PURE__ */ definePrimitive({
             )
           }
           return () => {
+            bound = false
+            unwatch?.()
             unname?.()
             unbind()
           }
@@ -577,7 +622,7 @@ const tooltipPrimitive = /* @__PURE__ */ definePrimitive({
 
       // Without keys of its own, it shows the tooltip's shortcut, which names its
       // trigger before the tooltip wakes, and so writes its keys asleep too.
-      shortcut: asleepToo(shortcutSlot(slot, (state) => state.shortcut)),
+      shortcut: shortcutSlot(slot, (state) => state.shortcut),
     }
   },
   agent: { actions: ["setOpen"] },

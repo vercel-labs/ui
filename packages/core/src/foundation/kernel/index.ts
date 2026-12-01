@@ -11,10 +11,11 @@ export {
 export { afterBind } from "./after-bind"
 export { checkedAttrs, idPart, openAttrs } from "./attrs"
 export { flagWhileBound, keyWhileBound, later, settleFlag } from "./bound-keys"
-export { changeFrom, log } from "./change"
+export { changeFrom, commitFrom, log } from "./change"
 export { createController, isControllerAttached } from "./controller"
 export { deriveFromOptions, deriveState } from "./derive"
 export {
+  byAgent,
   type ChangeDetails,
   type ChangeOptions,
   type ChangeReason,
@@ -26,12 +27,14 @@ export {
   type DismissReason,
   isDismissal,
   resolveSource,
+  type TextChangeDetails,
   withSource,
 } from "./details"
 export { settleDraft } from "./draft"
 export { takeEarlyText } from "./early-text"
 export { elements } from "./elements"
-export { isComposing, on, selectEvent } from "./events"
+export { isComposing, isEditing, on, selectEvent } from "./events"
+export { itemKey } from "./item-key"
 export { createUndoStack, type UndoStackOptions } from "./undo-stack"
 export { css } from "./inline-style"
 export { isDestroying, keep, release, unwatched, whenKept } from "./keep"
@@ -42,7 +45,7 @@ export {
   dispatch,
   inputSource,
 } from "./input-source"
-export { applyAttrs, direct, live } from "./live"
+export { applyAttrs, direct, live, releaseAttrs } from "./live"
 export {
   isFocusFromKeyboard,
   modalityOf,
@@ -52,16 +55,23 @@ export {
   trackInput,
   trackModality,
 } from "./modality"
+export { callbackName } from "./option-names"
 export { createOrder, documentOrder, inDocumentOrder, isAfter } from "./order"
 export {
   aliasReferences,
   attrs,
+  awake,
   bind,
+  firstAsleep,
   held,
+  isAsleep,
   madeLabel,
+  nextAsleep,
   onProps,
+  partsOf,
   partState,
   present,
+  propsAsleep,
   subscribe,
 } from "./part"
 export { definePrimitive, schemaOf } from "./primitive"

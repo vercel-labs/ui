@@ -34,7 +34,13 @@ import {
 } from "../kernel/modality"
 import { isAfter } from "../kernel/order"
 import { isBrowser } from "../platform/env"
-import { afterPaint, ahead, enforceHidden, writeStyle } from "../platform/style"
+import {
+  afterPaint,
+  ahead,
+  enforceHidden,
+  entering,
+  writeStyle,
+} from "../platform/style"
 import {
   activeElement,
   composedContains,
@@ -48,7 +54,7 @@ import {
 import { registerPopupElement } from "./popup-elements"
 import { guardFrames } from "./frame-guards"
 import type { Anchor, position, PositionOptions } from "../platform/position"
-import { animateIn, animateOut, writeOpen } from "../motion/presence"
+import { animateIn, animateOutTogether, writeOpen } from "../motion/presence"
 import {
   composedTabbables,
   nextTabbable,
@@ -117,7 +123,8 @@ type PopupClose<Reason extends string = string, Result = unknown> = {
 
 /**
  * Why a popup asks its component to close: a dismissal its behavior allows, a
- * form with `method="dialog"`, an aborted `signal`, or a sheet swiped away.
+ * form with `method="dialog"`, an aborted `signal`, a sheet swiped away, or
+ * an anchor that stopped rendering.
  * Presets and presentations decide which of these a given popup can report.
  */
 type PopupCloseReason =
@@ -129,6 +136,7 @@ type PopupCloseReason =
   | "close-press"
   | "imperative"
   | "swipe"
+  | "anchor-hidden"
 
 // Every `modal` value is a point in the triple.
 function modalTriple(modal: Modal) {
@@ -153,6 +161,20 @@ const openerBySource: Record<ChangeSource, PopupOpener> = {
 
 const openerOf = (event?: Event) =>
   event ? openerBySource[sourceOf(event)] : "imperative"
+
+// A popup opened from code while an agent looks into its component, like a
+// list it opens to read the items, isn't modal, takes no focus and gives none
+// back as it closes, so a person's focus stays where it was.
+const looking = new Set<Element>()
+async function withoutFocus<T>(elements: Element[], run: () => Promise<T>) {
+  const added = elements.filter((el) => !looking.has(el))
+  added.forEach((el) => looking.add(el))
+  try {
+    return await run()
+  } finally {
+    added.forEach((el) => looking.delete(el))
+  }
+}
 
 // Where focus goes on open, by opener. Hover and an open from the start move
 // no focus. Touch focuses the popup itself, so no on-screen keyboard appears.
@@ -314,17 +336,19 @@ function deriveOpen<State extends { open: boolean }>(
 
 // ARIA every popup trigger carries. Only the kind of popup differs. With
 // several triggers, only the one that opened the popup is expanded and named
-// by it.
+// by it. Before one binds, the id goes to `first`, the first rendered.
 function popupTriggerAttrs(
   state: { open: boolean; mounted: boolean; trigger?: string | null },
   id: string,
   haspopup: string,
-  key = ""
+  key = "",
+  first?: string
 ) {
   const active = state.trigger == null || state.trigger === key
   const open = state.open && active
+  const named = (state.trigger ?? first ?? key) === key
   return {
-    id: active ? `${id}-trigger` : undefined,
+    id: named ? `${id}-trigger` : undefined,
     "aria-haspopup": haspopup,
     "aria-expanded": String(open),
     "aria-controls": active && state.mounted ? `${id}-content` : undefined,
@@ -414,6 +438,9 @@ type AttachConfig = {
   // at once rather than at the next slow check.
   rendered?: (listener: () => void) => () => void
   initialFocus?: () => HTMLElement | null | undefined | void
+  // Whether the content names where focus goes, which a touch open follows
+  // instead of focusing the popup, like a search dialog's field.
+  chosenFocus?: () => boolean
   // An element shown in the top layer just below the popup, like a dialog's
   // backdrop. It animates in and out with the popup, and pressing it is an outside press.
   backdrop?: () => HTMLElement | undefined
@@ -475,7 +502,16 @@ function resetPopoverStyles(doc: Document, selectors: string[]) {
   const known = reset.selectors
   if (!selectors.every((selector) => known.has(selector))) {
     selectors.forEach((selector) => known.add(selector))
-    reset.css = `@layer ui-sdk { :where(${[...known].map((selector) => `${selector}[popover]`).join(", ")}) { inset: auto; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: visible; color: inherit; background: none } }`
+    const list = (all: string[]) =>
+      all.map((selector) => `${selector}[popover]`).join(", ")
+    const backdrops = [...known].filter((selector) =>
+      selector.endsWith('-backdrop"]')
+    )
+    // A backdrop covers the page, so one given only a color still shows.
+    const cover = backdrops.length
+      ? ` :where(${list(backdrops)}) { inset: 0 }`
+      : ""
+    reset.css = `@layer ui-sdk { :where(${list([...known])}) { inset: auto; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: visible; color: inherit; background: none }${cover} }`
   }
   if (reset.css) {
     writeStyle(doc, "ui-sdk-popover-reset", reset.css)
@@ -588,6 +624,8 @@ function createPopupLayer<
     onOpenChangeComplete?: (open: boolean, closed?: PopupClose<Reason>) => void
     // Escape when this is the topmost layer. Closes by default.
     onEscape?: (event: KeyboardEvent) => void
+    // Whether Escape is this popup's while it's the topmost layer. When not, the page keeps the key.
+    takesEscape?: () => boolean
     // Runs when the popup shows, with its layer. Returns a cleanup for when it hides.
     onShow?: (layer: Layer) => (() => void) | void
     // Elements that stay usable while the popup makes the page inert, like a
@@ -608,6 +646,7 @@ function createPopupLayer<
   let shown:
     { el: HTMLElement; cleanup: () => void; backdrop?: HTMLElement } | undefined
   let layer: Layer | undefined
+  let closedByPress = false
   let stopExit: (() => void) | undefined
   let releaseInert: (() => void) | undefined
   let releaseWatcher: (() => void) | undefined
@@ -618,7 +657,9 @@ function createPopupLayer<
   let openedOnPress = false
   let openedByKey = false
   let returnMode: ReturnMode = true
+  let quiet = false
   let before: HTMLElement | undefined
+  let tabbing = false
   // The caret in a contenteditable it opened from, which focus alone puts back at the start.
   let caret: ReturnType<typeof readCaret> | undefined
   let openedWithoutTrigger = store.get().open
@@ -629,10 +670,12 @@ function createPopupLayer<
     take?: (target: HTMLElement) => boolean,
     strict?: boolean
   ) => HTMLElement | undefined = () => undefined
+  // Neighbours are held weakly, since the trigger's can be the content, which
+  // they'd keep in memory once it unmounts. One that's gone was out of the page.
   let path: {
     node: Element
-    next: Element | null
-    previous: Element | null
+    next: WeakRef<Element> | null
+    previous: WeakRef<Element> | null
   }[] = []
   const returnTrigger = options.returnTrigger ?? options.trigger
   let place: (() => void) | undefined
@@ -687,7 +730,9 @@ function createPopupLayer<
           }
         }
       }
-      focusPending = true
+      const from = options.trigger()
+      quiet = opener === "imperative" && !!from && looking.has(from)
+      focusPending = !quiet
       enterPending = true
       returnMode = true
       const active = isBrowser ? activeElement() : null
@@ -721,13 +766,14 @@ function createPopupLayer<
       }
       return
     }
-    const mode = behavior.movesFocus && returnMode
+    const mode = behavior.movesFocus && !quiet && returnMode
     returnMode = true
     focusPending = false
     enterPending = false
     opener = "imperative"
     openedByKey = false
     const closed = observer?.(false)
+    closedByPress = closed?.reason === "outside-press"
     const el = shown?.el
     if (layer) {
       markClosed(returnTarget())
@@ -756,26 +802,24 @@ function createPopupLayer<
     options.onOpenChange?.(false, closed)
     bound?.config.onClose?.()
     const order = layerCount()
+    // Read before the exit, which unbinds content with nothing to animate at once.
+    const setting = options.finalFocus?.() ?? "trigger"
     const exiting = [el, ...(shown?.backdrop ? [shown.backdrop] : [])]
-    let left = exiting.length
-    const stops = exiting.map((target) => {
-      // The framework renders `data-closed` after this, too late for exit
-      // keyframes keyed on it, so it's written here first.
-      writeOpen(target, false)
-      return animateOut(target, () => {
-        if (--left > 0) {
-          return
-        }
-        stopExit = undefined
-        store.set({ mounted: false } as Partial<State>)
-        hide()
-        complete(false, closed)
-      })
+    // The framework renders `data-closed` after this, too late for exit
+    // keyframes keyed on it, so it's written here first.
+    exiting.forEach((target) => writeOpen(target, false))
+    let ended = false
+    const stop = animateOutTogether(exiting, () => {
+      ended = true
+      stopExit = undefined
+      store.set({ mounted: false } as Partial<State>)
+      hide()
+      complete(false, closed)
     })
     // An exit with nothing to animate has finished: a cleanup kept for it
     // would hold the closed content until the next open.
-    if (left > 0) {
-      stopExit = () => stops.forEach((stop) => stop())
+    if (!ended) {
+      stopExit = stop
     }
     releaseInert?.()
     releaseInert = undefined
@@ -785,7 +829,7 @@ function createPopupLayer<
       return
     }
     if (mode === true) {
-      returnFocus(el, from, false, range)
+      returnFocus(el, from, false, range, setting)
       // What focus went back to can leave as the framework renders the close,
       // like the row a confirm dialog's action removes. The chain goes on then.
       const target = activeElement()
@@ -796,7 +840,7 @@ function createPopupLayer<
           focusIsLost() &&
           !openedSince(order)
         ) {
-          returnFocus(el, from)
+          returnFocus(el, from, false, undefined, setting)
         }
       })
       return
@@ -807,7 +851,7 @@ function createPopupLayer<
         const moved =
           !!now && now !== el.ownerDocument.body && !composedContains(el, now)
         if (!moved && !openedSince(order)) {
-          returnFocus(el, from, false, range)
+          returnFocus(el, from, false, range, setting)
         }
       })
       return
@@ -818,7 +862,7 @@ function createPopupLayer<
       setTimeout(() => {
         const active = activeElement()
         if (!active || active === el.ownerDocument.body) {
-          returnFocus(el, from, false, range)
+          returnFocus(el, from, false, range, setting)
         }
       })
     }
@@ -891,14 +935,16 @@ function createPopupLayer<
     if (index === -1) {
       return
     }
-    const { next, previous } = path[index]
+    const step = path[index]
+    const next = step.next?.deref()
+    const previous = step.previous?.deref()
     const parent = path[index + 1].node
-    const inPlace = (sibling: Element | null): sibling is Element =>
+    const inPlace = (sibling: Element | undefined): sibling is Element =>
       !!sibling?.isConnected && sibling.parentNode === parent
     const closed = inPlace(next)
-      ? next.previousElementSibling === previous
-      : !next &&
-        (previous
+      ? next.previousElementSibling === (step.previous ? previous : null)
+      : !step.next &&
+        (step.previous
           ? inPlace(previous) && !previous.nextElementSibling
           : !parent.firstElementChild)
     if (strict && !closed) {
@@ -987,15 +1033,20 @@ function createPopupLayer<
     firstUsable(chain, take)
   }
 
-  function initialFocus(resolve?: () => HTMLElement | null | undefined | void) {
+  function initialFocus(
+    resolve?: () => HTMLElement | null | undefined | void,
+    chosen?: () => boolean
+  ) {
     if (!focusPending || !shown || !store.get().open || !behavior.movesFocus) {
       return
     }
     focusPending = false
+    const planned = initialFocusPlan(opener)
     const plan =
-      opener === "initial" && behavior.focusOnMount
+      (opener === "initial" && behavior.focusOnMount) ||
+      (planned === "popup" && chosen?.())
         ? ("auto" as const)
-        : initialFocusPlan(opener)
+        : planned
     if (plan === "none") {
       return
     }
@@ -1038,7 +1089,7 @@ function createPopupLayer<
     }
   }
 
-  function attach(el: HTMLElement, config: AttachConfig) {
+  function attach(el: HTMLElement, config: AttachConfig, binding: boolean) {
     const cleanups: (() => void)[] = []
     const trigger = options.trigger()
     const host = config.host?.() ?? el
@@ -1054,6 +1105,7 @@ function createPopupLayer<
           : undefined
       )
     }
+    const wasHidden = el.hasAttribute("hidden")
     el.removeAttribute("hidden")
     host.removeAttribute("hidden")
     // The backdrop goes into the top layer first, so it sits just below the popup.
@@ -1071,11 +1123,19 @@ function createPopupLayer<
         host.showPopover()
       } catch {}
     }
+    // Content that binds open, or that waited hidden, like a list a closed
+    // select mounted for its labels, wasn't showing, so nothing in it is moving.
+    if (binding || wasHidden) {
+      entering.add(el)
+    }
     if (config.position && options.position) {
       const placement = options.position(
         () => config.anchor?.() ?? options.trigger(),
         el,
-        config.position
+        config.position,
+        // Nothing shows the popup's place, but it would still take the next
+        // Escape or outside press, and come back open with its anchor.
+        () => options.close("anchor-hidden", { focus: false })
       )
       place = placement.place
       checkPlacement = placement.follow
@@ -1100,7 +1160,7 @@ function createPopupLayer<
     )
     trackInput()
 
-    let modal = options.modal()
+    let modal = quiet ? modalTriple(false) : options.modal()
     const blur = behavior.blur
     const persistent = options.persistent?.() ?? []
     // A press on the popup's ::backdrop targets the popup itself, outside its box.
@@ -1125,10 +1185,12 @@ function createPopupLayer<
       node && node !== el.ownerDocument.body;
       node = node.parentElement
     ) {
+      const { nextElementSibling: next, previousElementSibling: previous } =
+        node
       path.push({
         node,
-        next: node.nextElementSibling,
-        previous: node.previousElementSibling,
+        next: next && new WeakRef(next),
+        previous: previous && new WeakRef(previous),
       })
     }
 
@@ -1146,6 +1208,7 @@ function createPopupLayer<
       component: options.owner?.component,
       id: options.owner?.id,
       el,
+      covers: (target) => host.contains(target),
       contains: (target, event) =>
         (el.contains(target) && !pressedBackdrop(target, event)) ||
         persistent.some((node) => node.contains(target)) ||
@@ -1153,6 +1216,7 @@ function createPopupLayer<
           ? options.contains(target, event)
           : !!options.trigger()?.contains(target)),
       overBackdrop: (x, y) =>
+        closedByPress &&
         !!shown?.backdrop &&
         !outsideBox({ x, y }, shown.backdrop.getBoundingClientRect()) &&
         outsideBox({ x, y }, el.getBoundingClientRect()),
@@ -1168,6 +1232,7 @@ function createPopupLayer<
           }),
         })
       },
+      takesEscape: options.takesEscape,
       onEscape: (event) => {
         event.preventDefault()
         if (options.onEscape) {
@@ -1272,12 +1337,12 @@ function createPopupLayer<
           !usable(focused as HTMLElement)
         ) {
           focusPending = true
-          initialFocus(config.initialFocus)
+          initialFocus(config.initialFocus, config.chosenFocus)
         }
       })
     }
     remodal = () => {
-      const next = options.modal()
+      const next = quiet ? modalTriple(false) : options.modal()
       own.modal = next.consumeOutsidePress
       own.blocking =
         typeof behavior.blocking === "function"
@@ -1318,6 +1383,7 @@ function createPopupLayer<
           "mousedown",
           (event) => {
             press = event
+            tabbing = false
             setTimeout(() => {
               if (press === event) {
                 press = undefined
@@ -1327,6 +1393,7 @@ function createPopupLayer<
           { capture: true }
         ),
         on(el.ownerDocument, "focusin", (event) => {
+          tabbing = false
           const target = (focusedFrom(el) ?? event.target) as Node
           if (!store.get().open || layerContains(own, target)) {
             return
@@ -1335,6 +1402,19 @@ function createPopupLayer<
             return
           }
           options.close("focus-out", { event, focus: false })
+        }),
+        // Tab out of the page lands on the body, which fires no focusin. Other
+        // blurs to nothing, like a focused control going away, leave it open.
+        on(el, "focusout", (event) => {
+          if (!tabbing || event.relatedTarget) {
+            return
+          }
+          setTimeout(() => {
+            const now = activeElement(el.ownerDocument)
+            if (store.get().open && !(now && layerContains(own, now))) {
+              options.close("focus-out", { event, focus: false })
+            }
+          })
         })
       )
     }
@@ -1385,14 +1465,22 @@ function createPopupLayer<
     }
     // A popup inside this one that showed first, like nested dialogs mounted
     // open in one commit, shows again, so it lands above this one and nests under it.
-    for (const other of activeLayers()) {
-      const shows = showsAgain.get(other)
-      if (other !== own && shows?.inside(el)) {
+    // Only the nearest ones: each shows the popups inside it again in turn.
+    const inside = activeLayers().filter(
+      (other) => other !== own && showsAgain.get(other)?.inside(el)
+    )
+    for (const other of inside) {
+      const shows = showsAgain.get(other)!
+      const nested = inside.some(
+        (mid) =>
+          mid !== other && mid.el instanceof HTMLElement && shows.inside(mid.el)
+      )
+      if (!nested) {
         shows.again()
       }
     }
     // Children bind in the same commit. Focus once they have.
-    queueMicrotask(() => initialFocus(config.initialFocus))
+    queueMicrotask(() => initialFocus(config.initialFocus, config.chosenFocus))
 
     return () => {
       cleanups.forEach((cleanup) => cleanup())
@@ -1409,13 +1497,13 @@ function createPopupLayer<
     }
   }
 
-  function show() {
+  function show(binding = false) {
     if (!bound || shown) {
       return
     }
     const { el, config } = bound
     shown = { el, cleanup: () => {}, backdrop: config.backdrop?.() }
-    shown.cleanup = attach(el, config)
+    shown.cleanup = attach(el, config, binding)
   }
 
   function showBackdrop(backdrop: HTMLElement, inline = false) {
@@ -1454,6 +1542,7 @@ function createPopupLayer<
   // inside a trapping popup, goes back to the page after the trigger from a
   // flowing one, wherever it renders, and closes a menu-like one.
   function keydown(event: KeyboardEvent) {
+    tabbing = event.key === "Tab"
     if (event.key === "Escape" && layer) {
       return escapeLayer(layer, event)
     }
@@ -1541,7 +1630,9 @@ function createPopupLayer<
       })
       return
     }
-    const trigger = options.trigger()
+    // Without a trigger, Tab goes on from what had focus, where focus returns.
+    const trigger =
+      options.trigger() ?? (before?.isConnected ? before : undefined)
     if (!trigger) {
       return
     }
@@ -1573,7 +1664,7 @@ function createPopupLayer<
           if (shown && shown.el !== el) {
             hide()
           }
-          show()
+          show(true)
         }
       }
       if (el.isConnected) {
@@ -1600,6 +1691,7 @@ function createPopupLayer<
           const held =
             store.get().open &&
             behavior.movesFocus &&
+            !quiet &&
             (!active ||
               active === el.ownerDocument.body ||
               composedContains(el, active))
@@ -1742,4 +1834,5 @@ export {
   prepareReset,
   resetPopoverStyles,
   type ReturnMode,
+  withoutFocus,
 }

@@ -3,6 +3,8 @@
 // row text read from its elements, and every change that goes through, settled
 // or step by step, once either entry installs it on the kernel's `watchers`.
 import type { AgentComponent } from "../agent/agent"
+import { fieldOf } from "../../foundation/forms/field-root"
+import { commitFrom } from "../../foundation/kernel/change"
 import type { ChangeSource } from "../../foundation/kernel/details"
 import type {
   AgentSurface,
@@ -10,9 +12,17 @@ import type {
   PrimitiveInstance,
   PropSpec,
 } from "../../foundation/kernel/primitive-types"
+import { sameValue } from "../../foundation/kernel/store"
 import { watchEarlier, watchers } from "../../foundation/kernel/watchers"
-import { accessibleName } from "../../foundation/text/accessible-name"
-import { checkMarks, isOffLimits, isSecret, textOf } from "./marks"
+import { labelElements } from "../../foundation/text/accessible-name"
+import {
+  checkMarks,
+  isOffLimits,
+  isSecret,
+  nameOf,
+  textOf,
+  unread,
+} from "./marks"
 
 /**
  * A change a person or an agent made to a component, as `observe` and `agent.subscribe` report it.
@@ -53,6 +63,15 @@ type Entry = {
   key?: string
   label?: string
   row?: string
+  // The labelled regions around it, outermost first, like a tab's panel and an accordion's section in it.
+  sections?: string[]
+  // Its place among the components on the page when an agent last listed them.
+  listed?: number
+  // Whether an agent has had it on the page. One hidden all along, like a
+  // field in a dialog nobody opened, isn't kept once it leaves.
+  shown?: boolean
+  // Its state when an agent last had it on the page.
+  seen?: object
   // A password, card or one-time code, or a field inside `data-agent-secret`,
   // whose value is redacted and isn't kept once it leaves the page.
   secret?: boolean
@@ -88,7 +107,17 @@ const retired = new Map<string, { at: number; refs: string[] }>()
 const retiredLimit = 500
 // What those components showed when they left, so an agent can check a closed tab without opening it.
 const offPage = new Map<string, AgentComponent>()
+// The regions each of those was in, for telling look-alikes apart.
+const placeOf = new WeakMap<AgentComponent, string[]>()
+const leftFrom = new WeakMap<AgentComponent, number>()
 const partsOf = new WeakMap<PrimitiveInstance, ReadonlyMap<string, Part>>()
+const optionsOf = new WeakMap<PrimitiveInstance, () => object>()
+// The key of each component whose change the app canceled in the agent's step.
+const canceled = new Map<string, string>()
+// What an agent's step changed on a key its component commits, like a
+// slider's value, with no commit since, and the value before the step.
+type Uncommitted = Map<string, { details: Details; from: unknown }>
+const uncommitted = new Map<Entry, Uncommitted>()
 let count = 0
 type Listener = (change: ObservedChange, parts: Bound[]) => void
 // Every listener, and whether it hears each step (`live`) rather than settled changes.
@@ -102,7 +131,8 @@ function watch(
     commits,
     agent,
     options,
-  }: Parameters<NonNullable<typeof watchers.add>>[2]
+  }: Parameters<NonNullable<typeof watchers.add>>[2],
+  live: () => object
 ) {
   const entry: Entry = {
     ref: `c${++count}`,
@@ -119,6 +149,7 @@ function watch(
   entries.set(entry.ref, entry)
   byId.set(entry.id, entry)
   partsOf.set(instance, parts)
+  optionsOf.set(instance, live)
   return () => retire(entry)
 }
 
@@ -130,7 +161,7 @@ function retire(entry: Entry) {
   if (byId.get(entry.id) === entry) {
     byId.delete(entry.id)
   }
-  if (!entry.key || entry.secret || entry.offLimits) {
+  if (!entry.key || !entry.shown || entry.secret || entry.offLimits) {
     return
   }
   const queued = retired.get(entry.key)
@@ -144,9 +175,23 @@ function retire(entry: Entry) {
       retired.delete(retired.keys().next().value!)
     }
   }
+  keepOffPage(entry)
+}
+
+// Lists a component that left the page, or hid in a closed popup's content
+// the web keeps in the page, with the state it had.
+function keepOffPage(entry: Entry, seen = entry.instance.deref()?.get()) {
+  if (
+    !entry.key ||
+    !entry.shown ||
+    entry.secret ||
+    entry.offLimits ||
+    offPage.has(entry.ref)
+  ) {
+    return
+  }
   // Values and checks are worth keeping. A closed menu's `open: false` isn't.
-  const state = entry.instance.deref()?.get() as
-    Record<string, unknown> | undefined
+  const state = seen as Record<string, unknown> | undefined
   const keys = stateKeys(entry, state ?? {}).filter((key) => key !== "open")
   if (!state || !keys.length) {
     return
@@ -168,6 +213,12 @@ function retire(entry: Entry) {
       last[key] = state[key] ?? null
     }
   }
+  if (entry.sections) {
+    placeOf.set(last, entry.sections)
+  }
+  if (entry.listed !== undefined) {
+    leftFrom.set(last, entry.listed)
+  }
   offPage.delete(entry.ref)
   offPage.set(entry.ref, last)
   // The most recent 50, for a page that swaps many components in and out.
@@ -180,11 +231,82 @@ function retire(entry: Entry) {
 const secret =
   /\b(password|current-password|new-password|one-time-code|cc-[a-z-]+)\b/i
 
+const secretControl = (el: Element) =>
+  secret.test(`${el.getAttribute("type")} ${el.getAttribute("autocomplete")}`)
+
+// A field's error text describes its control, so a secret control keeps it
+// secret too, even where the control isn't one of the field's parts, like a
+// web component's input or a password input whose text shows.
+function holdsSecret(field: Entry, parts: Bound[]) {
+  const root = parts.find((part) => part.slot === "root")?.el
+  const own = (el: Element) => fieldOf(el) === root
+  if (!root) {
+    return false
+  }
+  if (
+    Array.from(root.querySelectorAll("input, textarea, select")).some(
+      (el) => own(el) && (secretControl(el) || isSecret([el]))
+    )
+  ) {
+    return true
+  }
+  for (const other of entries.values()) {
+    const instance = other !== field && other.secret && other.instance.deref()
+    const parts = instance ? partsOf.get(instance)?.values() : undefined
+    for (const { el } of parts ?? []) {
+      if (el && root.contains(el) && own(el)) {
+        return true
+      }
+    }
+  }
+  return false
+}
+
 const stateKeys = (entry: Entry, state: Record<string, unknown>) =>
   entry.controlled ?? ["open", "value", "checked"].filter((key) => key in state)
 
 // The api method that sets a state key, like `setOpen` for `open`.
 const setterOf = (key: string) => `set${key[0].toUpperCase()}${key.slice(1)}`
+
+function guard(entry: Entry, parts: Bound[]) {
+  const elements = parts.map((part) => part.el)
+  entry.secret ||=
+    isSecret(elements) ||
+    parts.some(({ el }) => secretControl(el)) ||
+    (entry.component === "field" && holdsSecret(entry, parts))
+  // A region can turn off-limits and back, like a panel an app locks while it's busy.
+  // A hidden input holds what the page keeps from people, like a token.
+  entry.offLimits =
+    isOffLimits(elements) ||
+    elements.every((el) => (el as HTMLInputElement).type === "hidden")
+}
+
+const closedPopup = '[data-slot$="-content"][hidden]'
+
+// A component in a closed web popup keeps the name, row and state it had when
+// it closed, like one React unmounts, and only its guards stay current.
+function refresh(entry: Entry, parts: Bound[]) {
+  const closed =
+    !!entry.shown &&
+    parts.length > 0 &&
+    parts.every((part) => part.el.closest(closedPopup))
+  if (closed) {
+    guard(entry, parts)
+  } else if (parts.length) {
+    remember(entry, parts)
+  }
+  return closed
+}
+
+// A change a person makes before a popup closes is part of the state its
+// fields close with, though an agent may not look in between.
+function keepSeen(entry: Entry) {
+  const instance = entry.instance.deref()
+  const parts = instance ? bound(instance) : []
+  if (!parts.every((part) => part.el.closest(closedPopup))) {
+    entry.seen = instance!.get()
+  }
+}
 
 // Keeps the component's key current, and the first time it's seen gives it
 // the ref it had before it left the page, when one with its key did.
@@ -192,21 +314,19 @@ function remember(entry: Entry, parts: Bound[]) {
   const first = !entry.key
   const elements = parts.map((part) => part.el)
   checkMarks(elements)
-  entry.label = componentLabel(parts)
+  // A name given through one keyed part, like a resizable's handle, can't be
+  // read while every part is hidden, as in a closed tab: the last one stays.
+  const hidden = parts.every((part) => part.el.closest("[hidden]"))
+  entry.label =
+    componentLabel(parts, entry) ?? (hidden ? entry.label : undefined)
   entry.row = rowOf(parts)
-  entry.secret ||=
-    isSecret(elements) ||
-    parts.some(({ el }) =>
-      secret.test(
-        `${el.getAttribute("type")} ${el.getAttribute("autocomplete")}`
-      )
-    )
-  // A region can turn off-limits and back, like a panel an app locks while it's busy.
-  // A hidden input holds what the page keeps from people, like a token.
-  entry.offLimits =
-    isOffLimits(elements) ||
-    elements.every((el) => (el as HTMLInputElement).type === "hidden")
-  entry.key = `${entry.component}|${entry.label}|${entry.row}`
+  guard(entry, parts)
+  entry.sections = sectionsOf(parts)
+  // A fresh one can't be named yet, so it claims a ref once it shows.
+  if (first && hidden && entry.label === undefined) {
+    return
+  }
+  entry.key = `${entry.component}|${entry.label}|${entry.row}|${entry.sections.join(">")}`
   if (!first) {
     return
   }
@@ -224,13 +344,75 @@ function remember(entry: Entry, parts: Bound[]) {
   entries.set(ref, entry)
 }
 
+// The map can hold parts out of the kernel's order, like a trigger menu's
+// input made again after its list.
 function bound(instance: PrimitiveInstance) {
-  return [...(partsOf.get(instance)?.values() ?? [])].filter(
-    (part) => part.el?.isConnected
-  ) as Bound[]
+  return (
+    [...(partsOf.get(instance)?.values() ?? [])] as (Part & { rank?: number })[]
+  )
+    .filter((part) => part.el?.isConnected)
+    .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0)) as Bound[]
 }
 
-function componentLabel(parts: Bound[]) {
+// The parts every step on a component touches: the ones with no key, and
+// one alone in its slot with a key of its own that no value gave it, like
+// the id the web adapter gives a collapsible's trigger.
+function ownParts<Each extends Pick<Bound, "key" | "slot" | "props">>(
+  parts: Each[]
+) {
+  return parts.filter(
+    (part) =>
+      !part.key ||
+      (part.props?.value == null &&
+        parts.every(
+          (other) =>
+            other === part ||
+            (other.slot !== part.slot && other.key !== part.key)
+        ))
+  )
+}
+
+// A web field's control binds its own component's parts, not the field's,
+// so the field finds it. A trigger menu's editor isn't one of its parts either.
+function fieldInput(entry: Entry | undefined) {
+  const component = entry?.component
+  const api =
+    component === "field" || component === "trigger-menu"
+      ? (entry?.instance.deref()?.api as
+          | {
+              control?: () => HTMLElement | undefined
+              internal?: {
+                editor?: () => { element?: HTMLElement } | undefined
+              }
+            }
+          | undefined)
+      : undefined
+  const control =
+    component === "field"
+      ? api?.control?.()
+      : api?.internal?.editor?.()?.element
+  return control?.matches("input, textarea") && !isOffLimits([control])
+    ? control
+    : undefined
+}
+
+// A closed popup's content stays in the web page, hidden. While any part of
+// the component shows, like its trigger, the hidden ones don't name or describe it.
+function shownParts(parts: Bound[]) {
+  const shown = parts.filter((part) => !part.el.closest("[hidden]"))
+  return shown.length ? shown : parts
+}
+
+// The hidden parts name it only when the shown ones can't, like a dialog
+// opened from a trigger on every row, which its title names.
+function componentLabel(all: Bound[], entry?: Entry) {
+  const shown = shownParts(all)
+  return (
+    labelOf(shown, entry) ?? (shown === all ? undefined : labelOf(all, entry))
+  )
+}
+
+function labelOf(parts: Bound[], entry?: Entry) {
   const keyless = (slot: string) =>
     parts.find((part) => part.slot === slot && !part.key)?.el
   // Not when the slot has many keys: an accordion's first trigger names its
@@ -242,28 +424,42 @@ function componentLabel(parts: Bound[]) {
       ? found[0].el
       : found.find((part) => !part.key)?.el
   }
+  // An item's label, like a tree's only one, names the item, not what holds it.
+  const ownLabel = () => {
+    const el = first("label")
+    const key = parts.find((part) => part.el === el)?.key
+    return parts.some((part) => part.slot === "item" && part.key === key)
+      ? undefined
+      : el
+  }
   const text = (el: Element | undefined) =>
     (el && textOf(el).slice(0, 80)) || undefined
-  const label = text(first("label"))
+  const label = text(ownLabel())
   if (label) {
     return label
   }
   // A group's own element names it before its items do.
   const group = keyless("group") ?? keyless("root")
-  const name = group && accessibleName(group)
+  const name = group && nameOf(group)
   if (name) {
     return name
   }
   // Then its field's name, like a date picker's input labelled "Due date",
-  // before a heading that changes with what it shows, like "November 2026",
-  // and a step button before it. Not a search field in its popup, which comes and goes.
-  const input = parts.find(
-    (part) =>
-      part.slot === "input" ||
-      (part.slot === "control" && part.el.matches("input, textarea"))
-  )?.el
+  // before a heading that changes and a step button. Not a search field in its
+  // popup, which comes and goes, but one a sheet moved there with no trigger.
+  const input =
+    parts.find(
+      (part) =>
+        part.slot === "input" ||
+        (part.slot === "control" && part.el.matches("input, textarea"))
+    )?.el ?? fieldInput(entry)
   const popup = parts.find((part) => part.slot === "content")?.el
-  const field = input && !popup?.contains(input) && accessibleName(input)
+  const header = parts.find((part) => part.slot === "header")?.el
+  const trigger = parts.some((part) => part.slot === "trigger")
+  const field =
+    input &&
+    (!popup?.contains(input) || (!trigger && header?.contains(input))) &&
+    nameOf(input)
   if (field) {
     return field
   }
@@ -274,8 +470,7 @@ function componentLabel(parts: Bound[]) {
     (root.tagName === "BUTTON" || root.getAttribute("role") === "button")
       ? root
       : undefined
-  const named = (el: Element | undefined) =>
-    (el && accessibleName(el)) || text(el)
+  const named = (el: Element | undefined) => (el && nameOf(el)) || text(el)
   const shown =
     named(first("title")) ??
     named(first("heading")) ??
@@ -286,7 +481,7 @@ function componentLabel(parts: Bound[]) {
   }
   // Then any part's own name, keyless first, so an accordion isn't named by
   // its first item, but a slider is by its one thumb. Next, a shown part alone
-  // in its slot with a key of its own, which the web adapter gives every part.
+  // in its slot, keyed alone or with the part around it: the web adapter keys every part.
   const keys = new Set(parts.map((part) => part.key).filter(Boolean))
   const keyed = keys.size === 1 ? parts.filter((part) => part.key) : []
   const sole = parts.filter(
@@ -296,15 +491,23 @@ function componentLabel(parts: Bound[]) {
       !part.el.closest("[hidden]") &&
       parts.every(
         (other) =>
-          other === part || (other.slot !== part.slot && other.key !== part.key)
+          other === part ||
+          (other.slot !== part.slot &&
+            (other.key !== part.key || other.el.contains(part.el)))
       )
   )
   for (const part of [
     ...parts.filter((part) => !part.key),
+    // A popup's content names it while hidden too, as React's keyless one does.
+    ...parts.filter((part) => trigger && part.key && part.el === popup),
     ...sole,
     ...keyed,
   ]) {
-    const name = accessibleName(part.el)
+    // A part inside the popup, like a dialog's Close, has a name of its own.
+    if (popup !== part.el && popup?.contains(part.el)) {
+      continue
+    }
+    const name = nameOf(part.el)
     if (name) {
       return name
     }
@@ -320,34 +523,72 @@ const headerRow = (row: Element) =>
         cell.localName === "th" || cell.getAttribute("role") === "columnheader"
     ))
 
+const regions =
+  "[role=tabpanel], [role=region], [role=group], fieldset, section"
+
+// The names of the labelled regions a component is in, so two with one
+// label, like a switch under Email and under Slack, are told apart.
+function sectionsOf(parts: Bound[]) {
+  const own = new Set<Element>(parts.map((part) => part.el))
+  const names: string[] = []
+  let region = (
+    parts.find((part) => part.slot === "trigger" || part.slot === "root") ??
+    parts[0]
+  )?.el.parentElement?.closest(regions)
+  while (region) {
+    const name = !own.has(region) && nameOf(region).slice(0, 80)
+    if (name) {
+      names.unshift(name)
+    }
+    region = region.parentElement?.closest(regions)
+  }
+  return names
+}
+
+// The row a component is on, when it's on one that isn't a header's or its own.
+function rowElementOf(parts: Bound[]) {
+  const around = (part: Bound | undefined) =>
+    part?.el?.closest("li, tr, [role=row], [role=listitem]")
+  const triggers = parts.filter((part) => part.slot === "trigger")
+  // A popup the rows share, like one delete dialog, is on the row it opened
+  // from, and on none while closed, so a step naming a row never reaches it.
+  let row = around(
+    parts.find((part) => part.slot === "trigger" || part.slot === "root") ??
+      parts[0]
+  )
+  if (new Set(triggers.map((part) => part.key)).size > 1) {
+    const open = triggers.filter((part) => part.el.hasAttribute("data-open"))
+    const rows = new Set((open.length ? open : triggers).map(around))
+    row = rows.size === 1 ? [...rows][0] : undefined
+  }
+  if (!row || headerRow(row) || parts.some((part) => part.el.contains(row))) {
+    return
+  }
+  return row
+}
+
 // Text in the component's row that isn't the component's own, its parts' or
 // its label's, like the name beside a member's menu, so an agent knows which
 // row it is.
 function rowOf(parts: Bound[]) {
-  const el = (
-    parts.find((part) => part.slot === "trigger" || part.slot === "root") ??
-    parts[0]
-  )?.el
-  const row = el?.closest("li, tr, [role=row], [role=listitem]")
-  if (!row || headerRow(row) || parts.some((part) => part.el.contains(row))) {
+  const row = rowElementOf(parts)
+  if (!row) {
     return
   }
-  const own = parts.flatMap(({ el }) => [
-    el,
-    ...((el as HTMLInputElement).labels ?? []),
-  ])
+  const own = parts.flatMap(({ el }) => [el, ...labelElements(el)])
   const words: string[] = []
   const walker = row.ownerDocument.createTreeWalker(row, NodeFilter.SHOW_TEXT)
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     if (
       !own.some((el) => el.contains(node)) &&
       !isOffLimits([node.parentElement!]) &&
+      !node.parentElement!.closest(unread) &&
       node.textContent?.trim()
     ) {
       words.push(node.textContent.trim())
     }
   }
-  return words.join(" ").slice(0, 80) || undefined
+  return words.join(" ").slice(0, 200) || undefined
 }
 
 type Details = { reason: string; source: ChangeSource }
@@ -364,10 +605,21 @@ function report(
   previous: unknown
 ) {
   const entry = byId.get(id)
-  if (!listeners.size || !entry) {
+  if (!entry) {
     return
   }
+  if (entry.shown) {
+    keepSeen(entry)
+  }
   const { source } = details
+  if (source === "agent" && entry.commits?.includes(key)) {
+    const changed: Uncommitted = uncommitted.get(entry) ?? new Map()
+    const from = changed.has(key) ? changed.get(key)!.from : previous
+    uncommitted.set(entry, changed.set(key, { details, from }))
+  }
+  if (!listeners.size) {
+    return
+  }
   const held =
     !!entry.commits?.includes(key) &&
     source !== "programmatic" &&
@@ -385,11 +637,59 @@ function report(
 // call from code makes, was reported as it changed.
 function settle(id: string, key: string, value: unknown, details: Details) {
   const entry = byId.get(id)
+  if (entry) {
+    uncommitted.get(entry)?.delete(key)
+  }
   if (!listeners.size || !entry?.started.has(key)) {
     return
   }
   send(entry, key, value, details, entry.started.get(key), false)
   entry.started.delete(key)
+}
+
+// An agent's step is a whole interaction with its component, like a drag that
+// ended, so a key it changed there commits as the step ends, unless the value
+// is what it was. What a callback changes on another component is code's change.
+function commitStep(step?: { entry: Entry; secret: boolean }) {
+  const changed = step && uncommitted.get(step.entry)
+  uncommitted.clear()
+  const instance = step?.entry.instance.deref()
+  const options = instance && optionsOf.get(instance)
+  if (!changed || !options) {
+    return
+  }
+  const { entry, secret } = step
+  const state = instance.get() as Record<string, unknown>
+  const commit = commitFrom(
+    { id: entry.id, label: entry.component, options },
+    () => "agent"
+  )
+  let failed: { error: unknown } | undefined
+  for (const [key, { details, from }] of changed) {
+    const { cancel, canceled, source, ...given } = details as Details & {
+      cancel?: unknown
+      canceled?: unknown
+    }
+    if (sameValue(state[key], from)) {
+      continue
+    }
+    try {
+      commit(key, state[key], given)
+    } catch (error) {
+      // What a private field's handler throws can repeat its value.
+      failed ??= {
+        error:
+          secret || entry.secret
+            ? new Error(
+                `The commit of ${entry.label ?? entry.component} (${entry.ref}) failed: [redacted]`
+              )
+            : error,
+      }
+    }
+  }
+  if (failed) {
+    throw failed.error
+  }
 }
 
 // A change as a record for the listeners it's for, named the way the agent's
@@ -408,9 +708,7 @@ function send(
     return
   }
   const parts = bound(instance)
-  if (parts.length) {
-    remember(entry, parts)
-  }
+  refresh(entry, parts)
   const change: ObservedChange = {
     ref: entry.ref,
     component: entry.component,
@@ -446,6 +744,11 @@ function install() {
   watchers.add = watch
   watchers.change = report
   watchers.commit = settle
+  watchers.cancel = (id, key, source) => {
+    if (source === "agent") {
+      canceled.set(id, key)
+    }
+  }
   watchEarlier()
 }
 
@@ -470,17 +773,25 @@ function elementsOf(ref: string) {
 export {
   bound,
   type Bound,
+  canceled,
+  commitStep,
   componentLabel,
   elementsOf,
   entries,
   type Entry,
   install,
+  keepOffPage,
+  leftFrom,
   listen,
   type ObservedChange,
   offPage,
-  remember,
+  ownParts,
+  placeOf,
+  refresh,
   retire,
+  rowElementOf,
   rowOf,
   setterOf,
+  shownParts,
   stateKeys,
 }

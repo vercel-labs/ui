@@ -9,8 +9,9 @@ import {
   warn,
   warnMissing,
 } from "#dev"
+import { itemKey } from "./item-key"
 import { connectController } from "./controller"
-import { withDerived } from "./derive"
+import { derives, withDerived } from "./derive"
 import { withSource, type ChangeSource } from "./details"
 import {
   discard,
@@ -19,6 +20,9 @@ import {
   withLifecycle,
 } from "./keep"
 import {
+  AsleepPart,
+  enlist,
+  ordered,
   propsRendered,
   provisional,
   type PartOwner,
@@ -87,8 +91,9 @@ function definePrimitive<
     /**
      * Whether an instance with these options starts asleep: its parts render
      * and run `asleep`, while its api and each part's `bind` wait for the first
-     * event a part handles or the first read of `instance.api`. Like a closed
-     * tooltip, which costs little until its trigger is hovered or focused.
+     * event a part handles or the first read of `instance.api`, or of `api` in
+     * a slot's render. Like a closed tooltip, which costs little until its
+     * trigger is hovered or focused.
      * @experimental
      */
     asleep?: (options: Options) => boolean
@@ -97,8 +102,10 @@ function definePrimitive<
     /**
      * State keys a user can control with `<key>`, `default<Key>` and
      * `on<Key>Change`. Development builds warn when one starts with both `<key>`
-     * and `default<Key>`, or was controlled and becomes undefined. Defaults
-     * to whichever of `open`, `value` and `checked` the state has.
+     * and `default<Key>`, or was controlled and becomes undefined. A primitive
+     * with a `form` option may take `value` or `checked` with its default,
+     * which a form reset returns to. Defaults to whichever of `open`, `value`
+     * and `checked` the state has.
      */
     controlled?: (keyof State & string)[]
     /**
@@ -139,8 +146,18 @@ function definePrimitive<
   } & OptionsSchema<Options>
 ) {
   const slots = definition.slots((slot) => slot)
+  // A part keyed by a list item's value takes its key from `api.internal.keyOf`.
+  const keyed = Object.values(slots).some((slot) =>
+    Object.values(
+      (slot as { props?: Record<string, PropSpec> }).props ?? {}
+    ).some((spec) => (typeof spec === "object" ? spec.kind : spec) === "key")
+  )
   const name = definition.name
   const label = definition.label ?? name
+  const slotNames: Record<string, string> = {}
+  for (const slot in slots) {
+    slotNames[slot] = slot === "root" ? name : `${name}-${slot}`
+  }
   if (dev) {
     checkRoles(slots as Record<string, object>, { component: label })
   }
@@ -149,36 +166,43 @@ function definePrimitive<
   const make = (initialOptions: Options & { id: string }) => {
     let options = initialOptions
     const id = initialOptions.id
-    const store = createStore(
-      { ...definition.state(options), ...definition.sync?.(options) },
-      definition.live ?? []
-    )
-    const destroys: (() => void)[] = []
-    const optionsListeners: Parameters<
-      PrimitiveContext<Options, State, Slot>["onOptions"]
-    >[0][] = []
+    const base = definition.state(options)
+    const initialSynced = definition.sync?.(options)
+    const initial = initialSynced ? { ...base, ...initialSynced } : base
+    const store = createStore(initial, definition.live ?? noLive)
+    let destroys: (() => void)[] | undefined
+    let optionsListeners:
+      | Parameters<PrimitiveContext<Options, State, Slot>["onOptions"]>[0][]
+      | undefined
     // Development code below is behind `dev`, so production builds drop it
     // with its arguments. `from` names the instance in warnings and the devtools.
-    const from = { component: label, id }
+    const from = dev ? { component: label, id } : undefined
     const controlled = dev
       ? (definition.controlled ?? ["open", "value", "checked"]).filter(
           (key) => key in store.get()
         )
-      : []
+      : noControlled
+    // A form reset returns a form control to its default, so the two come together.
+    const paired =
+      dev && definition.options && "form" in definition.options
+        ? controlled.filter((key) => key === "value" || key === "checked")
+        : noControlled
     if (dev) {
-      checkControlled(from, controlled, options)
+      checkControlled(from!, controlled, options, paired)
     }
 
-    const own: Record<string, AnySlot> = Object.create(
-      dev ? warnMissing(slots, from) : slots
-    )
-    const used = new Set<Feature>()
+    const baseSlots = dev ? warnMissing(slots, from!) : slots
+    let used: Set<Feature> | undefined
     function use(feature: Feature<Api>) {
-      if (used.has(feature)) {
+      if (used?.has(feature)) {
         return
       }
+      if (!used) {
+        used = new Set()
+        owner.slots = Object.create(baseSlots)
+      }
       used.add(feature)
-      Object.assign(own, feature.slots)
+      Object.assign(owner.slots, feature.slots)
       wake()
       feature.extend?.(api)
     }
@@ -186,9 +210,11 @@ function definePrimitive<
     const owner: PartOwner = {
       name,
       label,
-      slots: own,
+      slots: baseSlots,
+      slotNames,
       parts: new Map(),
-      released: [],
+      keyed: new Map(),
+      rank: 0,
     }
     const { parts } = owner
 
@@ -213,26 +239,30 @@ function definePrimitive<
       rendering = false
     ) {
       const key = keyOf(props)
-      const mapKey = `${slot}:${key}`
-      let found = parts.get(mapKey)
+      const entry = owner.keyed.get(slot)
+      let found =
+        entry instanceof Map
+          ? entry.get(key)
+          : entry?.key === key
+            ? entry
+            : undefined
       if (!found) {
-        parts.set(
-          mapKey,
-          (found = {
-            slot,
-            key,
-            id,
-            // Read when used, since an asleep instance builds its api later.
-            get api() {
-              return api
-            },
-            store,
-            props,
-            el: undefined,
-            owner,
-            leases: 0,
-          })
-        )
+        const mapKey = `${slot}:${key}`
+        found = owner.sleeping
+          ? new AsleepPart(slot, key, mapKey, id, store, props, owner)
+          : {
+              slot,
+              key,
+              mapKey,
+              id,
+              api,
+              store,
+              props,
+              el: undefined,
+              owner,
+              leases: 0,
+            }
+        enlist(found)
         if (rendering) {
           provisional(found as PartRecord)
         }
@@ -248,7 +278,7 @@ function definePrimitive<
     // until its cleanup runs.
     function element(slot: Slot, key?: string) {
       if (key === undefined) {
-        for (const part of parts.values()) {
+        for (const part of ordered(owner).values()) {
           if (part.slot === slot && part.el?.isConnected) {
             return part.el
           }
@@ -264,9 +294,13 @@ function definePrimitive<
       label,
       store,
       options: () => options,
-      onOptions: (listener) => optionsListeners.push(listener),
-      onDestroy: (cleanup) => destroys.push(cleanup),
-      parts: () => parts.values(),
+      onOptions: (listener) => {
+        ;(optionsListeners ??= []).push(listener)
+      },
+      onDestroy: (cleanup) => {
+        ;(destroys ??= []).push(cleanup)
+      },
+      parts: () => ordered(owner).values(),
       element,
       props: (slot, key = "") => {
         const shown = viewedParts?.[slot]
@@ -278,13 +312,20 @@ function definePrimitive<
     let api = undefined as unknown as Api
     function build() {
       api = definition.api(context)
+      if (keyed) {
+        const internal = ((
+          api as { internal?: { keyOf?: unknown } }
+        ).internal ??= {})
+        internal.keyOf ??= (value: unknown) => itemKey(value)
+      }
+      owner.api = api
       connectController(context, api)
       if (dev) {
         for (const action of definition.agent?.actions ?? []) {
           if (typeof (api as Record<string, unknown>)[action] !== "function") {
             warn(
               `lists \`${action}\` in \`agent.actions\`, but its api has no such method.`,
-              from
+              from!
             )
           }
         }
@@ -292,13 +333,16 @@ function definePrimitive<
     }
     // Asleep, parts render and run `asleep`, and the api and each `bind` wait
     // for the first event a part handles, or the first read of the api.
+    let waking = false
     function wake() {
       const { sleeping } = owner
-      if (!sleeping) {
+      if (!sleeping || waking) {
         return
       }
-      owner.sleeping = undefined
+      // Still asleep to a part that renders for state the api writes as it's built.
+      waking = true
       extendLifecycle(instance, build)
+      owner.sleeping = undefined
       for (const bind of [...sleeping.binds]) {
         bind()
       }
@@ -348,6 +392,9 @@ function definePrimitive<
           }
         }
       },
+      get derives() {
+        return derives(store)
+      },
       // Runs `read` with `get()` returning `state`, and the api reading the
       // parts in `around` with the props given there, so a framework that
       // renders a preview reads the api, like a list's items or a radio
@@ -368,7 +415,7 @@ function definePrimitive<
         const shown = dev && following ? syncFrom(arriving, held) : undefined
         options = arriving
         if (dev) {
-          checkControlled(from, controlled, options)
+          checkControlled(from!, controlled, options, paired)
         }
         // Options that need it awake, like a controller attached once React commits.
         if (owner.sleeping && !definition.asleep!(options)) {
@@ -376,16 +423,18 @@ function definePrimitive<
         }
         const synced = syncFrom(options, held)
         if (dev && shown) {
-          const torn = tornKeys(shown, synced)
+          const torn = tornKeys(shown, synced, held)
           if (torn.length) {
-            emit({ type: "relay", ...from, keys: torn })
+            emit({ type: "relay", ...from!, keys: torn })
           }
         }
         let source: ChangeSource | undefined
         handing = true
         try {
-          for (const listener of optionsListeners) {
-            source = listener(options, synced) ?? source
+          if (optionsListeners) {
+            for (const listener of optionsListeners) {
+              source = listener(options, synced) ?? source
+            }
           }
           // A listener's write lands what `follow` delivers first, with what
           // that sets off, like a close whose exit ended at once. Synced from
@@ -442,7 +491,7 @@ function definePrimitive<
         if (dev) {
           store.subscribe((_, delivered, keys) => {
             if (handing && !delivered && !isMeasuring()) {
-              emit({ type: "relay", ...from, keys: [...keys] })
+              emit({ type: "relay", ...from!, keys: [...keys] })
             }
           })
         }
@@ -458,16 +507,22 @@ function definePrimitive<
         }
         destroyed = true
         discard(instance)
-        whileDestroying(() => destroys.forEach((cleanup) => cleanup()))
+        if (destroys) {
+          whileDestroying(() => {
+            for (let index = 0; index < destroys!.length; index++) {
+              destroys![index]()
+            }
+          })
+        }
         if (dev) {
-          emit({ type: "instance", action: "destroy", ...from, controlled })
+          emit({ type: "instance", action: "destroy", ...from!, controlled })
         }
       },
     }
     standFor(instance, store)
-    watchWhileKept(instance, parts, definition)
+    watchWhileKept(instance, parts, definition, context.options)
     if (dev) {
-      emit({ type: "instance", action: "create", ...from, controlled })
+      emit({ type: "instance", action: "create", ...from!, controlled })
     }
     return instance
   }
@@ -486,13 +541,22 @@ function definePrimitive<
 // The keys `follow` showed with another value than the handover lands, which
 // the framework rendered for a pass, like state derived from options read
 // from the instance instead of the arriving ones. Development only.
-function tornKeys(shown: object, landed: object | undefined) {
+function tornKeys(shown: object, landed: object | undefined, held: object) {
   const before = shown as Record<string, unknown>
   const after = (landed ?? {}) as Record<string, unknown>
+  const base = held as Record<string, unknown>
   const keys = new Set([...Object.keys(before), ...Object.keys(after)])
-  return [...keys].filter((key) => !sameValue(before[key], after[key]))
+  return [...keys].filter(
+    (key) =>
+      !sameValue(
+        key in before ? before[key] : base[key],
+        key in after ? after[key] : base[key]
+      )
+  )
 }
 
+const noLive: readonly never[] = []
+const noControlled: string[] = []
 const schemas = new WeakMap<Primitive, PrimitiveSchema>()
 
 /** A primitive's options and each slot's props, by name and kind. */

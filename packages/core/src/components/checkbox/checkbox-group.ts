@@ -1,5 +1,6 @@
 import { dev, warn } from "#dev"
 import { inOrder } from "../../foundation/focus/collection"
+import { deriveState } from "../../foundation/kernel/derive"
 import { documentOrder } from "../../foundation/kernel/order"
 import {
   bindHiddenInput,
@@ -7,6 +8,7 @@ import {
   formInternals,
   hiddenInputStyle,
   isDisabled,
+  nameFromLegend,
   valueMissingMessage,
 } from "../../foundation/forms/form"
 import type { CheckedState } from "../../foundation/forms/toggle-control"
@@ -168,6 +170,12 @@ function checkboxGroupApiBody(
   const disabled = () => isDisabled(store.get())
   const all = () => store.get().allValues ?? store.get().children
 
+  // So a value given out of order reads the way the form submits it.
+  deriveState(context, ["value"], ({ value, allValues, children }) => {
+    const ordered = inOrder(value, allValues ?? children)
+    return same(ordered, value) ? undefined : { value: ordered }
+  })
+
   // In document order, not the order they joined, since one can mount before the others later.
   function firstEnabled() {
     for (const value of store.get().children) {
@@ -251,7 +259,10 @@ function checkboxGroupApiBody(
     // Checks or unchecks every enabled checkbox. Disabled ones keep their state.
     setAll(
       checked: boolean,
-      details: { reason: CheckboxGroupValueChangeReason; event?: Event }
+      {
+        reason = "imperative",
+        event,
+      }: { reason?: CheckboxGroupValueChangeReason; event?: Event } = {}
     ) {
       if (disabled()) {
         return false
@@ -261,7 +272,7 @@ function checkboxGroupApiBody(
       const next = checked
         ? [...new Set([...current, ...all().filter((value) => !locked(value))])]
         : current.filter((value) => locked(value))
-      return setValue(next, details)
+      return setValue(next, { reason, event })
     },
     // The ids of the checkboxes in the group, for a parent's aria-controls.
     childIds: () => store.get().ids,
@@ -295,12 +306,19 @@ function checkboxGroupApiBody(
     },
     subscribe: store.subscribe,
     internal: {
+      items: () =>
+        all().map((value) => {
+          const child = children.get(value)
+          return { value, element: child?.el, disabled: !!child?.disabled() }
+        }),
       reset() {
         const { value, defaultValue } = context.options()
         if (keepsValueOnReset(value, defaultValue)) {
           return
         }
-        change("value", store.get().initial, { reason: "reset" })
+        change("value", inOrder(store.get().initial, all()), {
+          reason: "reset",
+        })
       },
       // The browser restores a disabled group too, as a native one.
       restore(saved: string) {
@@ -399,8 +417,15 @@ const checkboxGroupPrimitive = /* @__PURE__ */ definePrimitive({
         "data-readonly": state.readOnly ? "" : undefined,
         "data-required": state.required ? "" : undefined,
       }),
-      bind: (el, { api, store }) =>
-        bindInternals(el, {
+      bind: (el, { api, store }) => {
+        // A label pointing at the group moves focus into it.
+        const onClick = (event: MouseEvent) => {
+          if (event.target === el) {
+            api.focus()
+          }
+        }
+        el.addEventListener("click", onClick)
+        const unbind = bindInternals(el, {
           value: () => submitted(store.get()),
           name: () => store.get().name,
           state: () => store.get().value.join("\n"),
@@ -413,7 +438,14 @@ const checkboxGroupPrimitive = /* @__PURE__ */ definePrimitive({
           reset: api.internal.reset,
           disabled: api.internal.setFormDisabled,
           subscribe: store.subscribe,
-        }),
+        })
+        const unname = nameFromLegend(el)
+        return () => {
+          unname()
+          unbind()
+          el.removeEventListener("click", onClick)
+        }
+      },
     }),
 
     // React and Vue: an unnamed native checkbox that carries the group's
@@ -441,7 +473,11 @@ const checkboxGroupPrimitive = /* @__PURE__ */ definePrimitive({
         }),
     }),
   }),
-  agent: { actions: ["setValue", "setAll"] },
+  agent: {
+    actions: ["setValue", "setAll"],
+    closed: true,
+    items: (api) => api.internal.items(),
+  },
 })
 /**
  * The type of `checkboxGroup`.

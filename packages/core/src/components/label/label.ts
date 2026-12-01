@@ -1,4 +1,9 @@
-import { activateControl, findControl } from "../../foundation/forms/control"
+import {
+  activateControl,
+  findControl,
+  pressesInside,
+  unfocusableControl,
+} from "../../foundation/forms/control"
 import { isDisabledElement } from "../../foundation/forms/form"
 import { documentOrder } from "../../foundation/kernel/order"
 import { definePrimitive } from "../../foundation/kernel/primitive"
@@ -19,15 +24,20 @@ function forTarget(el: HTMLElement, id: string) {
 }
 
 // A native <label> names only a labelable element, like an input or a button.
-// The label names anything else itself, like a radio group or a slider.
+// The label names anything else itself, like a radio group or a slider, and
+// the control inside a form-associated element, like a slider's thumb.
 function ownControl(el: HTMLElement) {
   const id = el.getAttribute("for")
   const native = el instanceof HTMLLabelElement
   const target = id ? forTarget(el, id) : native && el.control ? null : el
-  if (!target || (native && el.control === target)) {
+  if (!target) {
     return
   }
-  return findControl(target)
+  const control = findControl(target)
+  if (native && el.control === target && control === target) {
+    return
+  }
+  return control
 }
 
 const labelsByControl = new WeakMap<HTMLElement, HTMLElement[]>()
@@ -97,9 +107,18 @@ function watchTree(root: Node, check: () => void) {
   }
 }
 
-// Attributes on the label or its control that change which control it names, or whether it names one.
+// Attributes on the label or its control that change which control it names,
+// or whether it names one, like a component taking back its own label reference.
 const naming = {
-  attributeFilter: ["for", "id", "role", "type", "aria-hidden", "aria-label"],
+  attributeFilter: [
+    "for",
+    "id",
+    "role",
+    "type",
+    "aria-hidden",
+    "aria-label",
+    "aria-labelledby",
+  ],
 }
 
 function bindLabel(el: HTMLElement) {
@@ -156,19 +175,6 @@ function bindLabel(el: HTMLElement) {
 
 // A press on the control, or on a link or a control inside the label, is
 // theirs, as on a native label.
-function pressesInside(
-  event: Event,
-  el: HTMLElement,
-  control: HTMLElement | undefined
-) {
-  const target = event.target as Element
-  if (control?.contains(target)) {
-    return true
-  }
-  const inner = target.closest?.("a[href], button, input, select, textarea")
-  return !!inner && inner !== el && el.contains(inner)
-}
-
 const labelPrimitive = /* @__PURE__ */ definePrimitive({
   name: "label",
   state: (_options: LabelOptions) => ({}),
@@ -185,7 +191,7 @@ const labelPrimitive = /* @__PURE__ */ definePrimitive({
         },
       },
       press({ el }, event) {
-        const control = el && ownControl(el)
+        const control = el && (ownControl(el) ?? unfocusableControl(el))
         if (
           !control ||
           isDisabledElement(control) ||

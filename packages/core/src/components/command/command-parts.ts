@@ -40,6 +40,8 @@ import {
 import type { SlotFactory } from "../../foundation/kernel/primitive-types"
 import { selects } from "../../foundation/kernel/selects"
 import { onProps } from "../../foundation/kernel/part"
+import { flagWhileBound, settleFlag } from "../../foundation/kernel/bound-keys"
+import { direct } from "../../foundation/kernel/live"
 
 // The data list a part shows while there are none, one array so its identity never changes.
 const noCommands: CommandData = []
@@ -61,11 +63,13 @@ const unreadByItems = {
   open: [],
   value: [],
   query: [],
+  composingFrom: [],
   queries: [],
   items: [],
   status: [],
   mounts: [],
   settled: [],
+  listed: [],
   groupLabels: [],
   fieldName: [],
 } satisfies Record<
@@ -110,9 +114,13 @@ const commandSlots = (slot: SlotFactory<CommandStore, CommandApi>) => ({
       ...field.attrs(state, context),
       type: "text",
       "aria-autocomplete": "list",
-      "aria-controls": `${context.id}-list`,
+      "aria-controls":
+        state.listed === false ? undefined : `${context.id}-list`,
     }),
+    // The list coming and going moves the reference without rendering the field again.
+    direct: direct(["aria-controls"]),
     bind(el, context) {
+      settleFlag(context.store, "listed")
       if (dev) {
         warnIfUnnamed(
           el,
@@ -150,9 +158,11 @@ const commandSlots = (slot: SlotFactory<CommandStore, CommandApi>) => ({
       queueMicrotask(() => active && store.set({ settled: true }))
       api.internal.syncPlatform()
       const unloading = api.internal.loadMore.bind(el)
+      const unlisting = flagWhileBound(store, "listed")
       return () => {
         active = false
         unloading()
+        unlisting()
         store.set({ settled: false })
       }
     },

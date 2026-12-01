@@ -13,7 +13,13 @@ export {
   setRelativePath,
   validateFiles,
 } from "./files"
-export { activateControl, findControl } from "./control"
+export {
+  activateControl,
+  findControl,
+  pressesInside,
+  unfocusableControl,
+} from "./control"
+export { fieldOf, holdRoot } from "./field-root"
 export {
   associate,
   bindHiddenInput,
@@ -33,6 +39,7 @@ export {
   isLabelable,
   labelsOf,
   nameFromLabels,
+  nameFromLegend,
   onValidityChange,
   setComponentValidity,
   submitImplicitly,

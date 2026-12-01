@@ -188,9 +188,21 @@ function treeApiBody(
 
   const shape = () => fromData()?.tree ?? fromParts()
 
+  // The parent each item last rendered with: a render that yields, like a
+  // hydration, can drop an ancestor's props before its items read them.
+  const lastParent = new Map<string, string | null>()
+  function parentInProps(key: string, props = itemProps(key)) {
+    if (!props) {
+      return lastParent.get(key) ?? null
+    }
+    const parent = props.parent ?? null
+    lastParent.set(key, parent)
+    return parent
+  }
+
   function parentOf(key: string) {
     const known = fromData()
-    return known ? known.tree.parent(key) : (itemProps(key)?.parent ?? null)
+    return known ? known.tree.parent(key) : parentInProps(key)
   }
 
   // Outermost first. A parent chain that loops stops where it repeats.
@@ -427,6 +439,9 @@ function treeApiBody(
     (synced, state) => followUp(state, { ...state, ...synced })
   )
   let seen = store.get()
+  // A tree written as parts learns where an item sits once it renders, like
+  // one in a collapsed branch with keepMounted, so its current page waits.
+  let waiting: string | null = null
   function derive() {
     const state = store.get()
     const before = seen
@@ -440,12 +455,20 @@ function treeApiBody(
       (state.current !== before.current || dataArrived)
     ) {
       revealCurrent(state.current)
+    } else if (
+      waiting !== null &&
+      waiting === state.current &&
+      state.version !== before.version &&
+      itemProps(waiting)
+    ) {
+      revealCurrent(waiting)
     }
   }
   context.onDestroy(store.subscribe(derive))
 
   function revealCurrent(current: string) {
     const known = fromData()
+    waiting = known || itemProps(current) ? null : current
     const path = known
       ? known.tree.has(current)
         ? known.tree.ancestors(current)
@@ -477,6 +500,7 @@ function treeApiBody(
     store.set(first)
     store.set({ checks: checksFor(store.get()) })
     seen = store.get()
+    waiting = known ? null : state.current
   }
   if (store.get().checkable && store.get().mode !== "none") {
     warn(
@@ -499,7 +523,8 @@ function treeApiBody(
   }
 
   // Bound items by their parent's value, or "" at the top, for their places among their siblings.
-  const byParent = new Map<string, Set<string>>()
+  // A count per key: a row written again binds its new element before the old one lets go.
+  const byParent = new Map<string, Map<string, number>>()
   const boundParent = new WeakMap<Element, string>()
   const orders = new Map<
     string,
@@ -526,7 +551,7 @@ function treeApiBody(
     if (known && known.revision === revision) {
       return known
     }
-    const entries = [...(byParent.get(parent) ?? [])].flatMap((key) => {
+    const entries = [...(byParent.get(parent)?.keys() ?? [])].flatMap((key) => {
       const el = itemElement(key)
       return el?.isConnected ? [{ key, el }] : []
     })
@@ -662,6 +687,12 @@ function treeApiBody(
       }
     }
     if (expanded.includes(key) === opening && !loads.has(key)) {
+      return false
+    }
+    // An item with no children has nothing to show. One not rendered yet, like
+    // one inside a collapsed branch, may still be a branch.
+    const known = !!itemProps(key) || !!fromData()?.byKey.has(key)
+    if (opening && known && !isBranch(key)) {
       return false
     }
     if (opening && needsLoad(key)) {
@@ -1087,9 +1118,9 @@ function treeApiBody(
         let level = 1
         const seen = new Set([key])
         for (
-          let up = props?.parent ?? null;
+          let up = parentInProps(key, props);
           up !== null && !seen.has(up);
-          up = itemProps(up)?.parent ?? null
+          up = parentInProps(up)
         ) {
           seen.add(up)
           level++
@@ -1152,9 +1183,9 @@ function treeApiBody(
         const parent = part.props.parent ?? ""
         let siblings = byParent.get(parent)
         if (!siblings) {
-          byParent.set(parent, (siblings = new Set()))
+          byParent.set(parent, (siblings = new Map()))
         }
-        siblings.add(part.key)
+        siblings.set(part.key, (siblings.get(part.key) ?? 0) + 1)
         boundParent.set(el, parent)
         bumpSiblings(parent)
         bump()
@@ -1163,7 +1194,12 @@ function treeApiBody(
         }
         return () => {
           cleanups.forEach((cleanup) => cleanup())
-          siblings.delete(part.key)
+          const count = siblings.get(part.key)! - 1
+          if (count) {
+            siblings.set(part.key, count)
+          } else {
+            siblings.delete(part.key)
+          }
           boundParent.delete(el)
           bumpSiblings(parent)
           bump()

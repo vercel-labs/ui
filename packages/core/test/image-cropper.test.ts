@@ -22,6 +22,80 @@ const key = (key: string, shiftKey = false) =>
 const plain = { rotation: 0, flipX: false, flipY: false } as const
 
 describe("image cropper", () => {
+  test("setCrop keeps the crop inside the image, at the ratio and above the minimum", () => {
+    const onCropCommit = vi.fn()
+    const cropper = make({
+      aspectRatio: 1,
+      minWidth: 100,
+      minHeight: 100,
+      onCropCommit,
+    })
+    load(cropper, 800, 600)
+    cropper.api.setCrop({ x: 700, y: -50, width: 400, height: 20 })
+    expect(cropper.api.getCrop()).toEqual({
+      x: 700,
+      y: 0,
+      width: 100,
+      height: 100,
+      ...plain,
+    })
+    expect(onCropCommit).toHaveBeenLastCalledWith(
+      cropper.api.getCrop(),
+      expect.anything()
+    )
+    cropper.api.setCrop({ x: 0, y: 0, width: 400, height: 200 })
+    expect(cropper.api.getCrop()).toMatchObject({ width: 200, height: 200 })
+    cropper.api.setCrop({ x: 100, y: 100, width: 200, height: 200 })
+    expect(cropper.api.getCrop()).toMatchObject({
+      x: 100,
+      y: 100,
+      width: 200,
+      height: 200,
+    })
+  })
+
+  test.each([
+    { x: 10, y: 10 },
+    {},
+    "10,10,100,100",
+    [10, 10, 100, 100],
+    5,
+    { x: 10, y: 10, width: Number.NaN, height: 100 },
+  ])("setCrop throws for %j and keeps the crop", (value) => {
+    const onCropChange = vi.fn()
+    const cropper = make({ onCropChange })
+    load(cropper, 640, 420)
+    const crop = cropper.api.getCrop()
+    onCropChange.mockClear()
+    expect(() =>
+      cropper.api.setCrop(
+        value as unknown as Parameters<typeof cropper.api.setCrop>[0]
+      )
+    ).toThrow(TypeError)
+    expect(cropper.api.getCrop()).toBe(crop)
+    expect(onCropChange).not.toHaveBeenCalled()
+  })
+
+  test("setCrop of the crop it has changes nothing, and a rounded crop stays inside the image", () => {
+    const onCropChange = vi.fn()
+    const cropper = make({ aspectRatio: 16 / 9, onCropChange })
+    load(cropper, 4032, 3024)
+    const crop = cropper.api.getCrop()
+    onCropChange.mockClear()
+    expect(cropper.api.setCrop(crop!)).toBe(false)
+    expect(onCropChange).not.toHaveBeenCalled()
+    const wide = make({ aspectRatio: 2 })
+    load(wide, 800, 600)
+    wide.api.setCrop({ x: 0, y: 600, width: 337, height: 200 })
+    const { y, height } = wide.api.getCrop()!
+    expect(y + height).toBeLessThanOrEqual(600)
+    const free = make({})
+    load(free, 800, 600)
+    free.api.setCrop({ x: 1000, y: 0, width: 200.5, height: 100 })
+    const { x, width } = free.api.getCrop()!
+    expect(x + width).toBeLessThanOrEqual(800)
+  })
+
   test("shows no crop until the image loads, then crops four fifths of the largest box at the ratio", () => {
     const onCropChange = vi.fn()
     const onCropCommit = vi.fn()
@@ -50,6 +124,14 @@ describe("image cropper", () => {
       "aria-valuemax": "160",
       "aria-valuetext": "240 by 240 pixels, at 80, 30",
     })
+  })
+
+  test("a default crop given after the instance is made still starts the first image's crop", () => {
+    const cropper = make()
+    const defaultCrop = { x: 10, y: 20, width: 100, height: 50 }
+    cropper.setOptions({ id: "c", src: "photo.png", defaultCrop })
+    load(cropper)
+    expect(cropper.api.getCrop()).toEqual({ ...defaultCrop, ...plain })
   })
 
   test("a frame starts with the largest crop, and a box never below its minimum", () => {

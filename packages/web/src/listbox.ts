@@ -87,6 +87,10 @@ function defineListboxElements() {
           return
         }
         adoptDefaultValue(el, items as ListData<unknown>, api)
+        // A windowed list writes its rows itself and passes every item as data.
+        if (el.querySelector("ui-listbox-item")) {
+          return
+        }
         const fresh = renderListItems(
           "ui-listbox",
           items as ListData<unknown>,
@@ -97,7 +101,7 @@ function defineListboxElements() {
         el.append(...fresh)
       },
     },
-    item: { tag: "ui-listbox-item", display: "block" },
+    item: { tag: "ui-listbox-item", display: "block", properties: ["value"] },
     "item-indicator": "ui-listbox-item-indicator",
     // An icon inside an item. Screen readers and typeahead skip it.
     "item-icon": "ui-listbox-item-icon",

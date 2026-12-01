@@ -1,4 +1,4 @@
-import type { ChangeDetails } from "@ui-sdk/core"
+import type { ChangeDetails, TextChangeDetails } from "@ui-sdk/core"
 import type { AsyncOptionsStatus } from "@ui-sdk/core/async-options"
 import {
   command as commandPrimitive,
@@ -33,6 +33,7 @@ import { useControllerEntry } from "./controller-target"
 import { markSegments, slotText } from "./list-text"
 import { createParts, withElement } from "./create-parts"
 import {
+  copyProps,
   defaultSlot,
   optionalBoolean,
   orModel,
@@ -50,7 +51,7 @@ const PageKey: InjectionKey<string | null> = Symbol("command-page")
 // Provided while rendering data commands, whose shortcuts the root binds.
 const DataKey: InjectionKey<boolean> = Symbol("command-data")
 
-type QueryDetails = ChangeDetails<CommandQueryChangeReason>
+type QueryDetails = TextChangeDetails<CommandQueryChangeReason>
 type PagesDetails = ChangeDetails<CommandPagesChangeReason>
 
 const useCommand = () => useHandle(commandPrimitive)
@@ -131,7 +132,7 @@ const Command = withElement(
     slots: Object as PartSlots<typeof commandPrimitive, "root">,
     setup(props, { slots, emit }) {
       const command = usePrimitive(commandPrimitive, () => ({
-        ...props,
+        ...copyProps(props),
         value: orModel(props.value, props.modelValue),
         onValueChange: (
           value: string | null,

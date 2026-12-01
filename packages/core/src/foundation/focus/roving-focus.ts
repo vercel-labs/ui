@@ -73,7 +73,8 @@ type RovingFocusOptions<State extends object, Props = any> = {
    * alone. Replaces the default, which moves along `orientation` with the
    * arrows, Home and End. Use it for any other shape: a tree's visible order,
    * or a grid's rows. Shift is never swallowed, so a list can extend a range.
-   * The key may be one that isn't rendered or focusable yet, like the first
+   * A press with Alt never reaches it, since Alt with an arrow is often a
+   * browser or system shortcut, like going back a page. The key may be one that isn't rendered or focusable yet, like the first
    * day of next month in a calendar: the stop moves to it at once, and focus
    * follows when its item can take it, as long as focus is still where the
    * press left it.
@@ -84,6 +85,16 @@ type RovingFocusOptions<State extends object, Props = any> = {
   ) => string | undefined
   /** Runs once after items join or leave, however many did, once the stop has moved to where the rules put it. */
   onItemsChange?: () => void
+}
+
+// Each bound item's way to find its group's stop. The stop can move before a
+// framework renders its new `tabindex`, so a popup that picks focus in between
+// asks the group's rules here instead of reading the page.
+const stops = new WeakMap<Element, () => HTMLElement | undefined>()
+
+/** The element with the stop in the roving group `el` is an item of, if it's bound. */
+function rovingStopOf(el: Element) {
+  return stops.get(el)?.()
 }
 
 // Whether an item rendering before any has bound, like on the server, holds
@@ -179,7 +190,12 @@ function createRovingFocus<State extends object, Props = any>(
       focusable: isFocusable(part),
       preferred: preferred(part),
     }))
-    return rovingStop(candidates, remembered)
+    // While focus is in a group that doesn't remember, the stop stays on the
+    // focused item, so Tab leaves the group instead of stopping on the preferred one.
+    const held = remember
+      ? remembered
+      : (list.find(({ el }) => el === holder)?.part.key ?? null)
+    return rovingStop(candidates, held)
   }
 
   // Moves the stop to where the group's rules put it now.
@@ -312,31 +328,41 @@ function createRovingFocus<State extends object, Props = any>(
       const blurred = () => {
         if (holder === el) {
           holder = null
+          if (!remember) {
+            queue(false)
+          }
         }
       }
       el.addEventListener("focus", focused)
       el.addEventListener("blur", blurred)
+      stops.set(el, () => {
+        const stop = stopFor() ?? store.get()[key]
+        return order.list().find((item) => item.part.key === stop)?.el
+      })
       // An item disabled, enabled or preferred after it joined, like a radio
       // a field around it disables, can move the stop. An item that joins with
       // its part hears each render; one joined with plain data never does.
-      let wasDisabled = isDisabled(part)
-      let wasPreferred = isPreferred(part)
-      const unwatch = onProps(part as Part, () => {
-        if (
-          isDisabled(part) === wasDisabled &&
-          isPreferred(part) === wasPreferred
-        ) {
-          return
-        }
-        wasDisabled = isDisabled(part)
-        wasPreferred = isPreferred(part)
-        queue(false)
-      })
+      let unwatch: (() => void) | undefined
+      if (options.disabled || options.preferred) {
+        let wasDisabled = isDisabled(part)
+        let wasPreferred = isPreferred(part)
+        unwatch = onProps(part as Part, () => {
+          const nextDisabled = isDisabled(part)
+          const nextPreferred = isPreferred(part)
+          if (nextDisabled === wasDisabled && nextPreferred === wasPreferred) {
+            return
+          }
+          wasDisabled = nextDisabled
+          wasPreferred = nextPreferred
+          queue(false)
+        })
+      }
       queue(true)
       return () => {
-        unwatch()
+        unwatch?.()
         el.removeEventListener("focus", focused)
         el.removeEventListener("blur", blurred)
+        stops.delete(el)
         // An element removed with focus fires no blur, and focus drops to the body.
         const doc = el.ownerDocument
         const had =
@@ -384,29 +410,64 @@ function createRovingFocus<State extends object, Props = any>(
       if (event.defaultPrevented || event.altKey) {
         return
       }
+      if (!options.move) {
+        if (event.ctrlKey || event.metaKey) {
+          return
+        }
+        const eventKey = event.key
+        const dir = orientation()
+        let step: number | "first" | "last" | undefined
+        if (eventKey === "Home") {
+          step = "first"
+        } else if (eventKey === "End") {
+          step = "last"
+        } else if (eventKey === "ArrowDown") {
+          if (dir !== "horizontal") {
+            step = 1
+          }
+        } else if (eventKey === "ArrowUp") {
+          if (dir !== "horizontal") {
+            step = -1
+          }
+        } else if (eventKey === "ArrowLeft" || eventKey === "ArrowRight") {
+          if (dir !== "vertical") {
+            step = stepFor(eventKey, dir, isRTL(el))
+          }
+        }
+        if (step === undefined) {
+          return
+        }
+        const list = options.focusable ? focusables() : order.list()
+        let fromIndex = -1
+        for (let index = 0; index < list.length; index++) {
+          if (list[index].el === el) {
+            fromIndex = index
+            break
+          }
+        }
+        if (fromIndex === -1) {
+          return
+        }
+        const from = list[fromIndex]
+        const next =
+          list[
+            moveIndex(fromIndex, step, list.length, options.loop?.() ?? false)
+          ]
+        if (!next) {
+          return
+        }
+        event.preventDefault()
+        if (next !== from && !focusOn(next.el)) {
+          moveTo(next.key, el)
+        }
+        return { key: next.key, from: from.key, shift: event.shiftKey }
+      }
       const list = focusables()
       const from = list.find((item) => item.el === el)
       if (!from) {
         return
       }
-      const rtl = isRTL(el)
-      let to: string | undefined
-      if (options.move) {
-        to = options.move(event, { from, items: list, rtl })
-      } else if (!event.ctrlKey && !event.metaKey) {
-        const step = stepFor(event.key, orientation(), rtl)
-        if (step !== undefined) {
-          to =
-            list[
-              moveIndex(
-                list.indexOf(from),
-                step,
-                list.length,
-                options.loop?.() ?? false
-              )
-            ]?.key
-        }
-      }
+      const to = options.move(event, { from, items: list, rtl: isRTL(el) })
       if (to === undefined) {
         return
       }
@@ -478,6 +539,7 @@ type RovingFocus = ReturnType<typeof createRovingFocus>
 export {
   createClaim,
   createRovingFocus,
+  rovingStopOf,
   type RovingFocus,
   type RovingFocusItem,
   type RovingFocusMoveContext,

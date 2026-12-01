@@ -1,5 +1,246 @@
 # @ui-sdk/core
 
+## 0.1.0-beta.23
+
+### Patch Changes
+
+- 51bada0: `web.css` keeps the text of a focused Date Input or Time Input segment readable on a page that sets its own `::selection` color. Before, the selected text took the page's color, which could match the segment's fill.
+
+## 0.1.0-beta.22
+
+### Patch Changes
+
+- 83e116e: Leave `data-agent-secret` text out of the names agents read, inside a label, a legend or an element that names a control.
+- 0227ad1: Open a popup whose content waited hidden in the page, like a Solid Select's list, with fewer style and layout passes, and name an element from a plain-text label without reading styles.
+
+## 0.1.0-beta.21
+
+### Patch Changes
+
+- 60c2384: An agent's step fails when the app cancels the change it makes, for every action, like a crop, a value with tokens, a rotate, a collapse, an expand or an accordion's open. Before, only a set of a plain value or a move like `increment` failed.
+- 9827083: A CheckboxGroup's `items` list only the checkboxes an agent could reach on their own. One hidden with `hidden`, `aria-hidden`, CSS or `inert` is left out, so its label stays off the snapshot and `setValue` can't check it.
+- c29512e: An agent's snapshot reads an empty field's placeholder from the input a person types in, not from a hidden form field, so a Svelte combobox lists it like the other frameworks.
+- 1c5bbbf: An agent's `expand` or `collapse` with nowhere to go fails the step: a Tree or Waterfall item with no children, a Resizable panel that can't collapse or isn't there, or a list in place of one item. One already expanded or collapsed still passes. A Tree's `expand` of an item with no children now returns `false` and leaves `expanded` as it is.
+- 1c51135: An agent's `expect` checks a reading nothing sets, like a Progress or Meter value, against the value the snapshot shows. Before, it read `null`.
+- a3bc191: The agent's snapshot no longer throws when a component's element has a `labels` property that isn't the DOM's list of labels, like a web component with an option named `labels`. Naming reads `labels` only when it is that list.
+- 2c51e5d: An agent's set of a list other than a value, like a tree's `setChecked` or a command's `setPages`, takes one value as a list of one and refuses anything else that isn't a list, as `setValue` does. Before, the method got `true` or a number as is, and a controlled component's next render threw.
+- 3fe7192: An agent's `press` on a menu item now waits for the item's `onSelect` or `onAction` Promise, fails the step when it rejects, and reports it as still running after 15 seconds, like a press on a Button.
+- 9945702: An agent's snapshot lists components in the page's order in every framework, so a component nested in another comes after it, and a step that looks behind closed sections opens them in that order too.
+- 12af339: An agent names a web primitive with a `content` part but no trigger, like a stepper or a wizard, by its own named part again, not by the content that shows.
+- cc2582e: An agent reads a labelled `<section>`, and a `<fieldset>` named by its `<legend>`, as the section its components are in, so a step like "Account > Delete" picks between two buttons of one name. A fieldset's legend now names it for agents too.
+- df2999f: A popup that several rows open, like one delete dialog with a trigger in each row, is on the row it opened from while it's open, and on no row while it's closed, so a step that names a row never reaches the dialog another row opened.
+- 982d9c9: An agent's `setValue` on a list of choices that holds one value, like a RadioGroup or a SegmentedControl, refuses a list and empty text. Before, the group stored either one and no option stayed checked.
+- 1455dbc: An agent's `setValue` on an Input, a Textarea or a PasswordInput takes only text, and no more than the field's `maxLength`, like a person typing. A number is still stored as text. Before, `onValueChange` got `null`, objects, lists and `true` as they were.
+- abed07b: An agent's `setExpanded` or `setChecked` on a Tree or Waterfall takes an item's label, and refuses a name its items don't have when they come from `items`.
+- 8f985e9: An agent names a Tree that shows one item by its own accessible name, not by that item's label. Before, a tree whose only branch was collapsed was listed by the branch's text, and a step naming the tree failed.
+- 433b764: A radio group or checkbox group inside a `FieldSet` takes its name from the legend when nothing else names it, as the Field docs say. A group's own `aria-label` or `aria-labelledby` still wins.
+- 21919d1: `formatShortcut` on Apple platforms writes modifiers in the order Control, Option, Shift, Command, whatever order the shortcut lists them, so `mod+shift+o` shows ⇧⌘O.
+- 021d538: A form control bound while it is still in a template, like one Solid renders under a pending `<Loading>`, now follows a reset of its form once it is in the page, and its cleanup removes the listener from the document it was added to.
+- 3ebc9b8: Control+Home and Control+End in `createGridFocus` go to the grid's first and last cell even when the first or last row isn't full, like a year grid whose last row holds one year.
+- 919ea82: Image Cropper's `setCrop` throws before anything changes when the crop lacks a number for x, y, width or height, like an agent's partial crop. Before, every edge became NaN.
+- 35162ea: A search with no match in Command, Combobox, Autocomplete or a searchable Select is read once, by its empty part, instead of also hearing "No results" from the shared announcer.
+- 0c63e51: A modal no longer clears an `inert` the page sets on an element while the modal is open. The element keeps it after the modal closes.
+- 1b9191a: Navigation Menu's `setValue` returns false and opens nothing for an item that holds only a link, or a value no item has. Before, the menu read as open with no panel showing. An agent's snapshot lists only the items that open a panel, so a press on a link's text no longer opens its item and reports success.
+- 0f7dffc: `elementOf` finds a web trigger menu's input again when its triggers carry the items, instead of a part of its closed popup.
+- 708ac1d: Nested popups that mount open in the same commit no longer show again for every popup around them. Ten levels showed 1,023 times and froze the page for seconds; they now show 55 times, still stacked outer to inner.
+- 6c7715a: Rating's `setValue` returns false and changes nothing for a score no star has, like 4.5 with whole stars, a negative score, or one past `max`. Before, it stored the score, no star was checked, and the form submitted none.
+- 437655d: A Select with `items` now hides the `SelectItem` parts you render yourself that don't match its search field, as it does without `items`.
+- 6d432b0: A searchable Select highlights the first match again when its results change after typing, like results from a server, so Enter chooses it. A highlight moved with the arrow keys stays while its item is still listed.
+- 926c640: A ToggleGroup's `toggle` presses no value that none of its toggles has, and its `setValue` keeps each value once. Before, `toggle("nope")` stored `["nope"]` and left nothing pressed, even with `deselectable={false}`.
+- 01f5485: Token Input's `setValue` and `insert` throw before anything changes when they get something other than text and tokens with a type, a value and a label, like an agent's token with no label. Before, a controlled input took the value and its next render threw.
+- 7157307: Writing a Token Input the value it already holds no longer moves the caret to the end.
+- 87353ee: A tree's `current` item written as parts now expands its ancestors once it renders, such as inside a collapsed branch with `keepMounted`.
+- 1991657: Measuring a row in `createVirtualizer` moves only the rows after it, so it no longer reads every row's key and estimate again. A measurement in a long list costs far less.
+- 2291c8c: An agent's step on a Waterfall refuses a span it doesn't have, like `setValue("nope")`, a list or an object, or `expand("nope")`, and changes nothing. Before, `setValue` stored the value and the selected span lost its selection.
+- b74a47e: An image taken out of the page keeps the `src` a component wrote on it, so Chrome can collect a removed Image Cropper.
+
+## 0.1.0-beta.20
+
+### Patch Changes
+
+- 362a853: An agent sees a CheckboxGroup's checkboxes as its `items`, and its `setValue` takes a checkbox's label or value. A value none of the checkboxes has fails the step.
+- 76b19dd: The agent names a closed web popup that several triggers share by its content's `aria-label`, as it does in React.
+- 51a6a79: A field's `errors` in `agent.snapshot()` hold the error messages, not the ids of its error parts. A secret field's errors still read `"[redacted]"`.
+- 89c6267: An agent step after a change its parent takes late, like a controlled dialog that opens after a request, waits for the page to render that change. A step on the page behind the modal it opened now fails as it should.
+- 8c5d8cf: An autocomplete or combobox open as a sheet keeps its field's name in the agent snapshot.
+- 820783e: An agent's `setValue` on a range Slider takes one number for each thumb. Text, or a list of another length, fails the step and leaves the thumbs where they were.
+- 1eb139e: An agent step that changed nothing fails, so a save after it doesn't run. A `clear`, `open` or `close` the app cancels fails like a canceled `set`: `clear on Note (c1) didn't take: it is still "Draft".` An action that moves a component from where it is, like `increment` at the max or `next` on the last page, fails with `changed nothing` and what the component holds. A `clear` of an empty field or a `close` of a closed popup still passes.
+- cdc84c2: The agent snapshot leaves out a checkbox's or switch's value when it's the default "on".
+- ff7a63a: Popup content with an `aria-label` of its own, like `<PopoverContent aria-label="Add a deliverable">`, is now named by it instead of its trigger.
+- 091efbe: A checkbox taken out of its group no longer throws when the group's value changes before the checkbox unbinds, as a web component does a microtask after removal.
+- d74caee: Dialog, Alert Dialog and Drawer content keeps its Tab trap and handles Escape first when `render` gives it its own `data-slot`.
+- 139307b: Escape with focus outside an open non-modal Dialog now stays the page's: the dialog stays open and the key event is no longer marked handled.
+- 39d9924: A controlled drawer dragged to another snap point settles there once `snapPoint` follows `onSnapPointChange`, instead of staying where the drag started.
+- 9dca5e2: A modal dialog closed with Escape, a close button or `open={false}` no longer blocks presses on the page while it animates out. Only a dialog that a press on its backdrop closed keeps catching presses there, so a double click's second press can't land on the page.
+- 9420288: An InputGroup whose field starts with text shows its InputClear from the first render, instead of a microtask later.
+- 4577f9a: An item highlighted as its list mounts, like a Command's `defaultValue`, now scrolls into view, as it does when you move the highlight.
+- cb87d50: Listbox, Select and the other lists scroll an option fully into view while an ancestor is scaled, like a popup that scales in as it opens.
+- d220d37: Typing in a menu that just reopened starts a new search, instead of adding to what was typed before it closed.
+- 7d2667b: On iPad and iPhone, a tap on a modal's button whose finger moves a little now clicks. A drag that would scroll the page behind the modal is still stopped.
+- 55d6d72: A popup with `presentation="auto"` opens as its default where the window has no `matchMedia`, like jsdom, instead of throwing.
+- 1bd803f: A read-only Rating's stars are inert, so the image holds nothing focusable and passes axe. Its native radios still submit with the form.
+- b69e6f4: Pressing or dragging a Slider with a mouse or a finger focuses its thumb without making it `:focus-visible`, so the focus ring shows only for the keyboard, as on a native range.
+- 0049e24: On iOS Safari, a tap on a Slider's track or a Color Picker's area or channel slider no longer also clicks a button just beside it.
+- fac67bf: A submenu opened with a click or a key and closed with Escape before the hover delay ends stays closed, instead of opening again while the pointer rests on its trigger.
+- 786e6e0: Canceling a typed change in a date, time, email or number input puts the value back without throwing.
+- 1b184b4: Text matching no longer throws on its first call when a global `window` has no `addEventListener`, as in React Native.
+- e157932: A trigger menu with an empty part reopens with Control+Space on a query that matches nothing, after its content unmounted on close.
+- e3322b2: A waterfall row with more than one cell no longer warns that its cells share a key.
+- a5f9594: Parts write their attributes faster the first time an element binds, which speeds up mounting long lists of web components.
+
+## 0.1.0-beta.19
+
+### Patch Changes
+
+- 3bf9eef: A component an agent reads while it's hidden, like one in a closed tab panel, keeps the name it had when one of its parts named it. Replaced while hidden, the fresh one takes back its ref and leaves no nameless copy off the page.
+- 3c7c0df: The agent leaves out a component's items that a person can't reach, like ones in a `hidden` ancestor or under `display: none`, the way it leaves out such a component. `snapshot`, `query` and a step by an item's text no longer offer them. Items in a list's own closed content are still read, since opening the list shows them.
+- 3c6a682: When an agent opens a closed list for a moment to read its items, like a Select it sets by label, focus stays where the person has it. The list no longer takes focus as it opens, sends it to the trigger as it closes, or makes the page inert while it's open.
+- d985a1d: The agent no longer names an open Dialog, Alert Dialog, Drawer or Popover by a button inside it, like Close. With no title or trigger to name it, its content's `aria-label` or `aria-labelledby` does.
+- 145f4ed: An agent reaches and reads more of the page in one call. A `press` finds a button by its exact text in the open component that holds it, or by a row's name and the button's text. A name can carry its tab or section in front without `>`, like `"Email deploy failures"`. The snapshot ends with a `closed` entry naming the closed tabs and sections. An open dialog or popover lists its own text, an empty field lists its placeholder, and a row's text runs to 200 characters on its first component. `query` with `closed: true` alone shows the first 3 rows of each closed place and counts the rest, and `gone` stops at ten. When `allow` isn't answered in time, the error says the step didn't run and to tell the person.
+- 357fa1c: An agent's snapshot names a list's items on the page by the labels its data gives, like an `items` function's, so a label copied from the snapshot is one `act` takes.
+- 145f4ed: `query` with `closed: true` returns `{ error }` when `allow` isn't answered in time or the call is cancelled, and `act` keeps a wrong guess as a failed step when that happens. The tools `registerTools` registers return an error as their result when a call throws.
+- 0d77e53: The agent lists a closed popup's triggers in page order, the same in every framework.
+- 11fa2b8: `loadMore()` after a page failed or was cancelled now asks for that page again, instead of skipping it.
+- 287cab6: A closed Popover, Hover Card, Dialog, Alert Dialog and Drawer waits for its first use to set itself up, like Menu and Tooltip, unless it has `open`, `defaultOpen`, a `controller` or a `presentation`. Parts that aren't shown take less work to mount in every framework.
+- e39ddd3: A controlled color picker whose value the owner keeps now keeps its thumbs and color on that value, instead of moving with the user.
+- db8f09f: A popup whose first focusable element is in a roving group, like a color picker's presets, focuses the item that holds the group's tab stop: the selected preset, or the first when none is selected. It used to take the first item while a framework was still rendering the stop's new place.
+- 266ee64: A key on an Image Cropper's zoom input in React no longer changes the crop again after `onCropCommit`, a pixel from the crop it committed.
+- 13a20b7: A Date Input or Time Input that a user changes, by typing, stepping or pasting, fires native `input` and `change` events on its form, like Select and Number Input do. A form reset fires none.
+- e3d2015: A disabled `<ui-toggle>`, `<ui-checkbox>` or `<ui-switch>` takes a `pressed` or `checked` written from script, by property or attribute, like a native input's `value`. Presses, the `api` and agents still can't change it while it's disabled. Inside a toggle group or a disabled checkbox group, the group still decides.
+- 85e9e8c: A field around a plain control lets go of a control that a field nested later takes, and takes back the label, description and name it wrote on it. In WebKit, the two fields no longer write the control's description back and forth without end.
+- 85b8ff8: A field nested in another keeps its label, description, control and `required` when its element keeps a `data-slot` of its own, like an element it takes with `as-child`. The outer field no longer takes the nested field's control.
+- 3c9f2ae: An image cropper starts its first image's crop at `defaultCrop` even when the default arrives after the cropper is made, like the web property set on a `<ui-image-cropper>` already in the page. `defaultCrop` is now on the element's type.
+- a064071: An image cropper's `setCrop`, from a controller, an agent or the web element's `crop` property, keeps the crop inside the image, at `aspectRatio`, and no smaller than `minWidth`, `minHeight` and `maxZoom` allow, as a key or a drag does. A crop saved under other limits is enlarged to fit the current ones.
+- ac5d54f: Tabs and Segmented Control indicators no longer throw when their list binds before it's in the page, like inside a template a framework clones from.
+- 7d85ff4: A press on a button inside an input group that removes the button, like a file's remove button, no longer moves focus to the group's field.
+- b6cc642: A sheet in iOS Safari keeps its full backdrop dim once it comes to rest, instead of dropping to about half.
+- 097df87: A press on a native label written inside a range slider, like a Field's label with `as-child`, focuses the first thumb.
+- 2d5c7c3: An arrow key or Page Up and Page Down on a disabled option at the end of a listbox that doesn't loop now stays on it, instead of moving to and selecting the option before it.
+- f8f3301: A Menu radio group without a `name` keeps the person's choice after the menu closes and its content unmounts. It's kept by the group's place among the menu's unnamed radio groups, so give a group that's shown only some of the time a `name`.
+- bcba6a2: Item icons in a menu inside a menubar put `data-has-icons` on the menu's content, as they do outside a menubar, and no longer on the bar, which web components marked while the menu was closed.
+- cc6d49e: A press on a native `<label>` for a control that takes no focus itself, like a web color picker, focuses into it the way a field's own label does: its input, or its area's thumb.
+- c11c03d: Tab from a navigation menu's last item past an open panel in a viewport leaves the page when nothing focusable follows the menu, and the panel closes. Before, focus went back into the open panel and never left.
+- 6474fcb: A tap beside a sheet opened from inside a popup rendered into a `container`, like a Select sheet in a Dialog, now closes only that sheet, as it does without a container.
+- b8b25ff: Page Up, Page Down, and Shift or Alt with an arrow key on an empty number input now step by the large or small step, as they do from 0.
+- 88e304f: Alt with an arrow key in a percent or whole-currency number input now keeps adding small steps, and the text shows them, like "12.1%". A value off its step shows its decimals too, like "$3.015".
+- c4f14ac: An OTP Input whose app rewrites the typed code, like into capitals, no longer lets a partial code pass validation in Svelte and Vue: the input's `pattern` asks for the whole code again once the rewritten value is in place.
+- a07c1cc: A popup's `setOpen(open)` does nothing when the popup already is, or is changing to, that state, as its docs say. A view that writes `open` back from `openchange`, like a web component's `open` property, no longer reopens the popup and moves focus. So `setOpen(true)` on a popup that opened on hover no longer keeps it open once the pointer leaves; `open()` still does.
+- a404878: A React Date Picker input whose date the app set reports `null` when it's cleared. Its text no longer changes behind React's back, and every Date Picker input writes its text again after a form reset.
+- bceabfe: A Number Input that starts empty reports `null` when it's cleared after a step, instead of keeping the stepped value while the field shows nothing.
+- 3cce759: A collapsed resizable panel stays collapsed when the panel next to it reaches its `maxSize` and can't take the rest, instead of reopening below its `minSize`.
+- 8b19d98: A sheet sets `--available-height` and `--available-width` on its content, the room it has above the on-screen keyboard, so a `max-height: var(--available-height)` written for the popover fits a sheet too.
+- 7df40cb: A sheet swiped down on iOS closes when the swipe's momentum stops a pixel or two short of closed, instead of snapping back open.
+- 655c279: On iOS, a sheet moved by the browser's scrolling (`data-driver="scroll-snap"`) can be dragged down from content or a list scrolled to its top, instead of the content rubber-banding in place. Its viewport contains overscroll, so the page behind still doesn't scroll.
+- fc57235: Holding a key no longer runs an older `repeat: true` shortcut that a newer one on the same keys replaced.
+- ac251ff: A shortcut for a symbol, like `"?"`, now runs when the layout needs Shift to type it, like Shift+/ on a US keyboard.
+- 10724dd: The `ui-sdk` skill offers to report a bug it finds in ui-sdk. With the user's yes, it searches the existing issues, writes a failing test as the reproduction and shows the issue before filing it.
+- 4d5171e: `createStickToBottom` keeps following when a field or a widget inside the scroller uses an arrow, Home or Page Up key, like the caret moving up in an input. A key that scrolls the scroller still lets go.
+- ce26b93: `createStickToBottom`'s `prepend()` keeps the view in place when it's called right after older rows went in above, instead of jumping it by their height. Rows added above keep their place without it, and the docs no longer ask for it.
+- c74cb9d: Tabs keep the panel a person was on when an agent's change selects another tab. The panel stays mounted and hidden, so what they typed there isn't lost, until a person selects that tab and leaves it. Before, the panel unmounted the way it does when a person switches tabs.
+- e028570: Typing P in a time's AM/PM segment now chooses PM in locales whose AM name also starts with P, like Malay, Lithuanian and Latvian.
+- 0b280f6: A toast swiped a short way and held still before release snaps back instead of dismissing, as a slow swipe does. A quick flick released at once still dismisses.
+- 7d58400: `toast.promise()` with a function that throws before it returns a promise shows the error toast, as a rejected promise does, instead of leaving the loading toast up and throwing to the caller.
+- 0df3568: A tree's rows written again as new elements under the values they had keep `aria-posinset` and `aria-setsize`. Before, the old elements letting go took the values out of their parent's order, so the rows lost their places.
+
+## 0.1.0-beta.18
+
+### Patch Changes
+
+- dacbb42: Aborting an `act` call that waits behind another one, like a call waiting on a confirm the person hasn't answered, now settles it at once with its step cancelled. It used to wait until the call ahead of it finished. The cancelled call never runs, and the call ahead of it keeps waiting for its answer.
+- f34088c: The agent lists the components in a closed web popup, like the fields of a dialog that was open, with `offPage: true` and the state they had, as it does in React. Private fields stay out, as they do when they leave the page.
+- d01d785: The agent names a closed web popup by its trigger and leaves out its hidden title and description, as it does in React.
+- 89e15f7: The agent names a web field without a label by its control, like `aria-label` on its input, as it does in React.
+- 433d08b: A Field around a password, card or one-time-code control reads its error text as `"[redacted]"` to an agent in web components too, like it does in React.
+- 1b357fa: Input: `setValue` with text on an `<input type="file">` now returns `false` and changes nothing, where it threw the browser's error and kept the text as the value. An agent's `setValue` step on one fails with the value the field holds, and its `values` and the next snapshot no longer report text the input never took. `clear` still empties it.
+- 898012f: The agent bridge reads an item's label with a space between its blocks, as it reads on the page. An item that holds a name and a price in two elements was listed as `Starter$12`, which an agent had to send back to choose it. It now reads `Starter $12`. A component's label, title, description and button text read the same way.
+- 9a7bdc0: Before an agent's `setValue`, the bridge now opens only a component with an `open` state to look for its items, and once per step. It stops waiting when the list stays closed, like one the app keeps shut until the text has an "@". A component whose api has a `setOpen` for something else is no longer opened, and such a `setValue` no longer waits about 4 seconds.
+- 4ebaab3: An agent's `setValue` that names an item of a Select, Combobox or Listbox by its `itemToValue` key now sets the item's own value. Before, a list whose values are objects stored the key as text and answered `ok: true`. A list whose data holds object values lists each item by that key in the snapshot, where it read `[object Object]`.
+- 9fa3dd1: The agent doesn't list an open web popup's own trigger among its buttons, so an open select or combobox offers the same actions as a closed one.
+- 38efb10: An agent's snapshot lists a component's `items` and `buttons` in the page's order, and what left the page in the order it was listed, the same in every framework.
+- 3930e19: The agent bridge redacts only what a private field holds. Password Input's `visible` read `"[redacted]"` in the snapshot and in a step's changes, so an agent offered `setVisible` couldn't tell what it would do. It now reads `true` or `false`, and so does `open` on a list inside `data-agent-secret`. The value stays redacted.
+- a250f6e: Agent: a `set` step whose component unmounts while it runs, like a to-do that moves to a Done list once it's checked, no longer fails with "didn't take". The step ends as done, since the component it changed is gone and can't be read again.
+- ea48fe1: `agent.subscribe` reports changes to the components `snapshot` lists. A change to a component that's hidden when it changes isn't reported, apart from it opening or closing. `observe` still reports every change.
+- d5c6249: An agent's step that changes a value its component commits, like a Slider's or a Number Input's, now calls `onValueCommit` once, when the step has taken, with `source: "agent"`. It never fired for an agent, so an app that saves on commit missed an agent's change. Only the component the step names commits. A change that didn't take commits nothing, and neither does a value set from code or one a callback sets on another component, as before.
+- 8250b4d: The agent's snapshot names a web component Slider by its Field's label, as it does in the other frameworks.
+- 3f1cde1: Carousel takes `disabled`, which turns it off for now, like at a breakpoint where the slides lay out as a grid. The parts drop their roles, slide labels and inline styles, slides stay reachable, the viewport stops paging, and the controls hide. Turned back on, it measures again and shows its page.
+- 25a3d2a: A Carousel's content reads `--carousel-display` for its layout, flex by default. Set `--carousel-display: grid` to lay the slides out in a grid. The style stays inline, so server-rendered carousels lay out before they hydrate.
+- cbd887e: Carousel: each slide gets `--carousel-item-progress`, from -1 a page behind to 1 a page ahead and 0 at rest, on every frame of a scroll or spring.
+- d0d1b07: In development, a Carousel with `loop` says in the console when it can't go round seamlessly and scrolls back to the first page instead, with why: too few slides for a page to either side of the current one, or content that doesn't lay its slides out by CSS `order`.
+- 25766c0: A looping Carousel no longer scrolls back when Next or Previous is pressed again before the last step lands. A step the slides can't rotate for yet waits while the slides keep moving, then goes on the same way.
+- d445dc1: Carousel: a press on a slide peeking in at the edge pages to it, with the reason `item-press`. The slide is inert while it's out of view, so the press used to do nothing.
+- 1f54804: An agent's `setAll` on a checkbox group checks or unchecks every enabled checkbox instead of failing the step.
+- c81d202: A checkbox group given its value out of order now reads it in its checkboxes' order from the start.
+- bfa4470: Combobox, Command, Select's search field and Autocomplete keep their list's filter while an input method composes text, like `とうk` on its way to `東京` or a dead key's accent, and filter once it's committed. Their query change callbacks (Autocomplete's `onValueChange`) get `details.composing`, typed as `TextChangeDetails`, and report the committed text again with `composing: false`. Android keyboards and Hangul, which compose ordinary typing, filter as before. Async options' `setQuery` skips text that's still composing.
+- 7e93fda: A Combobox create option with a minimum length stays hidden for shorter text, instead of freezing the page in web components.
+- 1b06029: In Vue, a Combobox with its input in the popup keeps the trigger in the tab order while the list is open.
+- 01e2e3d: A native `<label>` for a web Date Input or Time Input focuses the first segment wherever it's pressed, not the segment nearest the press.
+- 60e18e1: Parts take less work to render, bind and update, most of all in Solid, and a closed Menu waits for its first use to set itself up.
+- f57c90a: A Field whose control already has focus when it mounts, like one with `autoFocus`, shows `data-focused` right away. One that lost focus while hidden, like inside a hidden `<Activity>`, no longer shows it when it's back.
+- 7e93fda: A field without a label keeps the name a native label around its control gives it, so every radio in a row of choice cards is named.
+- 3280bf1: Tabs and Segmented Control indicators get `data-visible` once they have a position, like the Navigation Menu indicator. Before then, like on a server-rendered page before its script runs, their variables are unset, so a marker can stay hidden with `:not([data-visible])`.
+- 045ee98: Tabs, Segmented Control and Navigation Menu indicators take `followHover`: the indicator follows the item under the pointer, and goes back to the selected, checked or open one when the pointer leaves.
+- dea5a58: Tabs, Segmented Control and Navigation Menu indicators: the right and bottom offsets, like `--active-tab-right` and `--active-tab-bottom`, stay exact when the list has a fractional size. They used to be off by up to half a pixel.
+- c78056f: A Tabs or Segmented Control indicator keeps its last box while an ancestor hides the list. It wrote an empty box there, so showing the list again animated the indicator from nothing to the selected item.
+- 56f180f: Escape in a filled Input that has a Clear part clears it, like pressing Clear, and stops there, so a dialog around it closes only once the input is empty.
+- 7e93fda: A label that names a control by `for` names it once the control drops its own label reference, like a Select trigger without a SelectLabel.
+- 6d6d236: A label built on a native `<label>` names and focuses the control inside a slider or number input it points at, and a press on any label for a checkbox group focuses the group's first checkbox.
+- c4d98a8: A press on a label that names a checkbox, switch or radio moves focus to it as it checks it, as a native label does.
+- cabebb5: A menu's groups, labels, separators, radio groups, item indicators, content and viewport no longer update on store changes they don't show, like a highlight moving.
+- f52f049: The arrow keys, Home, End and typeahead in a Menu skip items the page hides with `hidden`, `display: none` or `inert`. Focus used to land on the hidden item and stay out of sight.
+- 7b835b0: A menu whose only icons are on submenu triggers gets `data-has-icons` when it opens, not only when it starts open.
+- 0da01a3: Pressing a Menubar trigger whose menu opened when the pointer rested on it keeps focus in the menu, as a press that opens the menu does. The press used to leave focus on the trigger with the menu open, so letters searched the triggers and Enter closed the menu.
+- 7e93fda: A native label that names a control gets an id of its own, so it never shares one with a `<ui-label>` and names the wrong control.
+- ef2d737: A Navigation Menu switches to another trigger at once when the pointer moves along the bar to it. A wide panel's safe area used to cover that move too, so the switch waited for the pointer to rest. Crossing a trigger on the way down to the panel still keeps the panel.
+- b930273: ArrowDown on a navigation menu trigger now moves focus into the panel it opens when `value` is controlled, as it already did uncontrolled. In React, focus used to stay on the trigger.
+- 48bb644: Popovers, menus, selects, comboboxes, autocompletes, date pickers, tooltips and hover cards close with reason `anchor-hidden` when the element they sit beside stops rendering while they're open, like a trigger a breakpoint hides. They used to stay open with nothing showing them, so the next Escape or outside press went to a popup nobody could see, and they came back open with the trigger. Cancel the change in `onOpenChange` to keep one open.
+- 114d8c9: A dialog or popover with no exit animation sends focus to its `finalFocus` as it closes, as one with an animation does.
+- d6d48c9: A Menu or Popover with several triggers gives the trigger id to the first one rendered in the server's HTML too, instead of to every trigger. When that trigger leaves while the popover is closed, the next one takes the id.
+- 08e1538: An `initialFocus` you set on a Dialog, Alert Dialog, Drawer or Popover now applies when touch opens it too, like a search dialog that focuses its field. With the default `"auto"`, a touch open still focuses the content, so no on-screen keyboard appears.
+- fda6df7: A popup's content and backdrop keep `data-ending-style` until both exits finish and the popup hides. Content with a shorter exit, or none, lost it early and ran back to the open look while the backdrop still faded.
+- 359cbf3: A non-modal popup closes when Tab takes focus out of the page, like from its last control when nothing after its trigger can take focus. Before, focus landed on the body and the popup stayed open.
+- a71389a: With `items` on the root, an item disabled by its own `disabled` prop can't be chosen, highlighted or found by typeahead, as without data.
+- b1dcc33: A Select's highlight no longer moves to the item that scrolls under a resting pointer after a key like End, which WebKit reports as a pointermove without movement.
+- f884ac5: A Select with `items` on its root shows its value's icon in the trigger from the start, not only after the list has opened once.
+- a937036: A Drawer with `side="right"` or `side="left"` stays on that side in a right-to-left page in Vue. Its viewport read the page's direction before it was in the page, so the sheet opened on the opposite edge.
+- 7b35172: A resting Drawer whose content shrinks stays on the edge of the viewport it's attached to. It used to start the resize lifted by the height it lost, leaving a gap below it, and then slide back down.
+- bd7d0c7: A swipe on a scroll-snap sheet that's closing no longer scrolls it back onto the screen before it's removed.
+- 8250b4d: A Slider's thumb input no longer sets `pointer-events: none`, so browser automation tools that only target elements that take pointer events can find it and fill it. Presses still land on the thumb, since the input stays clipped.
+- 3ec94a9: Tabs: with `activation="manual"`, Tab and Shift+Tab from a focused tab now leave the tab list, where they could stop on the selected tab first. The tab stop stays on the focused tab while focus is in the list, and goes back to the selected tab once focus leaves, so entering the list still lands on the selected tab.
+- bb2b57f: Tabs that add a tab and select it in the same update now give it the direction the selection moved and scroll it into view, in every framework.
+- 8636bcf: The arrow keys, Home and End in Tabs skip tabs the page hides with `hidden`, `display: none` or `inert`. They used to select the hidden tab while focus stayed where it was.
+- 8c1d281: A trigger menu inside a token input now marks the editor with `aria-autocomplete` and `aria-haspopup` as soon as the editor is in the page. In Svelte and Solid, and in React with the menu written before the editor, they used to appear only after the first keystroke or focus.
+- d6174a5: A ToolbarButton that renders a Toggle is one item in the toolbar: it keeps the tab stop, and the arrow keys move past it.
+- 3f14aca: A press on an `aria-disabled` tooltip trigger leaves its tooltip open, so the tooltip that says why the control is unavailable stays while someone tries it.
+- d438ee3: A tooltip whose content hides a part reads its blocks with a space between them, so its trigger is described as "Olivia Martin Admin", not "Olivia MartinAdmin".
+- 6c1ea68: A Tree item keeps its depth when a render yields between its branch and the item, like a React hydration that pauses inside an expanded branch. The item rendered one level too shallow there, and React reported a hydration mismatch on `aria-level`, `data-level` and `--tree-level`.
+- 54187a7: A trigger menu connected through `editor` is named in `agent.snapshot()` by its field, like one with a `TriggerMenuInput`.
+- a56b595: A trigger menu with `open` controlled no longer announces its unfiltered suggestion count as it closes.
+- edab573: A `<ui-switch>`, `<ui-checkbox>` or other form control that starts `disabled` works once `disabled` is set back to `false` in jsdom. It kept `aria-disabled` and `data-disabled` and ignored presses, since its own `disabled` counted as a fieldset's, which only `formDisabledCallback` cleared and jsdom never calls it.
+
+## 0.1.0-beta.17
+
+### Minor Changes
+
+- cede51f: An agent's step now finds its component on another tab, on another page of a pagination, or in a closed section or collapsible, and opens what it is behind. A place before the name, like `"Email > Deploy failures"`, picks between look-alikes, which carry a `section` in the snapshot. A tab or section inside `data-agent-confirm` isn't opened to look. A `set` step fails when its value didn't take, so a step that saves can go last in the same call. A step that names something that isn't there lists what the closed tabs and sections hold, and names an open modal that covers the page. `press` takes a near miss of a button's text, like `"Mark as paid"` for **Mark paid**, and a name can put a component around it first, like `"dialog > Status"`. An `expect` step checks a value, a checked state or a row's text without changing it, and stops the call when it differs. `query` takes `closed: true` to read the other tabs and closed sections in one call. A list with more than 10 items in its data now says how many it has, as `more` on its snapshot entry, and `query` takes `from` with `within` to read a list past its first 50 items. `act` now checks the shape of the whole call before any step runs: a step with a key other than `ref`, `action` and `args`, or `args` that isn't a list, fails with what to send. A number outside a component's `min` and `max` is refused, where it used to be clamped, and a number sent to a text field, or to a list whose values are text, is stored as text. The bridge carries `agentTools` as `agent.tools`. `agentTools` lists `act` first, with descriptions that plan a whole task in one call. Text inside `data-agent-hidden` no longer names a component or a section, and a field hidden since it mounted is left out of a call's `values`. In web components, `data-agent-confirm` on a part with no value, like a collapsible's trigger, now asks the person before any step on its component, and shows as `confirm` in the snapshot.
+
+### Patch Changes
+
+- 47aac04: The agent's `setValue` names an item of a Select whose values are numbers by its label, as it does for string values.
+- bd24ba4: `@ui-sdk/core` exports `SlotProps`, `Named`, `BaseSlotProps`, `Feature` and `Listener`, every type a primitive's inferred type names, so a package that ships its own primitive can emit or bundle its declarations without a TS2742 error or a copy of core's files.
+- 926dab8: Under `exactOptionalPropertyTypes`, `Tooltip` typechecks in an app that checks its libraries, and a primitive's `change()` takes an `event` that may be `undefined`, like `change("open", false, { reason: "trigger-press", event })` from a method whose `event` parameter is optional.
+- ab68711: The Tabs and Segmented Control indicators measure again when the reading direction changes at runtime, so they stay under the selected item.
+- ab6d721: A `keydown` or `keyup` with no `key`, like the one Chrome's autofill sends a field, no longer throws in a Listbox, Tree, Menu or Select around that field.
+- 30e788c: A menu opened only from its `MenuContextTrigger` now writes shortcuts for the platform, like `⌘D` and `aria-keyshortcuts="Meta+D"` on Apple devices.
+- 26a1326: A menu with submenus lets go of each submenu when it closes. Before, every open and close kept the closed submenus, their elements and their listeners in memory for as long as the menu was on the page.
+- 5c98052: The missing-name warning skips parts inside `aria-hidden="true"`, since screen readers never reach them.
+- 181acce: A popup lets go of its content once the content unmounts. Before, a Popover whose content renders right after its trigger kept that content in memory for as long as the Popover was on the page.
+- 468f37e: A non-modal popup opened without a trigger, like a popover a controller opens from a table row, sends Tab and Shift+Tab on from the element that had focus when it opened. Before, Tab went on from wherever the popup sat in the page, often to the body, and Shift+Tab didn't go back.
+- 27bd6f7: A toast region, or any layer bound with `bindPersistentLayer`, moves back on top only when one of ui-sdk's own popups opens. A popover from the page or a browser extension is left where it is. Before, an extension that also keeps its menu on top, like a password manager's autofill menu, raised itself and the toast region over each other until it gave up.
+- 5609b96: A bottom sheet swiped off the screen closes as soon as it's out of sight, except on iOS, where the page still shows under Safari's toolbar. Before, it stayed open for up to 120px below the screen, and the next swipe could bring it back.
+- 53a2c68: Toasts show where `ResizeObserver` doesn't exist, like jsdom without a polyfill. They measure their height when they mount and when their content changes, but not when they're resized. Before, every toast threw as it mounted.
+- 5dbbc2e: A trigger menu that lets go of its editor now removes the `aria-haspopup`, `aria-autocomplete` and `aria-controls` it wrote there. Before, they stayed on the textarea and pointed at a list that no longer existed.
+- 703af01: web.css no longer makes Chrome restyle the whole page on every DOM insertion when the page has a Combobox input with no trigger right after it, or any Date Picker. Those parts look the same as before.
+
 ## 0.1.0-beta.16
 
 ### Patch Changes

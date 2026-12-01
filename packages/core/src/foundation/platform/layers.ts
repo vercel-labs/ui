@@ -10,13 +10,16 @@ type Layer = {
   // is the press being decided, when there is one.
   contains: (target: Node, event?: Event) => boolean
   parent?: Layer
+  // What the layer covers beyond what counts as inside it, like a sheet's
+  // viewport. A press there is outside it but inside the layer it opened from.
+  covers?: (target: Node) => boolean
   // False once the layer starts to close. Closed layers ignore dismissal.
   active: () => boolean
   // True while the layer animates out. It's inert then, so presses fall through
-  // it to the page. A modal one swallows those on its backdrop, so a double
-  // click that dismissed it can't land on the page, and shields the layers beneath it.
+  // it to the page. A modal one a press closed swallows those on its backdrop, so
+  // a double click that dismissed it can't land on the page, and shields the layers beneath it.
   exiting?: () => boolean
-  // Whether a point is on the layer's backdrop, outside its popup.
+  // Whether a point is on the backdrop of a layer a press closed, outside its popup.
   overBackdrop?: (x: number, y: number) => boolean
   // "pointer" and true consume the outside press, so it only closes the layer.
   modal: boolean | "pointer"
@@ -38,6 +41,8 @@ type Layer = {
     strict?: boolean
   ) => HTMLElement | undefined
   onEscape?: (event: KeyboardEvent) => void
+  // Whether Escape is the layer's right now. When not, the page keeps the key.
+  takesEscape?: () => boolean
   onOutsidePress?: (event: Event) => void
   onBlur?: (event: FocusEvent) => void
   // Pauses keyboard shortcuts registered outside it, like a modal dialog does
@@ -104,9 +109,19 @@ function inPersistentLayer(target: Node) {
 
 const raising = new WeakMap<Document, { count: number; off: () => void }>()
 
+// A popover no layer owns, like an extension's that shows itself again to stay
+// on top, is left alone, or the two would raise each other forever.
+function ownedByLayer(opened: Element) {
+  return active().some(
+    (layer) =>
+      !!layer.el &&
+      (composedContains(layer.el, opened) || composedContains(opened, layer.el))
+  )
+}
+
 // The top layer stacks in the order things were shown, so a dialog opened
-// after a toast region covers it. Whenever another popover opens, persistent
-// ones are shown again, which moves them back to the top.
+// after a toast region covers it. Whenever another layer's popover opens,
+// persistent ones are shown again, which moves them back to the top.
 function raiseAbovePopups(doc: Document) {
   let entry = raising.get(doc)
   if (!entry) {
@@ -118,7 +133,7 @@ function raiseAbovePopups(doc: Document) {
       ) {
         return
       }
-      if (inPersistentLayer(opened)) {
+      if (inPersistentLayer(opened) || !ownedByLayer(opened)) {
         return
       }
       for (const el of persistentLayers()) {
@@ -209,7 +224,10 @@ function insideTreeAt(layer: Layer, hops: Node[], event?: Event): boolean {
     return true
   }
   return active().some(
-    (other) => other.parent === layer && insideTreeAt(other, hops, event)
+    (other) =>
+      other.parent === layer &&
+      (hops.some((hop) => other.covers?.(hop)) ||
+        insideTreeAt(other, hops, event))
   )
 }
 
@@ -465,7 +483,11 @@ function escapeTop(doc: Document, event: KeyboardEvent, from?: Layer) {
   const top = active()
     .filter((layer) => documentOf(layer) === doc)
     .at(-1)
-  if (!top?.onEscape || (from && top !== from)) {
+  if (
+    !top?.onEscape ||
+    top.takesEscape?.() === false ||
+    (from && top !== from)
+  ) {
     return
   }
   realm.escapeAt = performance.now()

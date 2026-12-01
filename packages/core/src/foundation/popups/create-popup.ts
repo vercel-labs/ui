@@ -70,6 +70,8 @@ type PopupState = {
    * while a title may still render, as on the server.
    */
   titled: boolean | null
+  /** Whether its content has an `aria-label` of its own, which names it in place of its trigger. */
+  named?: boolean
   /** Whether a description is rendered, which describes it. */
   described: boolean
   /** The `modal` in effect, from the option, the preset and the presentation. */
@@ -97,6 +99,8 @@ type PopupCore = {
   control: ReturnType<typeof createOpenSteps<string>>
   triggerElement: () => HTMLElement | undefined
   triggerSlot: string
+  firstTrigger: () => string | undefined
+  nextTrigger: (except?: string) => string | undefined
   triggerDisabled: (key: string) => boolean
   contentProps: (key?: string) => PopupContentProps
   rules?: PopupRules
@@ -125,6 +129,8 @@ type PopupRules = DismissRules & {
   persistent?: () => Element[]
   /** Escape while it's the topmost layer. Closes by default. */
   onEscape?: (event: KeyboardEvent) => void
+  /** Whether Escape is its own while it's the topmost layer. When not, the key stays the page's. */
+  takesEscape?: () => boolean
   /** Runs as it shows, with its layer. Returns a cleanup for when it hides. */
   onShow?: (layer: Layer) => (() => void) | void
   /** More of what `onOpenChange` hears, like which character opened a trigger menu. */
@@ -335,6 +341,19 @@ function createPopup<
     onlyTrigger = elements(context, triggerSlot).length <= 1
   })
 
+  // The first trigger rendered that's bound and in the page, besides `except`.
+  function nextTrigger(except?: string) {
+    for (const part of context.parts()) {
+      if (
+        part.slot === triggerSlot &&
+        part.key !== except &&
+        part.el?.isConnected
+      ) {
+        return part.key
+      }
+    }
+  }
+
   const core: PopupCore = {
     label: context.label,
     role: config.role ?? preset.role,
@@ -355,6 +374,15 @@ function createPopup<
     },
     triggerElement,
     triggerSlot,
+    nextTrigger,
+    // Before any binds, like on a server, the first rendered.
+    firstTrigger() {
+      for (const part of context.parts()) {
+        if (part.slot === triggerSlot) {
+          return nextTrigger() ?? part.key
+        }
+      }
+    },
     triggerDisabled: (key) =>
       !!context.props<{ disabled?: boolean }>(triggerSlot, key)?.disabled,
     contentProps,
@@ -420,6 +448,7 @@ function createPopup<
     parent: () => rules?.parent?.(),
     persistent: () => rules?.persistent?.() ?? [],
     finalFocus: () => contentProps().finalFocus,
+    takesEscape: rules?.takesEscape,
     onEscape: (event) =>
       rules?.onEscape
         ? rules.onEscape(event)

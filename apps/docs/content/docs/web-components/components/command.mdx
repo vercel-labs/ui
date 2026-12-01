@@ -290,7 +290,7 @@ Describes loading and failures. `<ui-command-status>` has the status role.
 
 ### CommandEmpty
 
-Shows while no command matches. `<ui-command-empty>` stays hidden while there are matches.
+Shows while no command matches, and screen readers read it when it appears. `<ui-command-empty>` stays hidden while there are matches.
 
 ### CommandList
 
@@ -459,7 +459,7 @@ Events fire on their own element and don't bubble, with the new state in `event.
 | `pages` property    | `ui-command`      | The stack of pages                                                    |
 | `api` property      | `ui-command`      | The [controller](#controller-1)                                       |
 | `valuechange` event | `ui-command`      | `detail: { value, reason, event, source, index }`                     |
-| `querychange` event | `ui-command`      | `detail: { value: query, reason, event, source }`                     |
+| `querychange` event | `ui-command`      | `detail: { value: query, reason, event, source, composing }`          |
 | `pageschange` event | `ui-command`      | `detail: { value: pages, reason, event, source }`                     |
 | `action` event      | `ui-command`      | `detail: { value, waitUntil(promise) }`, when a command runs          |
 | `loadmore` event    | `ui-command`      | When the last command is reached                                      |

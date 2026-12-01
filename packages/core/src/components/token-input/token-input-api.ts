@@ -19,6 +19,7 @@ import type {
 } from "./token-input"
 import {
   defaultCodec,
+  checkValue,
   isToken,
   normalizeValue,
   offsetText,
@@ -161,6 +162,8 @@ function tokenInputApiBody(
   let composing = false
   // The selection to restore once the DOM shows the next value.
   let pendingSelection: TextRange | undefined
+  // The edit an owner last canceled, which it may write back as its own value.
+  let canceled: { value: TokenInputValue; selection?: TextRange } | undefined
   // The value this instance committed last. Edits build on it, since a
   // controlled value comes back only once the owner renders. It also tells
   // this instance's own changes from a value set from outside.
@@ -223,9 +226,11 @@ function tokenInputApiBody(
       // A canceled edit the browser already made comes out of the DOM.
       committed = before
       pendingSelection = undefined
+      canceled = { value, selection: after }
       render()
       return false
     }
+    canceled = undefined
     if (record) {
       history.record({ value, selection: after ?? null }, { group })
     }
@@ -463,12 +468,21 @@ function tokenInputApiBody(
     setValue: (
       value: TokenInputValue,
       { reason = "imperative", event }: TokenInputChangeOptions = {}
-    ) =>
-      commit(value, {
+    ) => {
+      checkValue(value)
+      const next = normalizeValue(value)
+      const kept =
+        canceled && sameValue(canceled.value, next)
+          ? canceled.selection
+          : undefined
+      return commit(next, {
         reason,
         event,
-        selection: caretAt(valueLength(normalizeValue(value))),
-      }),
+        selection: sameValue(committed, next)
+          ? undefined
+          : (kept ?? caretAt(valueLength(next))),
+      })
+    },
     getText: (custom?: Parameters<typeof toText>[1]) =>
       toText(store.get().value, custom ?? codec()),
     getLabel: () => toLabel(store.get().value),
@@ -484,6 +498,7 @@ function tokenInputApiBody(
         resolve?: PromiseLike<void | Partial<TokenInsert>>
       } = {}
     ) {
+      checkValue([content].flat())
       const length = valueLength(committed)
       const range =
         typeof at === "object"
@@ -533,6 +548,9 @@ function tokenInputApiBody(
         view = next
         if (next) {
           render()
+          // An editor's followers, like a trigger menu writing its ARIA, may
+          // have connected before it was in the page.
+          emit({ type: "selection" })
         }
       },
       view: () => view,

@@ -73,6 +73,58 @@ test.describe("enhancements", { tag: "@enhancement" }, () => {
     await expect(field(page)).toBeFocused()
   })
 
+  test("with no trigger, Shift+Tab from the first field goes back to where it opened from", async ({
+    page,
+    open,
+  }) => {
+    await open("popover", { removable: "" })
+    await trigger(page).click()
+    await page.getByRole("button", { name: "Remove trigger" }).click()
+    await expect(trigger(page)).toHaveCount(0)
+    await page.keyboard.press("Escape")
+    await expect(dialog(page)).toBeHidden()
+    const opener = page.getByRole("button", { name: "Open with controller" })
+    await opener.click()
+    await expect(field(page)).toBeFocused()
+    await page.keyboard.press("Shift+Tab")
+    await expect(opener).toBeFocused()
+  })
+
+  test("Tab past the last control closes the popover when nothing on the page follows", async ({
+    page,
+    open,
+    tab,
+  }) => {
+    await open("popover")
+    for (const name of ["After", "Open with controller"]) {
+      await page
+        .getByRole("button", { name })
+        .evaluate((el) => ((el as HTMLButtonElement).disabled = true))
+    }
+    await trigger(page).click()
+    await page.getByRole("button", { name: "Close" }).focus()
+    await tab()
+    // Automated Firefox keeps focus inside when Tab has nowhere to go.
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+    await expect(dialog(page)).toBeHidden()
+  })
+
+  test("a control that turns disabled after Tab reaches it keeps the popover open", async ({
+    page,
+    open,
+    tab,
+  }) => {
+    await open("popover")
+    await trigger(page).click()
+    await page.getByRole("button", { name: "Save" }).focus()
+    await tab()
+    const close = page.getByRole("button", { name: "Close" })
+    await expect(close).toBeFocused()
+    await close.evaluate((el) => ((el as HTMLButtonElement).disabled = true))
+    await page.waitForTimeout(100)
+    await expect(dialog(page)).toBeVisible()
+  })
+
   test("a popover open from the start leaves focus alone", async ({
     page,
     open,
@@ -99,7 +151,7 @@ test.describe("enhancements", { tag: "@enhancement" }, () => {
         .evaluate((el) => (el as HTMLElement).inert)
     await trigger(page).click()
     await expect(dialog(page)).toBeVisible()
-    expect(await inert()).toBe(true)
+    await expect.poll(inert).toBe(true)
     await page.keyboard.press("Escape")
     await expect(dialog(page)).toBeHidden()
     expect(await inert()).toBe(false)
@@ -115,11 +167,13 @@ test.describe("enhancements", { tag: "@enhancement" }, () => {
     await open("popover", { modal: "true" })
     await trigger(page).click()
     await expect(dialog(page)).toBeVisible()
-    expect(
-      await page
-        .locator("button", { hasText: "Before" })
-        .evaluate((el) => (el as HTMLElement).inert)
-    ).toBe(true)
+    await expect
+      .poll(() =>
+        page
+          .locator("button", { hasText: "Before" })
+          .evaluate((el) => (el as HTMLElement).inert)
+      )
+      .toBe(true)
     expect(
       await page.locator("output").evaluate((el) => !!el.closest("[inert]"))
     ).toBe(false)

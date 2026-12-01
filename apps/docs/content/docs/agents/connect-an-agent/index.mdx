@@ -25,13 +25,14 @@ The bridge finds the components already on the page when you create it, and regi
 
 Use the agent entry from the same package as your components:
 
-| Framework      | Import From            |
-| -------------- | ---------------------- |
-| React          | `@ui-sdk/react/agent`  |
-| Vue            | `@ui-sdk/vue/agent`    |
-| Svelte         | `@ui-sdk/svelte/agent` |
-| Solid          | `@ui-sdk/solid/agent`  |
-| Web Components | `@ui-sdk/web/agent`    |
+| Framework      | Import From             |
+| -------------- | ----------------------- |
+| React          | `@ui-sdk/react/agent`   |
+| Vue            | `@ui-sdk/vue/agent`     |
+| Svelte         | `@ui-sdk/svelte/agent`  |
+| Solid          | `@ui-sdk/solid/agent`   |
+| Web Components | `@ui-sdk/web/agent`     |
+| Angular        | `@ui-sdk/angular/agent` |
 
 ## Add a Component
 
@@ -76,7 +77,7 @@ For this page, it returns:
 
 `ref` identifies this component. `actions` lists what the agent can ask it to do now.
 
-The snapshot includes ui-sdk components. It can also include components that left the page, such as a field in a closed tab, marked with `offPage: true`. A page with more than 100 components lists the first 100 and ends with an entry that says how many more there are; use `query` to find the rest.
+The snapshot includes ui-sdk components. A plain `<a href>` or a router link isn't one, so the agent can't find or press it. Render a link the agent should follow through a `Button`, as the Links section of the Button page shows, and it's listed with a `press` action. The snapshot can also include components that left the page, such as a field in a closed tab, marked with `offPage: true`. A page with more than 100 components lists the first 100 and ends with an entry that says how many more there are; use `query` to find the rest.
 
 ## Change a Value
 
@@ -108,7 +109,7 @@ if ("error" in found) {
 const [region] = found
 ```
 
-`query` returns `{ error }` when nothing on the page is named **Region**. Otherwise `region.items` holds up to 50 matching choices, each with a `value` and `label`, and `region.more` says how many matched beyond that. Leave out `text` to list the first 50. `query()` never opens anything. When a list's items only show while it's open, `items` is empty and `note` says so.
+`query` returns `{ error }` when nothing on the page is named **Region**. Otherwise `region.items` holds up to 50 matching choices, each with a `value` and `label`, and `region.more` says how many matched beyond that. Leave out `text` to list the first 50, and pass `from: 50` for the next 50. `query()` opens nothing unless you pass `closed: true`. When a list's items only show while it's open, `items` is empty and `note` says so.
 
 `query` also finds components without listing the page. `agent.query({ text: "Europe" })` returns the components whose label or row text has that word, and lists whose choices match, with those choices under them. `kind` keeps one kind, such as `"select"`.
 

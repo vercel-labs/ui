@@ -4,7 +4,7 @@
 // the api `createPopup` returns, so they take no preset of their own.
 import { dev } from "#dev"
 import { checkName } from "#name-check"
-import { flagWhileBound, settleFlag } from "../kernel/bound-keys"
+import { flagWhileBound, later, settleFlag } from "../kernel/bound-keys"
 import { openAttrs } from "../kernel/attrs"
 import { onProps } from "../kernel/part"
 import type { Part, SlotFactory } from "../kernel/primitive-types"
@@ -64,7 +64,7 @@ type PopupContentProps = PositionProps &
      * popup itself when it has none, `"content"` focuses the popup and `"none"` leaves focus where
      * it is. A CSS selector, an element or a function picks a specific element. Opening on hover
      * never moves focus, opening with touch focuses the popup itself so no on-screen keyboard
-     * appears, and hover presets never take focus.
+     * appears unless this isn't `"auto"`, and hover presets never take focus.
      * @defaultValue "auto"
      */
     initialFocus?:
@@ -205,22 +205,26 @@ function bindPopupContent(
           contentProps().initialFocus,
           rules?.preferredFocus
         )),
+    chosenFocus:
+      press && (() => (contentProps().initialFocus ?? "auto") !== "auto"),
     backdrop: () => element("backdrop"),
     ...rules?.bind?.(),
   })
 }
 
 // The first trigger is the one focus returns to until another opens the popup.
+// One that leaves while closed hands that on to `next`, the next one bound.
 function bindTrigger<State extends PopupState>(
   store: Store<State>,
-  key: string
+  key: string,
+  next?: (leaving: string) => string | undefined
 ) {
   if (store.get().trigger === null) {
     store.set({ trigger: key } as Partial<State>)
   }
   return () => {
     if (store.get().trigger === key && !store.get().open) {
-      store.set({ trigger: null } as Partial<State>)
+      store.set({ trigger: next?.(key) ?? null } as Partial<State>)
     }
   }
 }
@@ -268,7 +272,13 @@ function popupTrigger<State extends PopupState, Api extends PopupApi>(
       if (dev) {
         checkName(el, "The trigger", { component: api.internal.label, id })
       }
-      return bindTrigger(store, key)
+      const unbind = bindTrigger(store, key, api.internal.nextTrigger)
+      // A framework keeps the server's attributes where hydration differs, like
+      // beside a boundary the server rendered and the client renders later.
+      if (store.get().trigger === key && !el.hasAttribute("id")) {
+        el.id = `${id}-trigger`
+      }
+      return unbind
     },
   })
 }
@@ -329,7 +339,22 @@ function popupContent<State extends PopupState, Api extends PopupApi>(
     },
     bind(el, part) {
       settleFlag(part.store, "titled")
-      return bindPopupContent(el, part.api.internal, part.key, part)
+      const name = () => {
+        const named = el.hasAttribute("aria-label")
+        if (named !== !!part.store.get().named) {
+          later(part.store, (draft) => {
+            draft.named = named
+          })
+        }
+      }
+      name()
+      const observer = new MutationObserver(name)
+      observer.observe(el, { attributeFilter: ["aria-label"] })
+      const unbind = bindPopupContent(el, part.api.internal, part.key, part)
+      return () => {
+        observer.disconnect()
+        unbind?.()
+      }
     },
   })
 }

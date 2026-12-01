@@ -13,6 +13,7 @@ import {
   withSource,
   type ChangeSource,
 } from "./details"
+import { isDestroying } from "./keep"
 import { callbackName } from "./option-names"
 import type {
   PrimitiveContext,
@@ -85,7 +86,7 @@ function changeFrom<Options, State extends object>(
     value: State[Key],
     details: {
       reason: ReasonFor<Options, Key>
-      event?: Event
+      event?: Event | undefined
       source?: ChangeSource
       [extra: string]: unknown
     }
@@ -153,6 +154,7 @@ function changeFrom<Options, State extends object>(
       })
     }
     if (callbackDetails.canceled) {
+      watchers.cancel?.(context.id, key, callbackDetails.source)
       return false
     }
     watchers.change?.(context.id, key, value, callbackDetails, previous)
@@ -174,6 +176,44 @@ function changeFrom<Options, State extends object>(
       }
     }
     return true
+  }
+}
+
+// `createCommit` (in `input-source.ts`) with its source given.
+function commitFrom(context: LogContext, source: InputSource) {
+  return (
+    key: string,
+    value: unknown,
+    details: { reason: string; event?: Event; [extra: string]: unknown }
+  ) => {
+    if (isDestroying()) {
+      return
+    }
+    const commitDetails = createDetails(
+      details,
+      source(details.reason, details.event),
+      false
+    )
+    const callbacks = context.options() as Record<
+      string,
+      ((value: unknown, details: object) => void) | undefined
+    >
+    const callback = callbacks[callbackName(key, "Commit")]
+    if (callback) {
+      withSource(commitDetails.source, () => callback(value, commitDetails))
+    }
+    if (dev) {
+      emit({
+        type: "commit",
+        component: context.label,
+        id: context.id,
+        key,
+        value,
+        reason: details.reason,
+        source: commitDetails.source,
+      })
+    }
+    watchers.commit?.(context.id, key, value, commitDetails)
   }
 }
 
@@ -205,4 +245,4 @@ function log(
   debug(context, key, value, details.reason, source)
 }
 
-export { changeFrom, log }
+export { changeFrom, commitFrom, log }

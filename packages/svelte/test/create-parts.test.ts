@@ -1,9 +1,10 @@
 import { flushSync, mount, unmount } from "svelte"
-import { afterEach, describe, expect, test } from "vitest"
+import { afterEach, describe, expect, test, vi } from "vitest"
 import App from "./apps/picker-app.svelte"
 import ControlledApp from "./apps/picker-controlled-app.svelte"
 import ListboxApp from "./apps/listbox-parts-app.svelte"
 import ParentApp from "./apps/picker-parent-app.svelte"
+import SvgApp from "./apps/svg-parts-app.svelte"
 
 afterEach(() => document.body.replaceChildren())
 
@@ -90,6 +91,31 @@ describe("parts from createParts", () => {
     expect(() =>
       mount(ListboxApp, { target: document.body, props: { stray: true } })
     ).toThrow("A listbox item-indicator part must be used inside its item.")
+  })
+
+  test("a part mapped to an SVG tag is an SVG element", () => {
+    const app = mount(SvgApp, { target: document.body })
+    flushSync()
+    const circle = document.querySelector("circle")!
+    expect(circle.namespaceURI).toBe("http://www.w3.org/2000/svg")
+    expect(document.querySelector("div")!.namespaceURI).toBe(
+      "http://www.w3.org/1999/xhtml"
+    )
+    unmount(app)
+  })
+
+  test("an SVG part without focus handlers gets no focus listener", () => {
+    // Chrome makes an SVG element with a focus listener a Tab stop.
+    const listen = vi.spyOn(EventTarget.prototype, "addEventListener")
+    const app = mount(SvgApp, { target: document.body })
+    flushSync()
+    const circle = document.querySelector("circle")!
+    const types = listen.mock.calls
+      .filter((_, index) => listen.mock.contexts[index] === circle)
+      .map(([type]) => type)
+    listen.mockRestore()
+    expect(types.filter((type) => /^(focus|blur)/.test(type))).toEqual([])
+    unmount(app)
   })
 
   test("generated ids are unique per part", () => {

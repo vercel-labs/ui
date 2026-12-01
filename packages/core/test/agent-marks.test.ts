@@ -313,6 +313,72 @@ describe("data-agent-confirm", () => {
     expect(onClick).not.toHaveBeenCalled()
   })
 
+  test("aborting a call waiting for its turn settles it at once, and it never runs", async () => {
+    let answer: (ok: boolean) => void = () => {}
+    let signal: AbortSignal | undefined
+    const agent = createAgent({
+      allow: (step, context) => {
+        if (!step.confirm) {
+          return true
+        }
+        signal = context.signal
+        return new Promise<boolean>((resolve) => (answer = resolve))
+      },
+    })
+    const buy = mountButton("Buy credits")
+    buy.el.setAttribute("data-agent-confirm", "Charges $20")
+    const save = mountButton("Save")
+    const first = agent.act({
+      steps: [{ ref: "Buy credits", action: "press" }],
+    })
+    await vi.waitFor(() => expect(signal).toBeDefined())
+    const stop = new AbortController()
+    const second = agent.act(
+      { steps: [{ ref: "Save", action: "press" }] },
+      { signal: stop.signal }
+    )
+    stop.abort()
+    expect(await second).toMatchObject({
+      ok: false,
+      error: { step: 0, message: "press on Save was cancelled." },
+      steps: [],
+      values: {},
+    })
+    expect(signal?.aborted).toBe(false)
+    answer(true)
+    expect(await first).toMatchObject({ ok: true })
+    expect(buy.onClick).toHaveBeenCalledTimes(1)
+    await agent.query({ kind: "button" })
+    expect(save.onClick).not.toHaveBeenCalled()
+  })
+
+  test("a call cancelled while it waits for its turn rejects when its input can't be read", async () => {
+    let answer: (ok: boolean) => void = () => {}
+    let asked = false
+    const agent = createAgent({
+      allow: () => {
+        asked = true
+        return new Promise<boolean>((resolve) => (answer = resolve))
+      },
+    })
+    mountButton("Buy credits")
+    const save = mountButton("Save")
+    const first = agent.act({
+      steps: [{ ref: "Buy credits", action: "press" }],
+    })
+    await vi.waitFor(() => expect(asked).toBe(true))
+    const stop = new AbortController()
+    const second = agent.act(
+      { steps: [{ ref: "Save", action: "press", unexpected: 1n } as never] },
+      { signal: stop.signal }
+    )
+    stop.abort()
+    await expect(second).rejects.toThrow(TypeError)
+    answer(false)
+    await first
+    expect(save.onClick).not.toHaveBeenCalled()
+  })
+
   test("a step nobody answers fails after the timeout, aborts allow's signal and frees the next call", async () => {
     let signal: AbortSignal | undefined
     const agent = createAgent({
@@ -330,7 +396,7 @@ describe("data-agent-confirm", () => {
       steps: [{ ref: "Buy credits", action: "press" }],
     })
     expect(late.error?.message).toMatch(
-      /^No answer to press on c\d+ in 0 seconds\.$/
+      /^No answer to press on c\d+ in 50 ms, so it didn't run\. The page asks before an agent's step and nobody answered: tell the person what you could and couldn't do before trying again\.$/
     )
     expect(signal?.aborted).toBe(true)
   })
@@ -593,6 +659,39 @@ describe("data-agent-confirm on items", () => {
     const free = await choose(agent, "Free")
     expect(free.ok, free.error?.message).toBe(true)
     expect(instance.get()).toMatchObject({ value: "Free", open: false })
+  })
+
+  test("a select whose values are numbers keeps an option's mark and disabled state when it's named by its label", async () => {
+    const agent = createAgent()
+    const instance: ReturnType<typeof select> = select({
+      id: "plan",
+      items: [
+        { value: 1, label: "Free" },
+        { value: 2, label: "Pro" },
+        { value: 3, label: "Team", disabled: true },
+      ],
+      defaultValue: 1,
+      onOpenChange: optionsWhileOpen(
+        (value) =>
+          instance.part("item", {
+            value: value === "Free" ? 1 : 2,
+          }) as never
+      ),
+    })
+    const trigger = document.body.appendChild(document.createElement("button"))
+    trigger.setAttribute("aria-label", "Plan")
+    cleanups.push(bind(instance.part("trigger"), trigger), () =>
+      instance.destroy()
+    )
+    const marked = await choose(agent, "Pro")
+    expect(marked.error?.message).toMatch(
+      /^Needs a person: "Charges \$20 a month"/
+    )
+    const disabled = await choose(agent, "Team")
+    expect(disabled.error?.message).toMatch(
+      /^"Team" in Plan \(c\d+\) is disabled now\.$/
+    )
+    expect(instance.get()).toMatchObject({ value: 1, open: false })
   })
 
   test("a combobox's empty-query suggestion still reads the mark on its option, with no items of its own", async () => {
