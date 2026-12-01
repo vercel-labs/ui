@@ -3,7 +3,11 @@ import * as React from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, expect, test } from "vitest"
 import { createAgent } from "../src/agent"
-import { Checkbox, CheckboxGroup } from "../src/checkbox"
+import {
+  Checkbox,
+  CheckboxGroup,
+  createCheckboxGroupController,
+} from "../src/checkbox"
 import { Toggle, ToggleGroup } from "../src/toggle"
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -196,6 +200,36 @@ test("an agent's setValue on a secret group with a disabled item leaves it as it
   await React.act(async () => {
     ok = (
       await createAgent().act({
+        steps: [{ ref: "Channels", action: "setValue", args: [["push"]] }],
+      })
+    ).ok
+  })
+  const checked = [...document.querySelectorAll('[aria-checked="true"]')].map(
+    (box) => box.getAttribute("aria-label")
+  )
+  expect({ ok, checked }).toEqual({ ok: false, checked: ["Email"] })
+})
+
+test("an agent's setValue keeps a disabled checkbox the app checked while allow decided", async () => {
+  const controller = createCheckboxGroupController()
+  root = createRoot(document.body.appendChild(document.createElement("div")))
+  await React.act(async () =>
+    root!.render(
+      <CheckboxGroup aria-label="Channels" controller={controller}>
+        <Checkbox value="email" aria-label="Email" disabled />
+        <Checkbox value="push" aria-label="Push" />
+      </CheckboxGroup>
+    )
+  )
+  let ok: boolean | undefined
+  await React.act(async () => {
+    ok = (
+      await createAgent({
+        allow: () => {
+          controller.setValue(["email"])
+          return true
+        },
+      }).act({
         steps: [{ ref: "Channels", action: "setValue", args: [["push"]] }],
       })
     ).ok
