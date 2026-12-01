@@ -98,7 +98,7 @@ The same kinds work in a slot's `props` schema, which gives each part values of 
 | `"callback"`                        | A callback that reports something. Vue treats it as an emit; web components fire an event.       |
 | `"action"`                          | A function whose return value matters, such as a Promise. Vue keeps it as a function prop.       |
 | `"id"`                              | A string the adapter generates when it's omitted.                                                |
-| `"key"`                             | A list item's value, of any type. The part is keyed by it, and the parts inside see the key.     |
+| `"key"`                             | A list item's value, of any type. It keys the part, and a part inheriting `value` gets the key.  |
 
 For a part nested inside another part, `{ kind: "string", from: "item" }` inherits the same prop from the enclosing `item` when it's omitted. Use `from: "group.id"` to inherit a different prop, and add `required: true` when the part only makes sense inside its parent, so using it anywhere else throws. A function `(attribute) => value` can parse a web component attribute when none of the built-in kinds fit.
 
