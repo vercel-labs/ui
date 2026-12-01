@@ -188,6 +188,7 @@ const internalOf = (instance: PrimitiveInstance) =>
         options?: () => { emptyItems?: unknown; disabled?: unknown }
         isBranch?: (key: string) => boolean
         editor?: () => { element?: Element } | undefined
+        control?: unknown
       }
     }
   ).internal
@@ -603,7 +604,7 @@ function isWritable(el: Element) {
     return false
   }
   if (el.matches("input, textarea")) {
-    return el.matches(":read-write")
+    return !el.matches(":disabled, [readonly]")
   }
   const editable = el.closest("[contenteditable]")
   return !!editable && editable.getAttribute("contenteditable") !== "false"
@@ -664,8 +665,16 @@ function isComponentDisabled(
   const fields = parts.filter((part) =>
     part.el.matches("input, textarea, select")
   )
-  // A trigger menu writes into its field, which a person can't type in while it's read-only.
-  const field = internalOf(instance)?.editor?.()?.element
+  // A text field or a trigger menu writes into its own field, which a person can't type in
+  // while it's read-only, even when only the element says so, through a ref or `render`.
+  const internal = internalOf(instance)
+  const control =
+    typeof internal?.control === "function"
+      ? (internal.control() as Element | undefined)
+      : undefined
+  const field =
+    internal?.editor?.()?.element ??
+    (control?.matches("input, textarea") ? control : undefined)
   if (field && !isWritable(field)) {
     return true
   }
