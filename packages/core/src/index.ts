@@ -233,6 +233,7 @@ export {
   type CanvasRect,
   type Viewport,
   type ViewportOptions,
+  type ViewportPadding,
   type ViewportReason,
 } from "./foundation/canvas/viewport"
 export {
