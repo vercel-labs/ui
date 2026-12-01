@@ -118,7 +118,7 @@ root: slot({
 }),
 ```
 
-While it's bound, a drag with the middle button pans from anywhere in the frame, on a node too. So does a drag while Space is held. Space counts when focus is in the frame and isn't on something Space presses or types into, like a button or a text field, so those keep working. The frame has `data-panning` while Space is held, which is where a grab cursor goes.
+While it's bound, a drag with the middle button pans from anywhere in the frame, on a node too. So does a drag while Space is held. Space counts when focus is in the frame and isn't on something Space presses or types into, like a button or a text field, so those keep working. The frame has `data-panning` while a drag pans it and while Space is held, which is where a grab cursor goes.
 
 A press that pans doesn't click. The frame's `click` handler only hears a press that stayed put, so it's the place to clear a selection. Here, `api.select` is your own.
 

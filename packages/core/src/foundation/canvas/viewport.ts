@@ -74,11 +74,16 @@ const wheelUnit = (event: WheelEvent, surface: HTMLElement) =>
 const sidesOf = (padding: ViewportPadding) =>
   typeof padding === "number"
     ? { top: padding, right: padding, bottom: padding, left: padding }
-    : { top: 0, right: 0, bottom: 0, left: 0, ...padding }
+    : {
+        top: padding.top ?? 0,
+        right: padding.right ?? 0,
+        bottom: padding.bottom ?? 0,
+        left: padding.left ?? 0,
+      }
 
 // What Space presses, opens or types into when it has focus.
 const takesSpace =
-  "button, input, select, textarea, summary, a[href], [contenteditable]"
+  'button, input, select, textarea, summary, a[href], [contenteditable]:not([contenteditable="false"]), [role="button"], [role="checkbox"], [role="switch"], [role="radio"], [role="option"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="tab"], [role="treeitem"], [role="textbox"], [role="searchbox"], [role="combobox"]'
 
 /**
  * Pans and zooms a canvas. Call it once in `api` and keep it on the api.
@@ -134,6 +139,10 @@ function createViewport<State extends object>(
     view: Viewport
   } | null = null
   let stop: (() => void) | undefined
+  let spaceHeld = false
+  let panning = false
+  const markPanning = () =>
+    options.surface()?.toggleAttribute("data-panning", spaceHeld || panning)
   context.onDestroy(() => stop?.())
   // The pane `bindFindable` keeps at rest, and where it rests, which the world's `style` offsets by.
   let findable: HTMLElement | undefined
@@ -323,7 +332,8 @@ function createViewport<State extends object>(
     /**
      * Pans while one pointer drags the surface, and pinches with two. Call it
      * for presses on empty space. A press that pans doesn't click what it ends
-     * on, so a click on the surface is a press that stayed put.
+     * on, so a click on the surface is a press that stayed put. The surface
+     * has `data-panning` while it pans.
      */
     pointerdown(event: PointerEvent) {
       const surface = options.surface()
@@ -367,6 +377,10 @@ function createViewport<State extends object>(
         panned ||=
           pointers.size > 1 ||
           isDrag(e.clientX - event.clientX, e.clientY - event.clientY)
+        if (panned && !panning) {
+          panning = true
+          markPanning()
+        }
         const points = [...pointers.values()]
         const center = {
           x: points.reduce((s, p) => s + p.x, 0) / points.length,
@@ -416,6 +430,8 @@ function createViewport<State extends object>(
       const end = () => {
         pointers.clear()
         gesture = null
+        panning = false
+        markPanning()
         surface.removeEventListener("pointermove", move)
         surface.removeEventListener("pointerup", up)
         surface.removeEventListener("pointercancel", up)
@@ -457,14 +473,13 @@ function createViewport<State extends object>(
     /**
      * Lets a press pan from anywhere inside `el`, on an item too, with the
      * middle button or while Space is held, until the returned function runs.
-     * Space counts when focus is on nothing it presses or types into. `el`
-     * has `data-panning` while Space is held, for a grab cursor.
+     * Space counts when focus is on nothing it presses or types into. The
+     * surface has `data-panning` while Space is held too, for a grab cursor.
      */
     bindPan(el: HTMLElement) {
-      let held = false
       const hold = (next: boolean) => {
-        held = next
-        el.toggleAttribute("data-panning", next)
+        spaceHeld = next
+        markPanning()
       }
       const offs = [
         on(el, "keydown", (event) => {
@@ -491,7 +506,7 @@ function createViewport<State extends object>(
           el,
           "pointerdown",
           (event) => {
-            if (event.button === 1 || (held && event.button === 0)) {
+            if (event.button === 1 || (spaceHeld && event.button === 0)) {
               event.stopImmediatePropagation()
               api.pointerdown(event)
             }

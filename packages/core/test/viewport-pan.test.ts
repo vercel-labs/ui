@@ -154,6 +154,34 @@ test("a middle button pan doesn't press what it ends on", () => {
   expect(onAuxClick).not.toHaveBeenCalled()
 })
 
+test("the surface has data-panning while a drag pans it", () => {
+  const { surface } = canvas()
+  surface.dispatchEvent(pointer("pointerdown", 100, 100))
+  expect(surface.hasAttribute("data-panning")).toBe(false)
+  surface.dispatchEvent(pointer("pointermove", 140, 100))
+  expect(surface.hasAttribute("data-panning")).toBe(true)
+  surface.dispatchEvent(pointer("pointerup", 140, 100))
+  expect(surface.hasAttribute("data-panning")).toBe(false)
+})
+
+test("Space on a role button inside the canvas stays the button's", () => {
+  const { surface, item } = canvas()
+  item.setAttribute("role", "button")
+  const down = space("keydown")
+  item.dispatchEvent(down)
+  expect(down.defaultPrevented).toBe(false)
+  expect(surface.hasAttribute("data-panning")).toBe(false)
+})
+
+test("a padding side left undefined counts as none", () => {
+  const { instance } = canvas()
+  instance.api.viewport.fit(
+    { left: 0, top: 0, right: 200, bottom: 100 },
+    { padding: { top: undefined, bottom: 100 }, maxZoom: 4 }
+  )
+  expect(instance.get().viewport).toEqual({ x: 0, y: 0, zoom: 2 })
+})
+
 test("a press that pans doesn't click the surface, and one that stays put does", () => {
   const { surface } = canvas()
   const onClick = vi.fn()
