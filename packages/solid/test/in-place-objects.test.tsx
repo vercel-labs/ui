@@ -65,3 +65,30 @@ test("a part's state shows a crop changed in place", () => {
   flush()
   expect(root.className).toBe("x-0.3")
 })
+
+test("a field swapped for another with the same value reaches the cropper", () => {
+  const [state, setState] = createStore<{ crop: Record<string, number> }>({
+    crop: { x: 0.1, y: 0.1, width: 0.5, height: 0.5 },
+  })
+  let height = () => state.crop.height as number | undefined
+  dispose = render(
+    () => {
+      const { instance } = usePrimitive(imageCropper, () => ({
+        src: "a.png",
+        crop: state.crop as never,
+      }))
+      height = () => instance.get().crop.height
+      return <div />
+    },
+    document.body.appendChild(document.createElement("div"))
+  )
+  flush()
+  expect(height()).toBe(0.5)
+
+  setState((draft) => {
+    delete draft.crop.height
+    draft.crop.depth = 0.5
+  })
+  flush()
+  expect(height()).toBeUndefined()
+})

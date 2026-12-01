@@ -264,7 +264,7 @@ function createStoreObjects() {
       ) {
         continue
       }
-      const fields = Object.values(value)
+      const fields = Object.entries(value).flat()
       const last = seen[key]
       if (!last || last.from !== value) {
         seen[key] = { from: value, fields, handed: value }
