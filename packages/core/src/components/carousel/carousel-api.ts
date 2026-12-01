@@ -9,6 +9,7 @@ import { checkName } from "#name-check"
 import { clamp } from "../../foundation/number/steps"
 import { createAutoplay } from "./carousel-autoplay"
 import {
+  clearSlideOrder,
   clearSnapAreas,
   labelSlide,
   readCarouselLayout,
@@ -172,8 +173,7 @@ function carouselApiBody(
   })
   // A hidden slide has no box, so it isn't paged or counted. A hidden
   // carousel keeps every slide until it shows.
-  function shownSlides() {
-    const slides = elements(context, "item")
+  function shownSlides(slides = elements(context, "item")) {
     return element("viewport")?.getClientRects().length
       ? slides.filter(({ el }) => el.getClientRects().length > 0)
       : slides
@@ -312,10 +312,13 @@ function carouselApiBody(
       return
     }
     // Slides that bound before they were in the page, as Vue binds them, get watched now.
-    for (const { el } of elements(context, "item")) {
+    const all = elements(context, "item")
+    for (const { el } of all) {
       resizeObserver?.observe(el)
     }
-    const slides = shownSlides()
+    const slides = shownSlides(all)
+    // A hidden slide leaves the loop's order, so it shows again in its own place.
+    clearSlideOrder(all.filter((slide) => !slides.includes(slide)))
     items = slides.map(({ el }) => el)
     readDirection()
     // A loop rotates the slides, unless they don't lay out by CSS order, and

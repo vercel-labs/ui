@@ -432,4 +432,18 @@ test.describe("hidden slides", () => {
     await expect(slide(1)).not.toHaveAttribute("data-active")
     await expect(slide(2)).toHaveAttribute("data-active")
   })
+
+  test("a slide hidden while it loops shows again in its own place", async ({
+    page,
+    open,
+  }) => {
+    await open("carousel", { loop: "" })
+    const slide = (index: number) =>
+      slideLink(page, index).locator("xpath=ancestor::*[@role='group'][1]")
+    await previousButton(page).click()
+    await expectShown(page, 4)
+    await expect(slide(1)).toHaveCSS("order", /[1-9]/)
+    await slide(1).evaluate((el) => el.setAttribute("hidden", ""))
+    await expect(slide(1)).toHaveCSS("order", "0")
+  })
 })
