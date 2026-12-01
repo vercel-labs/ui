@@ -206,9 +206,12 @@ function resizeBox(
   if (ratio) {
     // A corner follows whichever edge moved further; an edge sets the other side.
     if ((west || east) && (north || south)) {
-      if (
-        Math.abs(width / from.width - 1) >= Math.abs(height / from.height - 1)
-      ) {
+      const widthLeads =
+        from.width && from.height
+          ? Math.abs(width / from.width - 1) >=
+            Math.abs(height / from.height - 1)
+          : width >= height * ratio
+      if (widthLeads) {
         height = width / ratio
       } else {
         width = height * ratio
@@ -481,7 +484,7 @@ function createResize<State extends object>(
       at: { x: number; y: number },
       surface: HTMLElement
     ) {
-      if (!drags.accepts(event)) {
+      if (!drags.accepts(event) || options.disabled?.(key)) {
         return
       }
       const from = { ...at, width: 0, height: 0 }

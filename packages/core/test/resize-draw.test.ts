@@ -35,7 +35,7 @@ const pointer = (type: string, x: number, y: number, shiftKey = false) =>
 function sheet(
   options: Pick<
     ResizeOptions<SheetState>,
-    "snap" | "onDraftChange" | "min" | "bounds"
+    "snap" | "onDraftChange" | "min" | "bounds" | "disabled"
   > = {}
 ) {
   const primitive = definePrimitive({
@@ -125,6 +125,36 @@ test("Shift keeps a drawn box square, and bounds keep it inside", () => {
     width: 50,
     height: 50,
   })
+})
+
+test("Shift follows the longer side of a drawn box", () => {
+  const { instance, surface } = sheet()
+  surface.dispatchEvent(pointer("pointerdown", 100, 100))
+  document.dispatchEvent(pointer("pointermove", 120, 180, true))
+  document.dispatchEvent(pointer("pointerup", 120, 180, true))
+  expect(instance.get().boxes.drawn).toEqual({
+    x: 100,
+    y: 100,
+    width: 80,
+    height: 80,
+  })
+  surface.dispatchEvent(pointer("pointerdown", 200, 200))
+  document.dispatchEvent(pointer("pointermove", 260, 200, true))
+  document.dispatchEvent(pointer("pointerup", 260, 200, true))
+  expect(instance.get().boxes.drawn).toEqual({
+    x: 200,
+    y: 200,
+    width: 60,
+    height: 60,
+  })
+})
+
+test("a disabled key draws nothing", () => {
+  const { instance, surface } = sheet({ disabled: () => true })
+  surface.dispatchEvent(pointer("pointerdown", 100, 100))
+  document.dispatchEvent(pointer("pointermove", 160, 140))
+  document.dispatchEvent(pointer("pointerup", 160, 140))
+  expect(Object.keys(instance.get().boxes)).toEqual(["first"])
 })
 
 test("a press that doesn't move draws nothing", () => {
