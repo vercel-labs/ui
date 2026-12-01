@@ -185,9 +185,11 @@ const internalOf = (instance: PrimitiveInstance) =>
         keyOf?: (value: unknown) => string
         elementOf?: (key: string) => Element | undefined
         allowCustomValue?: () => boolean
-        options?: () => { emptyItems?: unknown }
+        options?: () => { emptyItems?: unknown; disabled?: unknown }
         isBranch?: (key: string) => boolean
         keys?: () => string[]
+        editor?: () => { element?: Element } | undefined
+        control?: unknown
       }
     }
   ).internal
@@ -597,7 +599,53 @@ function rootState(parts: Bound[]) {
   return (root ? partState(root) : {}) as Record<string, unknown>
 }
 
-function isComponentDisabled(state: Record<string, unknown>, parts: Bound[]) {
+// Whether a person can type in a field: a text input, or an editor's contenteditable root.
+function isWritable(el: Element) {
+  if (el.matches('[aria-readonly="true"], [aria-disabled="true"]')) {
+    return false
+  }
+  if (el.matches("input, textarea")) {
+    return !el.matches(":disabled, [readonly]")
+  }
+  const editable = el.closest("[contenteditable]")
+  return !!editable && editable.getAttribute("contenteditable") !== "false"
+}
+
+// A person opens a popup from its triggers, so a closed one whose triggers are all disabled stays
+// closed, and so does a disabled tooltip or hover card.
+function staysClosed(instance: PrimitiveInstance, parts: Bound[]) {
+  if ((instance.get() as { open?: unknown }).open !== false) {
+    return false
+  }
+  if (internalOf(instance)?.options?.().disabled === true) {
+    return true
+  }
+  const triggers = parts.filter((part) =>
+    /^(context-)?trigger$/.test(part.slot)
+  )
+  // A field opens it too, like a combobox's input.
+  const typed = parts.some((part) =>
+    part.el.matches("input:read-write, textarea:read-write")
+  )
+  return (
+    !typed &&
+    triggers.length > 0 &&
+    triggers.every(
+      (part) =>
+        (part.props as { disabled?: unknown } | undefined)?.disabled === true ||
+        part.el.matches(":disabled")
+    )
+  )
+}
+
+function isComponentDisabled(
+  state: Record<string, unknown>,
+  parts: Bound[],
+  instance: PrimitiveInstance
+) {
+  if (staysClosed(instance, parts)) {
+    return true
+  }
   if (
     state.disabled === true ||
     state.formDisabled === true ||
@@ -618,6 +666,19 @@ function isComponentDisabled(state: Record<string, unknown>, parts: Bound[]) {
   const fields = parts.filter((part) =>
     part.el.matches("input, textarea, select")
   )
+  // A text field or a trigger menu writes into its own field, which a person can't type in
+  // while it's read-only, even when only the element says so, through a ref or `render`.
+  const internal = internalOf(instance)
+  const control =
+    typeof internal?.control === "function"
+      ? (internal.control() as Element | undefined)
+      : undefined
+  const field =
+    internal?.editor?.()?.element ??
+    (control?.matches("input, textarea") ? control : undefined)
+  if (field && !isWritable(field)) {
+    return true
+  }
   return (
     !!rootOf(parts)?.matches(":disabled") ||
     (fields.length > 0 && fields.every((part) => part.el.matches(":disabled")))
@@ -1021,7 +1082,7 @@ function describe(entry: Entry, instance: PrimitiveInstance, parts: Bound[]) {
   if (triggers.length) {
     out.buttons = triggers.map(textOrName)
   }
-  if (isComponentDisabled(state, parts)) {
+  if (isComponentDisabled(state, parts, instance)) {
     out.disabled = true
   } else {
     out.actions = actionsOf(entry, api)
@@ -1624,7 +1685,8 @@ function createAgent(
       !found.button &&
       text !== undefined &&
       api.setOpen &&
-      !(instance.get() as { open?: boolean }).open
+      !(instance.get() as { open?: boolean }).open &&
+      !staysClosed(instance, bound(instance))
     ) {
       await beforeOpen()
       opened = true
@@ -1739,7 +1801,11 @@ function createAgent(
       if (
         !entry.agent?.reveals ||
         known?.has(entry.ref) ||
-        isComponentDisabled(instance.get() as Record<string, unknown>, parts)
+        isComponentDisabled(
+          instance.get() as Record<string, unknown>,
+          parts,
+          instance
+        )
       ) {
         return []
       }
@@ -3015,7 +3081,8 @@ function createAgent(
         !press &&
         isComponentDisabled(
           instance.get() as Record<string, unknown>,
-          bound(instance)
+          bound(instance),
+          instance
         )
       ) {
         throw new Error(`${entry.component} ${entry.ref} is disabled now.`)
