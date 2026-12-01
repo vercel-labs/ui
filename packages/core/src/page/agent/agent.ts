@@ -187,6 +187,7 @@ const internalOf = (instance: PrimitiveInstance) =>
         allowCustomValue?: () => boolean
         options?: () => { emptyItems?: unknown }
         isBranch?: (key: string) => boolean
+        keys?: () => string[]
       }
     }
   ).internal
@@ -2416,7 +2417,7 @@ function createAgent(
     ) {
       action = "press"
     }
-    let refuseBlocked: ((asked?: boolean) => void) | undefined
+    let refuseBlocked: (() => void) | undefined
     let run: () => unknown
     let press: Awaited<ReturnType<typeof pressing>> | undefined
     if (action === "press") {
@@ -2887,10 +2888,30 @@ function createAgent(
           multiple?: boolean
           deselectable?: boolean
         }
+        // A secret group answers the same whatever it holds, so a disabled choice is refused
+        // whether it's on or not, and so is replacing the value of a group that has one.
+        const mine = entry.secret ? [] : held
+        const replaces =
+          action === "setValue" &&
+          /^(toggle|checkbox)$/.test(entry.component) &&
+          Array.isArray(value)
+        if (
+          entry.secret &&
+          replaces &&
+          (disabledItems(entry, instance).size > 0 ||
+            (internalOf(instance)?.keys?.() ?? []).some((item) => {
+              const el = elementOf?.(item)
+              return !!el && isDisabledElement(el)
+            }))
+        ) {
+          throw new Error(
+            `${entry.label ?? entry.component} (${entry.ref}) has a disabled item, so its value can't be replaced. Change its items one at a time.`
+          )
+        }
         if (
           action === "setValue" &&
           entry.component === "toggle" &&
-          held.length > 0 &&
+          (entry.secret || held.length > 0) &&
           chosen.length === 0 &&
           group.multiple === false &&
           group.deselectable === false
@@ -2900,24 +2921,19 @@ function createAgent(
           )
         }
         // Read again once `allow` answers, since an item can turn disabled while the person decides.
-        refuseBlocked = (asked = false) => {
+        refuseBlocked = () => {
           const disabled = new Set([
             ...(whileOpen ?? []),
             ...disabledItems(entry, instance),
           ])
           // A person can't release a disabled toggle or checkbox that's on either, except
-          // by pressing another in a toggle group that holds one. A secret group's choices
-          // aren't the agent's to probe, so it hears of them only once `allow` agrees.
+          // by pressing another in a toggle group that holds one.
           const released =
-            action === "setValue" &&
-            (asked || !entry.secret) &&
-            /^(toggle|checkbox)$/.test(entry.component) &&
-            Array.isArray(value) &&
-            !(group.multiple === false && chosen.length > 0)
-              ? held.filter((item) => !chosen.includes(item))
+            replaces && !(group.multiple === false && chosen.length > 0)
+              ? mine.filter((item) => !chosen.includes(item))
               : []
           const blocked = [
-            ...chosen.filter((item) => !held.includes(item)),
+            ...chosen.filter((item) => !mine.includes(item)),
             ...released,
           ].find((item) => {
             const el = elementOf?.(item)
@@ -2929,9 +2945,7 @@ function createAgent(
           const items =
             dataOf(entry, instance) ?? renderedItems(bound(instance))
           const label =
-            entry.secret && held.includes(blocked)
-              ? "[redacted]"
-              : items.find((item) => item.value === blocked)?.label || blocked
+            items.find((item) => item.value === blocked)?.label || blocked
           throw new Error(
             `"${label}" in ${entry.label ?? entry.component} (${entry.ref}) is disabled now.`
           )
@@ -3000,7 +3014,7 @@ function createAgent(
       ) {
         throw new Error(`${entry.component} ${entry.ref} is disabled now.`)
       }
-      refuseBlocked?.(true)
+      refuseBlocked?.()
     } catch (refused) {
       // A popup the press opened to find its button closes again, as it was.
       if (press?.opened) {

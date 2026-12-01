@@ -113,35 +113,95 @@ test("an agent's setValue([]) keeps a toggle pressed in a group that can't be em
   expect({ ok, pressed: on }).toEqual({ ok: false, pressed: ["Left"] })
 })
 
-async function clearSecret(allow?: () => boolean) {
+type Step = { action: string; args: unknown[] }
+
+async function secretAnswer(view: React.ReactNode, ref: string, step: Step) {
   root = createRoot(document.body.appendChild(document.createElement("div")))
   await React.act(async () =>
-    root!.render(
-      <div data-agent-secret="">
-        <CheckboxGroup aria-label="Channels" defaultValue={["email"]}>
-          <Checkbox value="email" aria-label="Email" disabled />
-          <Checkbox value="push" aria-label="Push" />
-        </CheckboxGroup>
-      </div>
-    )
+    root!.render(<div data-agent-secret="">{view}</div>)
   )
-  let result: { ok: boolean; error?: { message: string } } | undefined
+  let message = ""
   await React.act(async () => {
-    result = await createAgent({ allow }).act({
-      steps: [{ ref: "Channels", action: "setValue", args: [[]] }],
+    const result = await createAgent({ allow: () => false }).act({
+      steps: [{ ref, ...step }],
     })
+    message = result.error?.message ?? ""
   })
-  return { ok: result!.ok, message: result!.error?.message ?? "" }
+  await React.act(async () => root?.unmount())
+  root = undefined
+  document.body.replaceChildren()
+  return message.replace(/\(\w+\)/g, "(ref)")
 }
 
-test("an agent's setValue([]) on a secret group never names the disabled choice it keeps", async () => {
-  const { ok, message } = await clearSecret()
-  expect(ok).toBe(false)
-  expect(message).not.toMatch(/email/i)
-})
+const formats = (pressed: string[], deselectable = true) => (
+  <ToggleGroup
+    multiple={deselectable}
+    deselectable={deselectable}
+    aria-label="Formats"
+    defaultValue={pressed}
+  >
+    <Toggle value="bold" disabled>
+      Bold
+    </Toggle>
+    <Toggle value="italic">Italic</Toggle>
+  </ToggleGroup>
+)
 
-test("an agent's setValue([]) on a secret group hears no disabled choice when allow refuses", async () => {
-  const { ok, message } = await clearSecret(() => false)
-  expect(ok).toBe(false)
-  expect(message).not.toMatch(/email|disabled/i)
+const channels = (checked: string[]) => (
+  <CheckboxGroup aria-label="Channels" defaultValue={checked}>
+    <Checkbox value="email" aria-label="Email" disabled />
+    <Checkbox value="push" aria-label="Push" />
+  </CheckboxGroup>
+)
+
+test.each([
+  ["Formats", (on: boolean) => formats(on ? ["bold"] : []), "setValue", [[]]],
+  [
+    "Formats",
+    (on: boolean) => formats(on ? ["bold"] : []),
+    "setValue",
+    [["bold"]],
+  ],
+  ["Formats", (on: boolean) => formats(on ? ["bold"] : []), "toggle", ["bold"]],
+  [
+    "Formats",
+    (on: boolean) => formats(on ? ["bold"] : ["italic"], false),
+    "setValue",
+    [[]],
+  ],
+  [
+    "Channels",
+    (on: boolean) => channels(on ? ["email"] : []),
+    "setValue",
+    [[]],
+  ],
+] as const)(
+  "an agent's answer on secret %s to %s(%j) is the same whatever it holds",
+  async (ref, view, action, args) => {
+    const on = await secretAnswer(view(true), ref, { action, args: [...args] })
+    const off = await secretAnswer(view(false), ref, {
+      action,
+      args: [...args],
+    })
+    expect(on).toBe(off)
+  }
+)
+
+test("an agent's setValue on a secret group with a disabled item leaves it as it is", async () => {
+  root = createRoot(document.body.appendChild(document.createElement("div")))
+  await React.act(async () =>
+    root!.render(<div data-agent-secret="">{channels(["email"])}</div>)
+  )
+  let ok: boolean | undefined
+  await React.act(async () => {
+    ok = (
+      await createAgent().act({
+        steps: [{ ref: "Channels", action: "setValue", args: [["push"]] }],
+      })
+    ).ok
+  })
+  const checked = [...document.querySelectorAll('[aria-checked="true"]')].map(
+    (box) => box.getAttribute("aria-label")
+  )
+  expect({ ok, checked }).toEqual({ ok: false, checked: ["Email"] })
 })
