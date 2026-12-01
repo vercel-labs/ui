@@ -176,17 +176,26 @@ function bindPanel(el: HTMLElement, panel: PanelBinding) {
     // Exit animations keyed on the state must be running when animateOut looks for them.
     el.removeAttribute("data-open")
     el.setAttribute("data-closed", "")
-    // From the size it has now, so an interrupted opening animates back from
-    // where it is. Keyframes read the variable, so it holds until the end.
-    const style = getComputedStyle(el)
-    size(style.height, style.width)
-    // Commits that size, so the change to zero animates from it.
-    void el.offsetHeight
-    // `stop` stays set, so reopening before the exit resets clears it at once.
-    stop = animateOut(el, () => {
-      size("0px")
-      panel.exited()
-      panel.settled(false)
+    // Content added in the update that closes the panel renders after this
+    // change, so the size is read once it's there, still before the next paint.
+    let waiting = true
+    stop = () => (waiting = false)
+    queueMicrotask(() => {
+      if (!waiting) {
+        return
+      }
+      // From the size it has now, so an interrupted opening animates back from
+      // where it is. Keyframes read the variable, so it holds until the end.
+      const style = getComputedStyle(el)
+      size(style.height, style.width)
+      // Commits that size, so the change to zero animates from it.
+      void el.offsetHeight
+      // `stop` stays set, so reopening before the exit resets clears it at once.
+      stop = animateOut(el, () => {
+        size("0px")
+        panel.exited()
+        panel.settled(false)
+      })
     })
   }
 
