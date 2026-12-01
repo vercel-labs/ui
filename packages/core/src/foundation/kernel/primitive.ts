@@ -9,7 +9,7 @@ import {
   warn,
   warnMissing,
 } from "#dev"
-import { itemKey } from "../lists/listbox-engine"
+import { itemKey } from "./item-key"
 import { connectController } from "./controller"
 import { derives, withDerived } from "./derive"
 import { withSource, type ChangeSource } from "./details"
