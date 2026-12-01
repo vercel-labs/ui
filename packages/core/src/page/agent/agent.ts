@@ -134,11 +134,10 @@ const synonyms: Record<string, string[]> = {
   toggle: ["setOpen", "setChecked", "setPressed"],
   select: ["setValue"],
 }
-// Actions that move a component from where it is. One whose method answers
-// false moved nothing, like an increment at the max, where a clear of an
-// empty field leaves it as the step asked.
-const moves =
-  /^(increment|decrement|next|previous|toggle|insert|remove)([A-Z]|$)/
+// Actions that put a component in a state, like an open or a pause, did as
+// asked when it already is in it, so a false from one isn't a refusal.
+const reaches =
+  /^(open|close|show|hide|play|pause|first|last|select|expand|collapse|clear|reset)([A-Z]|$)/
 const openAfter: Record<string, boolean> = {
   open: true,
   show: true,
@@ -3270,13 +3269,22 @@ function createAgent(
                 : null
               : undefined
       const stuck = expanded !== undefined && expanded !== (action === "expand")
+      // A set already at its goal, like a clear of an empty field, did as asked.
+      // Any other method that answers false, like an increment at the max or
+      // an app's own action, moved nothing.
+      const already =
+        result === false &&
+        !!setKey &&
+        setKey in before &&
+        !differs(was, now) &&
+        sameValue(now, goal!.value)
+      const unmoved =
+        result === false &&
+        !(setKey && setKey in before) &&
+        !reaches.test(action) &&
+        expanded === undefined
       // A private component says nothing of what it holds, not even that it stayed.
-      if (
-        !secret &&
-        (turnedDown !== undefined ||
-          (result === false && moves.test(action)) ||
-          stuck)
-      ) {
+      if (!secret && (turnedDown !== undefined || unmoved || stuck)) {
         // A page can turn a move down and make it itself a moment later, like
         // a router that owns the page number, so it gets the same second.
         const still = () => {
@@ -3304,6 +3312,18 @@ function createAgent(
           throw new Error(
             `${action} on ${entry.label ?? entry.component} (${entry.ref}) changed nothing${key ? `: it is still ${JSON.stringify(redact(entry, before[key], key) ?? null)}` : ""}.`
           )
+        }
+      }
+      if (already && !secret) {
+        const held =
+          setKey === "open"
+            ? now
+              ? "open"
+              : "closed"
+            : `${setKey === "value" ? "" : `${setKey} `}${JSON.stringify(redact(entry, now, setKey) ?? null)}`
+        return {
+          ref: entry.ref,
+          result: `${entry.label ?? entry.component} (${entry.ref}) is already ${held}, so nothing changed.`,
         }
       }
       return { ref: entry.ref, result: result ?? null }
