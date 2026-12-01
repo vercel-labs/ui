@@ -251,11 +251,7 @@ const parsed = [new Map<string, string[]>(), new Map<string, string[]>()]
 const alternatives = new Map<string, string[]>()
 
 function eachShortcut(shortcut: string) {
-  let all = alternatives.get(shortcut)
-  if (!all) {
-    alternatives.set(shortcut, (all = shortcut.split(/\s+/).filter(Boolean)))
-  }
-  return all
+  return shortcut.split(/\s+/).filter(Boolean)
 }
 
 function matchesKeys(event: KeyboardEvent, shortcut: string, apple: boolean) {
@@ -291,7 +287,11 @@ function matchedShortcut(
   if (typeof event.key !== "string") {
     return undefined
   }
-  return eachShortcut(shortcut).find((one) => matchesKeys(event, one, apple))
+  let all = alternatives.get(shortcut)
+  if (!all) {
+    alternatives.set(shortcut, (all = eachShortcut(shortcut)))
+  }
+  return all.find((one) => matchesKeys(event, one, apple))
 }
 
 /**
