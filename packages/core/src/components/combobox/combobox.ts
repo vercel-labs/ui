@@ -302,7 +302,10 @@ type ComboboxEitherOptions<T, Multiple> = {
   ) => void
 } & (boolean extends Multiple ? unknown : never)
 
-/** The options of a combobox that don't depend on `multiple`. */
+/**
+ * The options of a combobox that don't depend on `multiple`.
+ * @stable
+ */
 type ComboboxSharedOptions<T> = PortalProps & {
   /** The input's text, which filters the list. Pass it to control it. Choosing an item sets it to the item's label, or empties it with `multiple`. */
   query?: string
@@ -807,6 +810,7 @@ export {
   type ComboboxPrimitive,
   type ComboboxQueryChangeReason,
   type ComboboxSelectAllState,
+  type ComboboxSharedOptions,
   type ComboboxStatusState,
   type ComboboxTriggerState,
   type ComboboxValue,

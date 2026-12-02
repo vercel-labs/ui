@@ -183,7 +183,10 @@ type ListboxEitherOptions<T, Multiple> = {
   ) => void
 } & (boolean extends Multiple ? unknown : never)
 
-/** The options of a listbox that don't depend on `multiple`. */
+/**
+ * The options of a listbox that don't depend on `multiple`.
+ * @stable
+ */
 type ListboxSharedOptions<T> = {
   /**
    * Whether the selection follows focus. `"automatic"`: arrow keys, Home, End and typing select the option they move to, and with `multiple` a press replaces the selection while Ctrl or ⌘ adds to it, like a native multiple select. `"manual"`: keys only move focus, and Space, Enter or a press selects, or toggles with `multiple`.
@@ -384,6 +387,7 @@ export {
   type ListboxItemState,
   type ListboxOptions,
   type ListboxPrimitive,
+  type ListboxSharedOptions,
   type ListboxState,
   type ListboxValue,
   type ListboxValueChangeReason,

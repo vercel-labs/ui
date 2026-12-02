@@ -262,7 +262,10 @@ type SelectEitherOptions<T, Multiple> = {
   ) => void
 } & (boolean extends Multiple ? unknown : never)
 
-/** The options of a select that don't depend on `multiple`. */
+/**
+ * The options of a select that don't depend on `multiple`.
+ * @stable
+ */
 type SelectSharedOptions<T> = PortalProps & {
   /** Whether the list is open. Pass it to control it. */
   open?: boolean
@@ -702,6 +705,7 @@ export {
   type SelectPrimitive,
   type SelectQueryChangeReason,
   type SelectSelectAllState,
+  type SelectSharedOptions,
   type SelectStatusState,
   type SelectTriggerProps,
   type SelectTriggerState,
