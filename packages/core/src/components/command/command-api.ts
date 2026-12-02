@@ -18,7 +18,11 @@ import {
   type SearchFilter,
 } from "../../foundation/lists/autocomplete-core"
 import { commandShortcuts, findCommand, pageItems } from "./command-data"
-import { initialApple } from "../../foundation/platform/platform"
+import {
+  initialApple,
+  isApple,
+  matchedShortcut,
+} from "../../foundation/platform/platform"
 import { noListing } from "../../foundation/lists/listbox-listing"
 import { announcePending, isPromise } from "../../foundation/kernel/action"
 import { isComposing, selectEvent } from "../../foundation/kernel/events"
@@ -288,6 +292,16 @@ function commandApiBody(
     const { value, query, pages } = store.get()
     switch (event.key) {
       case "Enter": {
+        // A modified Enter that a shortcut claims is left to it. Otherwise it
+        // runs the command, whose `onSelect` reads the modifiers.
+        if (
+          (event.ctrlKey || event.metaKey || event.altKey) &&
+          shortcuts
+            .list()
+            .some(({ keys }) => matchedShortcut(event, keys, isApple()))
+        ) {
+          return
+        }
         if (value === null) {
           // The search isn't form data, so Enter never submits a form around it.
           if (!isComposing(event)) {
