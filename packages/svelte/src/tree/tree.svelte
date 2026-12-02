@@ -175,9 +175,10 @@ A tree of items that expand and collapse, with one tab stop and arrow keys betwe
       next: string | string[] | null,
       details: ChangeDetails<TreeValueChangeReason>
     ) => {
-      // The callback runs first, so canceling there also keeps a bound `value` as it was.
+      // The callback runs first, so a cancel there keeps `value`, and a value the parent sets there wins.
+      const before = value
       onValueChange?.(next as TreeValue<Mode>, details)
-      if (!details.canceled) {
+      if (!details.canceled && value === before) {
         value = next as TreeValue<Mode>
       }
     },
@@ -185,8 +186,9 @@ A tree of items that expand and collapse, with one tab stop and arrow keys betwe
       next: string[],
       details: ChangeDetails<TreeExpandedChangeReason>
     ) => {
+      const before = expanded
       onExpandedChange?.(next, details)
-      if (!details.canceled) {
+      if (!details.canceled && expanded === before) {
         expanded = next
       }
     },
@@ -194,8 +196,9 @@ A tree of items that expand and collapse, with one tab stop and arrow keys betwe
       next: string[],
       details: ChangeDetails<TreeCheckedChangeReason>
     ) => {
+      const before = checked
       onCheckedChange?.(next, details)
-      if (!details.canceled) {
+      if (!details.canceled && checked === before) {
         checked = next
       }
     },

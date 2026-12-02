@@ -47,9 +47,10 @@ An item that checks and unchecks an option.
     defaultChecked,
     closeOnSelect,
     onCheckedChange: (next: boolean, details: CheckedDetails) => {
-      // The callback runs first, so canceling there also keeps a bound `checked` as it was.
+      // The callback runs first, so a cancel there keeps `checked`, and a value the parent sets there wins.
+      const before = checked
       onCheckedChange?.(next, details)
-      if (!details.canceled) {
+      if (!details.canceled && checked === before) {
         checked = next
       }
     },

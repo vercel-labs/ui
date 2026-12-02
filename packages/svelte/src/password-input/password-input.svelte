@@ -74,8 +74,9 @@ Holds the field and its toggle. Presses on its own text and icons focus the fiel
       next: string,
       details: ChangeDetails<InputValueChangeReason>
     ) => {
+      const before = value
       onValueChange?.(next, details)
-      if (!details.canceled) {
+      if (!details.canceled && value === before) {
         value = next
       }
     },
@@ -83,8 +84,9 @@ Holds the field and its toggle. Presses on its own text and icons focus the fiel
       next: boolean,
       details: ChangeDetails<PasswordInputVisibleChangeReason>
     ) => {
+      const before = visible
       onVisibleChange?.(next, details)
-      if (!details.canceled) {
+      if (!details.canceled && visible === before) {
         visible = next
       }
     },

@@ -110,15 +110,17 @@ A region of slides that scroll a page at a time. Name it with `aria-label`.
     debug,
     // The callbacks run first, so canceling there also keeps a bound value as it was.
     onPageChange: (next: number, details: PageDetails) => {
+      const before = page
       onPageChange?.(next, details)
-      if (!details.canceled) {
+      if (!details.canceled && page === before) {
         page = next
       }
     },
     onPageChangeComplete,
     onPlayingChange: (next: boolean, details: PlayingDetails) => {
+      const before = playing
       onPlayingChange?.(next, details)
-      if (!details.canceled) {
+      if (!details.canceled && playing === before) {
         playing = next
       }
     },

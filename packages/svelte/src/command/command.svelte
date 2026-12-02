@@ -135,21 +135,24 @@ A search field over an always-open list of commands. Renders a `div` around them
       next: string | null,
       details: CommandValueChangeDetails
     ) => {
-      // The callback runs first, so canceling there also keeps a bound `value` as it was.
+      // The callback runs first, so a cancel there keeps `value`, and a value the parent sets there wins.
+      const before = value
       onValueChange?.(next, details)
-      if (!details.canceled) {
+      if (!details.canceled && value === before) {
         value = next
       }
     },
     onQueryChange: (next: string, details: QueryDetails) => {
+      const before = query
       onQueryChange?.(next, details)
-      if (!details.canceled) {
+      if (!details.canceled && query === before) {
         query = next
       }
     },
     onPagesChange: (next: string[], details: PagesDetails) => {
+      const before = pages
       onPagesChange?.(next, details)
-      if (!details.canceled) {
+      if (!details.canceled && pages === before) {
         pages = next
       }
     },

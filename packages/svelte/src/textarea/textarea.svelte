@@ -72,9 +72,10 @@ text. Its text is its content, so it takes no children.
       next: string,
       details: ChangeDetails<InputValueChangeReason>
     ) => {
-      // The callback runs first, so canceling there also keeps a bound `value` as it was.
+      // The callback runs first, so a cancel there keeps `value`, and a value the parent sets there wins.
+      const before = value
       onValueChange?.(next, details)
-      if (!details.canceled) {
+      if (!details.canceled && value === before) {
         value = next
       }
     },

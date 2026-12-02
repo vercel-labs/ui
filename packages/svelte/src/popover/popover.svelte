@@ -91,9 +91,10 @@ Rich content in a floating panel, opened from a button. Put its trigger and cont
     dismissible,
     debug,
     onOpenChange: (next: boolean, details: OpenDetails) => {
-      // The callback runs first, so canceling there also keeps a bound `open` as it was.
+      // The callback runs first, so a cancel there keeps `open`, and a value the parent sets there wins.
+      const before = open
       onOpenChange?.(next, details)
-      if (!details.canceled) {
+      if (!details.canceled && open === before) {
         open = next
       }
     },

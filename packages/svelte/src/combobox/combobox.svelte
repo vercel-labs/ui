@@ -237,21 +237,24 @@ list are its parts.
     dismissible,
     debug,
     onValueChange: (next: unknown, details: ValueDetails) => {
-      // The callback runs first, so canceling there also keeps a bound `value` as it was.
+      // The callback runs first, so a cancel there keeps `value`, and a value the parent sets there wins.
+      const before = value
       onValueChange?.(next as never, details)
-      if (!details.canceled) {
+      if (!details.canceled && value === before) {
         value = next as never
       }
     },
     onQueryChange: (next: string, details: QueryDetails) => {
+      const before = query
       onQueryChange?.(next, details)
-      if (!details.canceled) {
+      if (!details.canceled && query === before) {
         query = next
       }
     },
     onOpenChange: (next: boolean, details: OpenDetails) => {
+      const before = open
       onOpenChange?.(next, details)
-      if (!details.canceled) {
+      if (!details.canceled && open === before) {
         open = next
       }
     },

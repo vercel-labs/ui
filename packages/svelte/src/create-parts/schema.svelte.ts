@@ -141,7 +141,7 @@ function rootOptions(options: Schema, props: Record<string, any>, id: string) {
   // One callback per bindable option for the root's life.
   const changes = bindable.map(
     (key) => (next: unknown, details: ChangeDetails<string>) => {
-      // The callback runs first, so canceling there also keeps a bound value as it was.
+      // The callback runs first, so a cancel there keeps value, and a value the parent sets there wins.
       props[changeOf(key)]?.(next, details)
       if (details.canceled) {
         return

@@ -60,9 +60,10 @@ A submenu. Put its `MenuSubTrigger` and `MenuSubContent` inside, in a menu's con
     debug,
     parent: parent.api,
     onOpenChange: (next: boolean, details: OpenDetails) => {
-      // The callback runs first, so canceling there also keeps a bound `open` as it was.
+      // The callback runs first, so a cancel there keeps `open`, and a value the parent sets there wins.
+      const before = open
       onOpenChange?.(next, details)
-      if (!details.canceled) {
+      if (!details.canceled && open === before) {
         open = next
       }
     },

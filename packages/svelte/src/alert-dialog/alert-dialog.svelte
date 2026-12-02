@@ -87,9 +87,10 @@ is always modal and never a sheet.
       pendingAnnouncement,
       debug,
       onOpenChange: (next: boolean, details: DialogOpenChangeDetails) => {
-        // The callback runs first, so canceling there also keeps a bound `open` as it was.
+        // The callback runs first, so a cancel there keeps `open`, and a value the parent sets there wins.
+        const before = open
         onOpenChange?.(next, details as OpenDetails)
-        if (!details.canceled) {
+        if (!details.canceled && open === before) {
           open = next
         }
       },

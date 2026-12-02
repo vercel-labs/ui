@@ -106,9 +106,10 @@ renders an input, or two in range mode, the trigger and the popup.
     },
     defaultValue,
     onValueChange: (next: DatePickerValue, details: ValueDetails) => {
-      // The callback runs first, so canceling there also keeps a bound `value` as it was.
+      // The callback runs first, so a cancel there keeps `value`, and a value the parent sets there wins.
+      const before = value
       onValueChange?.(next, details)
-      if (!details.canceled) {
+      if (!details.canceled && value === before) {
         value = next
       }
     },
@@ -117,8 +118,9 @@ renders an input, or two in range mode, the trigger and the popup.
     },
     defaultMonth,
     onMonthChange: (next: ISOMonth, details: MonthDetails) => {
+      const before = month
       onMonthChange?.(next, details)
-      if (!details.canceled) {
+      if (!details.canceled && month === before) {
         month = next
       }
     },
@@ -127,8 +129,9 @@ renders an input, or two in range mode, the trigger and the popup.
     },
     defaultOpen,
     onOpenChange: (next: boolean, details: OpenDetails) => {
+      const before = open
       onOpenChange?.(next, details)
-      if (!details.canceled) {
+      if (!details.canceled && open === before) {
         open = next
       }
     },

@@ -83,9 +83,10 @@ The group: lays its panels out along its orientation. `bind:layout` controls it.
     controller,
     debug,
     onLayoutChange: (next: number[], details: ResizableLayoutChangeDetails) => {
-      // The callback runs first, so canceling there also keeps a bound `layout` as it was.
+      // The callback runs first, so a cancel there keeps `layout`, and a value the parent sets there wins.
+      const before = layout
       onLayoutChange?.(next, details)
-      if (!details.canceled) {
+      if (!details.canceled && layout === before) {
         layout = next
       }
     },

@@ -109,9 +109,10 @@ collapse, with one tab stop. Without children, it renders a row for every span.
       next: string | null,
       details: ChangeDetails<WaterfallValueChangeReason>
     ) => {
-      // The callback runs first, so canceling there also keeps a bound `value` as it was.
+      // The callback runs first, so a cancel there keeps `value`, and a value the parent sets there wins.
+      const before = value
       onValueChange?.(next, details)
-      if (!details.canceled) {
+      if (!details.canceled && value === before) {
         value = next
       }
     },
@@ -119,8 +120,9 @@ collapse, with one tab stop. Without children, it renders a row for every span.
       next: string[],
       details: ChangeDetails<WaterfallExpandedChangeReason>
     ) => {
+      const before = expanded
       onExpandedChange?.(next, details)
-      if (!details.canceled) {
+      if (!details.canceled && expanded === before) {
         expanded = next
       }
     },

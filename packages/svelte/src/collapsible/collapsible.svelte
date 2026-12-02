@@ -58,9 +58,10 @@ A panel of content that a button shows and hides. Put its trigger and panel insi
     controller,
     debug,
     onOpenChange: (next: boolean, details: Details) => {
-      // The callback runs first, so canceling there also keeps a bound `open` as it was.
+      // The callback runs first, so a cancel there keeps `open`, and a value the parent sets there wins.
+      const before = open
       onOpenChange?.(next, details)
-      if (!details.canceled) {
+      if (!details.canceled && open === before) {
         open = next
       }
     },

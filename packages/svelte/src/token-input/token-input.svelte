@@ -124,9 +124,10 @@ it. The `token` snippet renders each token's content.
     debug,
     onSubmit,
     onValueChange: (next: TokenInputValue, details: ValueDetails) => {
-      // The callback runs first, so canceling there also keeps a bound `value` as it was.
+      // The callback runs first, so a cancel there keeps `value`, and a value the parent sets there wins.
+      const before = value
       onValueChange?.(next, details)
-      if (!details.canceled) {
+      if (!details.canceled && value === before) {
         value = next
       }
     },

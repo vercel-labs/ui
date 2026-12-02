@@ -71,9 +71,10 @@ A stack of items that each open a section of content. One item is open at a time
     controller: controller as AccordionController | undefined,
     debug,
     onValueChange: (next: string[], details: Details) => {
-      // The callback runs first, so canceling there also keeps a bound `value` as it was.
+      // The callback runs first, so a cancel there keeps `value`, and a value the parent sets there wins.
+      const before = value
       onValueChange?.(next as T[], details)
-      if (!details.canceled) {
+      if (!details.canceled && value === before) {
         value = next as T[]
       }
     },

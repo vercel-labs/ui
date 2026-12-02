@@ -68,9 +68,10 @@ A control that turns a setting on or off, with the hidden native input that take
     controller,
     debug,
     onCheckedChange: (next: boolean, details: Details) => {
-      // The callback runs first, so canceling there also keeps a bound `checked` as it was.
+      // The callback runs first, so a cancel there keeps `checked`, and a value the parent sets there wins.
+      const before = checked
       onCheckedChange?.(next, details)
-      if (!details.canceled) {
+      if (!details.canceled && checked === before) {
         checked = next
       }
     },
