@@ -147,7 +147,6 @@ const arrows: Record<string, readonly [number, number]> = {
   ArrowRight: [1, 0],
 }
 
-// Like a slider's value, the size along an edge handle's axis: the smallest, the largest, a large step.
 const sizeKeys: Record<string, number> = {
   Home: -Infinity,
   End: Infinity,
@@ -352,19 +351,20 @@ function createResize<State extends object>(
     }
   }
 
+  // Home and End reach the smallest and largest size, as on a slider. Page keys move
+  // a top or bottom edge the way they point, and grow or shrink a box from a side.
   const sizeKey = (event: KeyboardEvent, key: string, handle: ResizeHandle) => {
     const from = boxes()[key]
     if (!from || options.disabled?.(key)) {
       return false
     }
-    const step = options.step?.() ?? 1
-    const amount = sizeKeys[event.key]
-    const by =
-      (handle === "s" || handle === "e" ? 1 : -1) *
-      (Number.isFinite(amount)
-        ? amount * (options.largeStep?.() ?? step * 10)
-        : amount)
     const vertical = handle === "n" || handle === "s"
+    const amount = sizeKeys[event.key]
+    const step = options.step?.() ?? 1
+    const by = Number.isFinite(amount)
+      ? (vertical ? -amount : handle === "e" ? amount : -amount) *
+        (options.largeStep?.() ?? step * 10)
+      : (handle === "s" || handle === "e" ? 1 : -1) * amount
     const box = fit(
       key,
       from,
@@ -446,8 +446,9 @@ function createResize<State extends object>(
     },
     /**
      * Arrows move the handle's edges, or the box for `move`. On an edge handle, Home and End
-     * take the box to its smallest and largest, and Page Up and Page Down grow and shrink it
-     * by `largeStep`. Returns whether it handled the key.
+     * take the box to its smallest and largest, and Page Up and Page Down move the edge by
+     * `largeStep`: up and down for `n` and `s`, growing and shrinking for `e` and `w`.
+     * Returns whether it handled the key.
      */
     keydown(event: KeyboardEvent, key: string, handle: ResizeHandle) {
       if (

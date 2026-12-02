@@ -64,7 +64,7 @@ test("Home and End keep the opposite edge in place for a north or west handle", 
   expect(lane()).toEqual({ x: 200, y: -20, width: 100, height: 200 })
 })
 
-test("Page Up and Page Down grow and shrink the box by a large step", () => {
+test("Page Up and Page Down move an edge handle by a large step", () => {
   const { press, lane } = track({ max })
   press("PageUp", "e")
   expect(lane().width).toBe(310)
@@ -73,6 +73,8 @@ test("Page Up and Page Down grow and shrink the box by a large step", () => {
   expect(lane().width).toBe(290)
   press("PageUp", "n")
   expect(lane()).toEqual({ x: 0, y: 90, width: 290, height: 90 })
+  press("PageDown", "s")
+  expect(lane()).toEqual({ x: 0, y: 90, width: 290, height: 100 })
 })
 
 test("End leaves the key alone with no largest size to reach", () => {
