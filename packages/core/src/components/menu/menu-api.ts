@@ -28,7 +28,11 @@ import {
   type PositionProps,
 } from "../../foundation/platform/position"
 import { sheetModal } from "../../foundation/popups/presentation"
-import { announcePending, isPromise } from "../../foundation/kernel/action"
+import {
+  type ActionDetails,
+  announcePending,
+  isPromise,
+} from "../../foundation/kernel/action"
 import { createOrder } from "../../foundation/kernel/order"
 import { createSafeArea } from "../../foundation/popups/safe-area"
 import { sourceOf } from "../../foundation/kernel/modality"
@@ -36,6 +40,7 @@ import { createTypeahead } from "../../foundation/text/typeahead"
 import {
   createDetails,
   type ChangeDetails,
+  type ChangeSource,
   withSource,
 } from "../../foundation/kernel/details"
 import { on } from "../../foundation/kernel/events"
@@ -96,8 +101,9 @@ type ItemProps = {
    * Runs when the item is selected, by pointer or keyboard, with the event that selected it, or a
    * new `select` Event when no DOM event did. Call `event.preventDefault()` to keep the menu open
    * and skip `onAction`. Return a Promise to mark the item pending until it settles, like `onAction`.
+   * `details.source` says how it was chosen, like `"agent"`.
    */
-  onSelect?: (event: Event) => unknown
+  onSelect?: (event: Event, details: ActionDetails) => unknown
 }
 
 type TriggerProps = {
@@ -379,7 +385,7 @@ type MenuNode = {
   getPayload: () => unknown
   show: (options?: Show) => Promise<PopupResult<MenuOpenChangeReason>>
   hide: (options?: Close) => boolean
-  runAction: (value: string, event?: Event) => unknown
+  runAction: (value: string, event?: Event, source?: ChangeSource) => unknown
   focusTrigger: () => void
   triggerElement: () => HTMLElement | undefined
   modalSetting: () => boolean | "pointer"
@@ -866,8 +872,11 @@ function menuApiBody(
       }
       top.hide({ reason: "item-press", event, focus: "unless-moved" })
     },
-    runAction: (value: string, event?: Event) =>
-      options().onAction?.(value, { event }),
+    runAction: (
+      value: string,
+      event?: Event,
+      source = changeSource("action", event)
+    ) => options().onAction?.(value, { event, source }),
     wait(key: string, pending: PromiseLike<unknown>, done: () => void) {
       const started = session
       wait(store, key, pending, () => started === session && done())

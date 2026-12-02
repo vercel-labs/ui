@@ -71,7 +71,10 @@ describe("a data menu item's shortcut while the menu is closed", () => {
     const onAction = vi.fn()
     dataMenu(onAction)
     pressShortcut()
-    expect(onAction).toHaveBeenCalledWith("save", { event: undefined })
+    expect(onAction).toHaveBeenCalledWith("save", {
+      event: undefined,
+      source: "programmatic",
+    })
   })
 })
 
