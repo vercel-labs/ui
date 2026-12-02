@@ -43,7 +43,14 @@ import type {
   SlotFactory,
   SlotProps,
 } from "./primitive-types"
-import { createStore, heldState, renders, sameValue, standFor } from "./store"
+import {
+  createStore,
+  heldState,
+  renders,
+  sameSlotState,
+  sameValue,
+  standFor,
+} from "./store"
 import { watchWhileKept } from "./watchers"
 
 /**
@@ -481,7 +488,7 @@ function definePrimitive<
           const options = current()
           if (last?.options !== options || last.state !== state) {
             last = { options, state }
-            synced = syncFrom({ ...options, id }, state)
+            synced = keepEqual(state, syncFrom({ ...options, id }, state))
           }
           return synced
         }
@@ -584,5 +591,24 @@ function schemaOf(primitive: Primitive) {
  * renderer can tell whether to look again.
  */
 const renderVersion = (instance: PrimitiveInstance) => renders(instance)
+
+// A `sync` that copies an object makes a new one on every read, which a
+// listener that reads it and writes would hear as a change, again and again.
+// A copy that holds what state does keeps state's.
+function keepEqual<State>(state: State, next: Partial<State> | undefined) {
+  if (!next) {
+    return next
+  }
+  let result = next
+  for (const key in next) {
+    if (state[key] !== next[key] && sameSlotState(state[key], next[key])) {
+      if (result === next) {
+        result = { ...next }
+      }
+      result[key] = state[key]
+    }
+  }
+  return result
+}
 
 export { definePrimitive, renderVersion, schemaOf }
