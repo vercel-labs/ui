@@ -8,4 +8,4 @@
 "@ui-sdk/angular": patch
 ---
 
-Export `SelectSharedOptions`, `ComboboxSharedOptions` and `ListboxSharedOptions`, the options that don't depend on `multiple`, so a wrapper component can extend them. Vue's `defineProps` can't resolve the conditional types of `SelectOptions`.
+Export `SelectSharedOptions`, `ComboboxSharedOptions` and `ListboxSharedOptions`, the options that don't depend on `multiple`, for a wrapper component's props. An interface can't extend `SelectOptions`, a union over `multiple`, and Vue's `defineProps` can't resolve it.
