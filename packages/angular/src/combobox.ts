@@ -327,8 +327,15 @@ class ComboboxInput {
  */
 @Directive({ selector: "[uiComboboxTrigger]", exportAs: "uiComboboxTrigger" })
 class ComboboxTrigger {
+  readonly #combobox = inject(ComboboxScope)
   /** The part's state, as a signal. */
-  readonly state = usePart(inject(ComboboxScope).handle, "trigger").state
+  readonly state = usePart(this.#combobox.handle, "trigger").state
+
+  constructor() {
+    // An input in the popup is made and destroyed with it, so the hidden
+    // form inputs go after the trigger when it comes first.
+    useOwedFormInputs(this.#combobox.handle)
+  }
 }
 
 /**
