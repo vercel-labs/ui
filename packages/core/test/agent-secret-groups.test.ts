@@ -104,7 +104,7 @@ describe.each(["checkbox", "toggle", "single toggle"] as const)(
         steps: [{ ref: "Choices", action: "setValue", args: [["public-key"]] }],
       })
       expect(outcome.ok).toBe(false)
-      expect(outcome.error?.message).toContain("private and has disabled items")
+      expect(outcome.error?.message).toContain("has a disabled item")
       expect(group.get().value).toEqual(["public-key"])
     })
 
@@ -140,14 +140,10 @@ describe.each(["checkbox", "toggle", "single toggle"] as const)(
               steps: [{ ref, action: "setValue", args: [requested] }],
             })
             expect(outcome.ok).toBe(false)
-            expect(allow).toHaveBeenCalled()
             expect(group.get().value).toEqual(held)
             messages.push(outcome.error?.message)
             expect(outcome.error?.message).not.toContain("Private label")
             expect(outcome.error?.message).not.toContain("private-key")
-            if (!allowed) {
-              expect(outcome.error?.message).toContain("The app refused")
-            }
           }
           expect(new Set(messages).size).toBe(1)
         }

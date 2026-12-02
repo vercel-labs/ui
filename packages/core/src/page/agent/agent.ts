@@ -185,9 +185,11 @@ const internalOf = (instance: PrimitiveInstance) =>
         keyOf?: (value: unknown) => string
         elementOf?: (key: string) => Element | undefined
         allowCustomValue?: () => boolean
-        options?: () => { emptyItems?: unknown }
+        options?: () => { emptyItems?: unknown; disabled?: unknown }
         isBranch?: (key: string) => boolean
         items?: () => { element?: Element; disabled?: boolean }[]
+        editor?: () => { element?: Element } | undefined
+        control?: unknown
       }
     }
   ).internal
@@ -597,7 +599,53 @@ function rootState(parts: Bound[]) {
   return (root ? partState(root) : {}) as Record<string, unknown>
 }
 
-function isComponentDisabled(state: Record<string, unknown>, parts: Bound[]) {
+// Whether a person can type in a field: a text input, or an editor's contenteditable root.
+function isWritable(el: Element) {
+  if (el.matches('[aria-readonly="true"], [aria-disabled="true"]')) {
+    return false
+  }
+  if (el.matches("input, textarea")) {
+    return !el.matches(":disabled, [readonly]")
+  }
+  const editable = el.closest("[contenteditable]")
+  return !!editable && editable.getAttribute("contenteditable") !== "false"
+}
+
+// A person opens a popup from its triggers, so a closed one whose triggers are all disabled stays
+// closed, and so does a disabled tooltip or hover card.
+function staysClosed(instance: PrimitiveInstance, parts: Bound[]) {
+  if ((instance.get() as { open?: unknown }).open !== false) {
+    return false
+  }
+  if (internalOf(instance)?.options?.().disabled === true) {
+    return true
+  }
+  const triggers = parts.filter((part) =>
+    /^(context-)?trigger$/.test(part.slot)
+  )
+  // A field opens it too, like a combobox's input.
+  const typed = parts.some((part) =>
+    part.el.matches("input:read-write, textarea:read-write")
+  )
+  return (
+    !typed &&
+    triggers.length > 0 &&
+    triggers.every(
+      (part) =>
+        (part.props as { disabled?: unknown } | undefined)?.disabled === true ||
+        part.el.matches(":disabled")
+    )
+  )
+}
+
+function isComponentDisabled(
+  state: Record<string, unknown>,
+  parts: Bound[],
+  instance: PrimitiveInstance
+) {
+  if (staysClosed(instance, parts)) {
+    return true
+  }
   if (
     state.disabled === true ||
     state.formDisabled === true ||
@@ -618,6 +666,19 @@ function isComponentDisabled(state: Record<string, unknown>, parts: Bound[]) {
   const fields = parts.filter((part) =>
     part.el.matches("input, textarea, select")
   )
+  // A text field or a trigger menu writes into its own field, which a person can't type in
+  // while it's read-only, even when only the element says so, through a ref or `render`.
+  const internal = internalOf(instance)
+  const control =
+    typeof internal?.control === "function"
+      ? (internal.control() as Element | undefined)
+      : undefined
+  const field =
+    internal?.editor?.()?.element ??
+    (control?.matches("input, textarea") ? control : undefined)
+  if (field && !isWritable(field)) {
+    return true
+  }
   return (
     !!rootOf(parts)?.matches(":disabled") ||
     (fields.length > 0 && fields.every((part) => part.el.matches(":disabled")))
@@ -1021,7 +1082,7 @@ function describe(entry: Entry, instance: PrimitiveInstance, parts: Bound[]) {
   if (triggers.length) {
     out.buttons = triggers.map(textOrName)
   }
-  if (isComponentDisabled(state, parts)) {
+  if (isComponentDisabled(state, parts, instance)) {
     out.disabled = true
   } else {
     out.actions = actionsOf(entry, api)
@@ -1624,7 +1685,8 @@ function createAgent(
       !found.button &&
       text !== undefined &&
       api.setOpen &&
-      !(instance.get() as { open?: boolean }).open
+      !(instance.get() as { open?: boolean }).open &&
+      !staysClosed(instance, bound(instance))
     ) {
       await beforeOpen()
       opened = true
@@ -1739,7 +1801,11 @@ function createAgent(
       if (
         !entry.agent?.reveals ||
         known?.has(entry.ref) ||
-        isComponentDisabled(instance.get() as Record<string, unknown>, parts)
+        isComponentDisabled(
+          instance.get() as Record<string, unknown>,
+          parts,
+          instance
+        )
       ) {
         return []
       }
@@ -2888,17 +2954,34 @@ function createAgent(
           multiple?: boolean
           deselectable?: boolean
         }
-        // Read after `allow` answers, since an item can turn disabled while the person decides.
+        const replaces =
+          action === "setValue" &&
+          /^(toggle|checkbox)$/.test(entry.component) &&
+          Array.isArray(value)
+        if (
+          action === "setValue" &&
+          entry.component === "toggle" &&
+          (entry.secret || held.length > 0) &&
+          chosen.length === 0 &&
+          group.multiple === false &&
+          group.deselectable === false
+        ) {
+          throw new Error(
+            `${entry.label ?? entry.component} (${entry.ref}) keeps one toggle pressed. Choose another instead.`
+          )
+        }
+        // Read again once `allow` answers, since an item can turn disabled, or the value
+        // change, while the person decides.
         refuseBlocked = () => {
           const disabled = new Set([
             ...(whileOpen ?? []),
             ...disabledItems(entry, instance),
           ])
-          // Reject independently of the held selection, or the refusal reveals it.
+          // A secret group answers the same whatever it holds, so a disabled choice is refused
+          // whether it's on or not, and so is replacing the value of a group that has one.
           if (
             entry.secret &&
-            action === "setValue" &&
-            /^(toggle|checkbox)$/.test(entry.component) &&
+            replaces &&
             (disabled.size > 0 ||
               internalOf(instance)
                 ?.items?.()
@@ -2909,32 +2992,23 @@ function createAgent(
                 ))
           ) {
             throw new Error(
-              `${entry.label ?? entry.component} (${entry.ref}) is private and has disabled items, so its selection can't be replaced.`
+              `${entry.label ?? entry.component} (${entry.ref}) has a disabled item, so its value can't be replaced. Change its items one at a time.`
             )
           }
-          if (
-            action === "setValue" &&
-            entry.component === "toggle" &&
-            (entry.secret || held.length > 0) &&
-            chosen.length === 0 &&
-            group.multiple === false &&
-            group.deselectable === false
-          ) {
-            throw new Error(
-              `${entry.label ?? entry.component} (${entry.ref}) keeps one toggle pressed. Choose another instead.`
-            )
-          }
+          const now = (instance.get() as Record<string, unknown>)[
+            action === "setChecked" ? "checked" : "value"
+          ]
+          const mine = entry.secret
+            ? []
+            : (Array.isArray(now) ? now : [now]).map(key)
           // A person can't release a disabled toggle or checkbox that's on either, except
           // by pressing another in a toggle group that holds one.
           const released =
-            action === "setValue" &&
-            /^(toggle|checkbox)$/.test(entry.component) &&
-            Array.isArray(value) &&
-            !(group.multiple === false && chosen.length > 0)
-              ? held.filter((item) => !chosen.includes(item))
+            replaces && !(group.multiple === false && chosen.length > 0)
+              ? mine.filter((item) => !chosen.includes(item))
               : []
           const blocked = [
-            ...chosen.filter((item) => !held.includes(item)),
+            ...chosen.filter((item) => !mine.includes(item)),
             ...released,
           ].find((item) => {
             const el = elementOf?.(item)
@@ -2946,13 +3020,12 @@ function createAgent(
           const items =
             dataOf(entry, instance) ?? renderedItems(bound(instance))
           const label =
-            entry.secret && held.includes(blocked)
-              ? "[redacted]"
-              : items.find((item) => item.value === blocked)?.label || blocked
+            items.find((item) => item.value === blocked)?.label || blocked
           throw new Error(
             `"${label}" in ${entry.label ?? entry.component} (${entry.ref}) is disabled now.`
           )
         }
+        refuseBlocked()
         // A command the query or page hides has no element, so none of its marks.
         const hidden = runsCommand
           ? chosen.find(
@@ -3011,7 +3084,8 @@ function createAgent(
         !press &&
         isComponentDisabled(
           instance.get() as Record<string, unknown>,
-          bound(instance)
+          bound(instance),
+          instance
         )
       ) {
         throw new Error(`${entry.component} ${entry.ref} is disabled now.`)
