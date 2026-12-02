@@ -187,7 +187,7 @@ type ListboxEitherOptions<T, Multiple> = {
  * The options of a listbox that don't depend on `multiple`.
  * @stable
  */
-type ListboxSharedOptions<T> = {
+type ListboxSharedOptions<T = string> = {
   /**
    * Whether the selection follows focus. `"automatic"`: arrow keys, Home, End and typing select the option they move to, and with `multiple` a press replaces the selection while Ctrl or ⌘ adds to it, like a native multiple select. `"manual"`: keys only move focus, and Space, Enter or a press selects, or toggles with `multiple`.
    * @defaultValue "automatic", or "manual" with `multiple`

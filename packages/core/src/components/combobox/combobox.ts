@@ -306,7 +306,7 @@ type ComboboxEitherOptions<T, Multiple> = {
  * The options of a combobox that don't depend on `multiple`.
  * @stable
  */
-type ComboboxSharedOptions<T> = PortalProps & {
+type ComboboxSharedOptions<T = string> = PortalProps & {
   /** The input's text, which filters the list. Pass it to control it. Choosing an item sets it to the item's label, or empties it with `multiple`. */
   query?: string
   /** The input's text at first, when uncontrolled. Defaults to the selected item's label. */

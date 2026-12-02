@@ -266,7 +266,7 @@ type SelectEitherOptions<T, Multiple> = {
  * The options of a select that don't depend on `multiple`.
  * @stable
  */
-type SelectSharedOptions<T> = PortalProps & {
+type SelectSharedOptions<T = string> = PortalProps & {
   /** Whether the list is open. Pass it to control it. */
   open?: boolean
   /**
