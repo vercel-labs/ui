@@ -70,7 +70,7 @@ type TreeCheckedChangeReason = "item-press" | "imperative"
 type TreeActionDetails = {
   /** The click or key press that ran it. */
   event?: Event
-  /** How it was chosen, like `"mouse"`, `"keyboard"` or `"agent"`. */
+  /** How it was chosen, like `"mouse"` or `"keyboard"`. */
   source: ChangeSource
 }
 

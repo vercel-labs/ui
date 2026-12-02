@@ -403,8 +403,8 @@ const menuSlots = (slot: SlotFactory<MenuState, MenuApi>) => ({
           store
         ),
         // Data menus run their items' shortcuts while closed.
-        bindItemShortcuts(store, el, (value, event) =>
-          awake(part).runAction(value, event)
+        bindItemShortcuts(store, el, (value, source) =>
+          awake(part).runAction(value, undefined, source)
         ),
         () => {
           if (store.get().trigger === key && !store.get().open) {

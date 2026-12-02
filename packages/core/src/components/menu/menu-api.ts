@@ -293,7 +293,7 @@ function wait(
 function bindItemShortcuts(
   store: Store<MenuState>,
   layer: HTMLElement,
-  run: (value: string, event?: Event) => unknown
+  run: (value: string, source: ChangeSource) => unknown
 ) {
   let bound: MenuData | undefined
   let offs: (() => void)[] | undefined
@@ -311,8 +311,8 @@ function bindItemShortcuts(
       return
     }
     // Pending and failing like a press on the item. `onAction` hears no event,
-    // since the key press happened outside the menu.
-    const runShortcut = (value: string) => {
+    // since the key press happened outside the menu, but hears its source.
+    const runShortcut = (value: string, event: KeyboardEvent) => {
       const key = `shortcut:${value}`
       if (store.get().pending.includes(key)) {
         return
@@ -320,7 +320,7 @@ function bindItemShortcuts(
       if (store.get().error?.key === key) {
         store.set({ error: null })
       }
-      const result = run(value)
+      const result = run(value, changeSource("action", event))
       if (isPromise(result)) {
         wait(store, key, result, () => {})
       }
@@ -328,7 +328,11 @@ function bindItemShortcuts(
     const registered: (() => void)[] = []
     eachShortcut(shortcutItems, (value, shortcut) =>
       registered.push(
-        shortcutManager.register(shortcut, () => runShortcut(value), { layer })
+        shortcutManager.register(
+          shortcut,
+          (event) => runShortcut(value, event),
+          { layer }
+        )
       )
     )
     if (registered.length) {
