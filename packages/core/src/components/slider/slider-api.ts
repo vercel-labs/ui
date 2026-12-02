@@ -393,6 +393,23 @@ function sliderApiBody(
         if (isDisabled(state)) {
           return
         }
+        // Escape mid-drag puts the value back and commits nothing. A drag the
+        // browser cancels still commits, so this isn't the drag's `cancelOnEscape`.
+        if (event.key === "Escape" && gesture) {
+          event.preventDefault()
+          event.stopPropagation()
+          const ended = gesture
+          gesture = undefined
+          drags.cancel()
+          store.set({ active: null })
+          setValues(
+            valuesOf(ended.start),
+            ended.reason,
+            ended.event,
+            ended.index
+          )
+          return
+        }
         const current = values()[index] ?? state.min
         const target = keyTarget(
           event.key,
