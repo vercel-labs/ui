@@ -50,6 +50,26 @@ test("a drag held past the list's edge keeps scrolling it at full speed", () => 
   scroll.stop()
 })
 
+test("a drag past the edge onto another target, or off to the side, leaves the list alone", () => {
+  const list = mountList()
+  const trash = document.body.appendChild(document.createElement("div"))
+  const under = document.elementsFromPoint
+  document.elementsFromPoint = (x, y) =>
+    y >= 40 && y < 100 ? [trash, document.body] : under(x, y)
+  const scroll = createAutoScroll()
+  scroll.update(100, 200)
+  nextFrame()
+  scroll.update(100, 60)
+  nextFrame()
+  scroll.stop()
+  scroll.update(100, 200)
+  nextFrame()
+  scroll.update(260, 20)
+  nextFrame()
+  expect(list.scrollTop).toBe(300)
+  scroll.stop()
+})
+
 test("a drag that never was over the list leaves it alone", () => {
   const list = mountList()
   const scroll = createAutoScroll()

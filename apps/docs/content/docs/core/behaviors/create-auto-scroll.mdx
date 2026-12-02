@@ -182,7 +182,7 @@ You don't pass the scroller. `createAutoScroll` finds it from the pointer, on ev
 - **Two directions.** Up and down and side to side are found separately. A board can scroll sideways while one of its columns scrolls down.
 - **The page last.** When no element scrolls up or down, the page does, near the top or bottom of the window. The page never scrolls sideways.
 
-Once the pointer has been over a scroller, that scroller keeps going while the pointer is past its edge, at full speed. Moving over another scroller hands the scrolling to that one.
+Once the pointer has been over a scroller, that scroller keeps going at full speed while the pointer is past its edge, in line with it, over the space around it or outside the window. Moving onto something else, like another list or a drop target, hands the scrolling back to what's under the pointer.
 
 ## Scroll the Built-In Drags
 

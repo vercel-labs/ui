@@ -126,18 +126,15 @@ function createAutoScroll(options: AutoScrollOptions = {}) {
       document
         .elementsFromPoint(point.x, point.y)
         .find((hit) => !ignored?.contains(hit)) ?? null
-    let under = hit
-    while (under && !(scrollable(under, "x") || scrollable(under, "y"))) {
-      under = under.parentElement
-    }
     let el: Element | null = hit
-    if (
-      last?.isConnected &&
-      !(hit && last.contains(hit)) &&
-      (!under || under.contains(last))
-    ) {
+    // Over the space around it, or out of the window, not over another list or target.
+    if (last?.isConnected && (!hit || (hit !== last && hit.contains(last)))) {
       el = last
-    } else if (under) {
+    } else {
+      let under = hit
+      while (under && !(scrollable(under, "x") || scrollable(under, "y"))) {
+        under = under.parentElement
+      }
       last = under
     }
     const done = { x: false, y: false }
@@ -145,7 +142,12 @@ function createAutoScroll(options: AutoScrollOptions = {}) {
       const rect = el.getBoundingClientRect()
       let inset: ReturnType<typeof sidesOf> | undefined
       for (const axis of ["x", "y"] as const) {
-        if (done[axis] || !scrollable(el, axis)) {
+        // Past a top or bottom edge scrolls only in line with the scroller, not off to its side.
+        const across =
+          axis === "x"
+            ? point.y >= rect.top && point.y <= rect.bottom
+            : point.x >= rect.left && point.x <= rect.right
+        if (done[axis] || !across || !scrollable(el, axis)) {
           continue
         }
         inset ??= sidesOf(options.inset?.(el))
