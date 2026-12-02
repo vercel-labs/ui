@@ -487,8 +487,10 @@ function definePrimitive<
           }
           const options = current()
           if (last?.options !== options || last.state !== state) {
+            const next = syncFrom({ ...options, id }, state)
+            synced =
+              last?.options === options ? keepLanded(state, synced, next) : next
             last = { options, state }
-            synced = keepEqual(state, syncFrom({ ...options, id }, state))
           }
           return synced
         }
@@ -594,14 +596,22 @@ const renderVersion = (instance: PrimitiveInstance) => renders(instance)
 
 // A `sync` that copies an object makes a new one on every read, which a
 // listener that reads it and writes would hear as a change, again and again.
-// A copy that holds what state does keeps state's.
-function keepEqual<State>(state: State, next: Partial<State> | undefined) {
-  if (!next) {
+// A copy of what the last read delivered and state took keeps state's.
+function keepLanded<State>(
+  state: State,
+  delivered: Partial<State> | undefined,
+  next: Partial<State> | undefined
+) {
+  if (!delivered || !next) {
     return next
   }
   let result = next
   for (const key in next) {
-    if (state[key] !== next[key] && sameSlotState(state[key], next[key])) {
+    if (
+      state[key] !== next[key] &&
+      state[key] === delivered[key] &&
+      sameSlotState(state[key], next[key])
+    ) {
       if (result === next) {
         result = { ...next }
       }
