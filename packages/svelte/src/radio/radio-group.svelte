@@ -12,6 +12,7 @@ Radios that share one value, with one tab stop and arrow keys between them.
     type RadioGroupValueChangeReason,
   } from "@ui-sdk/core/radio"
   import { setContext } from "svelte"
+  import { sameShape } from "../bindable.svelte"
   import { useField, useFieldControl } from "../field/context"
   import Part from "../part.svelte"
   import { readOnlyOf } from "../text-control"
@@ -84,7 +85,7 @@ Radios that share one value, with one tab stop and arrow keys between them.
       // The callback runs first, so a cancel there keeps `value`, and a value the parent sets there wins.
       const before = value
       onValueChange?.(next as T | null, details)
-      if (!details.canceled && value === before) {
+      if (!details.canceled && sameShape(value, before)) {
         value = next as T | null
       }
     },

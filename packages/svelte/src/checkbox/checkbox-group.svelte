@@ -13,6 +13,7 @@ each checkbox, sits in a field.
     type CheckboxGroupValueChangeReason,
   } from "@ui-sdk/core/checkbox"
   import { setContext } from "svelte"
+  import { sameShape } from "../bindable.svelte"
   import { useField, useFieldControl } from "../field/context"
   import Part from "../part.svelte"
   import {
@@ -83,7 +84,7 @@ each checkbox, sits in a field.
       // The callback runs first, so a cancel there keeps `value`, and a value the parent sets there wins.
       const before = value
       onValueChange?.(next as T[], details)
-      if (!details.canceled && value === before) {
+      if (!details.canceled && sameShape(value, before)) {
         value = next as T[]
       }
     },

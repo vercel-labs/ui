@@ -13,6 +13,7 @@ The root: a group around the thumbs, and the hidden input the form submits.
     type SliderValueCommitDetails,
   } from "@ui-sdk/core/slider"
   import { setContext, untrack } from "svelte"
+  import { sameShape } from "../bindable.svelte"
   import { useFieldControl, useFieldControlId } from "../field/context"
   import Part from "../part.svelte"
   import {
@@ -120,7 +121,7 @@ The root: a group around the thumbs, and the hidden input the form submits.
       // The callback runs first, so a cancel there keeps `value`, and a value the parent sets there wins.
       const before = value
       onValueChange?.(next, details)
-      if (!details.canceled && value === before) {
+      if (!details.canceled && sameShape(value, before)) {
         value = next
       }
     },

@@ -13,6 +13,7 @@ and `aria-busy`, go to that input.
     type OTPInputState,
     type OTPInputValueChangeReason,
   } from "@ui-sdk/core/otp-input"
+  import { sameShape } from "../bindable.svelte"
   import { useFieldControl } from "../field/context"
   import Part from "../part.svelte"
   import { provideInstance } from "../instance"
@@ -76,7 +77,7 @@ and `aria-busy`, go to that input.
       // The callback runs first, so a cancel there keeps `value`, and a value the parent sets there wins.
       const before = value
       onValueChange?.(next, details)
-      if (!details.canceled && value === before) {
+      if (!details.canceled && sameShape(value, before)) {
         value = next
       }
     },

@@ -18,6 +18,7 @@ collapse, with one tab stop. Without children, it renders a row for every span.
     type WaterfallState,
     type WaterfallValueChangeReason,
   } from "@ui-sdk/core/waterfall"
+  import { sameShape } from "../bindable.svelte"
   import Part from "../part.svelte"
   import { provideInstance } from "../instance"
   import {
@@ -112,7 +113,7 @@ collapse, with one tab stop. Without children, it renders a row for every span.
       // The callback runs first, so a cancel there keeps `value`, and a value the parent sets there wins.
       const before = value
       onValueChange?.(next, details)
-      if (!details.canceled && value === before) {
+      if (!details.canceled && sameShape(value, before)) {
         value = next
       }
     },
@@ -122,7 +123,7 @@ collapse, with one tab stop. Without children, it renders a row for every span.
     ) => {
       const before = expanded
       onExpandedChange?.(next, details)
-      if (!details.canceled && expanded === before) {
+      if (!details.canceled && sameShape(expanded, before)) {
         expanded = next
       }
     },

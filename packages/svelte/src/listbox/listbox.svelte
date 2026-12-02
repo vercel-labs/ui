@@ -13,6 +13,7 @@ An always-visible list to choose one option from, or several with `multiple`.
     type ListboxState,
     type ListboxValueChangeReason,
   } from "@ui-sdk/core/listbox"
+  import { sameShape } from "../bindable.svelte"
   import { useFieldControl } from "../field/context"
   import Part from "../part.svelte"
   import { provideInstance } from "../instance"
@@ -126,7 +127,7 @@ An always-visible list to choose one option from, or several with `multiple`.
       // The callback runs first, so a cancel there keeps `value`, and a value the parent sets there wins.
       const before = value
       onValueChange?.(next, details)
-      if (!details.canceled && value === before) {
+      if (!details.canceled && sameShape(value, before)) {
         value = next
       }
     },

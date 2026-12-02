@@ -13,6 +13,7 @@ Holds the field and its toggle. Presses on its own text and icons focus the fiel
     type PasswordInputVisibleChangeReason,
   } from "@ui-sdk/core/password-input"
   import { setContext } from "svelte"
+  import { sameShape } from "../bindable.svelte"
   import { useFieldControl, useFieldControlId } from "../field/context"
   import Part from "../part.svelte"
   import { readOnlyOf } from "../text-control"
@@ -76,7 +77,7 @@ Holds the field and its toggle. Presses on its own text and icons focus the fiel
     ) => {
       const before = value
       onValueChange?.(next, details)
-      if (!details.canceled && value === before) {
+      if (!details.canceled && sameShape(value, before)) {
         value = next
       }
     },
@@ -86,7 +87,7 @@ Holds the field and its toggle. Presses on its own text and icons focus the fiel
     ) => {
       const before = visible
       onVisibleChange?.(next, details)
-      if (!details.canceled && visible === before) {
+      if (!details.canceled && sameShape(visible, before)) {
         visible = next
       }
     },

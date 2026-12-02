@@ -14,6 +14,7 @@ The root: a group around the image and its controls, busy until the image loads.
     type ImageCropperShape,
     type ImageCropperState,
   } from "@ui-sdk/core/image-cropper"
+  import { sameShape } from "../bindable.svelte"
   import Part from "../part.svelte"
   import { provideInstance } from "../instance"
   import {
@@ -99,7 +100,7 @@ The root: a group around the image and its controls, busy until the image loads.
       // The callback runs first, so a cancel there keeps `crop`, and a value the parent sets there wins.
       const before = crop
       onCropChange?.(next, details)
-      if (!details.canceled && crop === before) {
+      if (!details.canceled && sameShape(crop, before)) {
         crop = next
       }
     },

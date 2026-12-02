@@ -11,6 +11,7 @@ A submenu. Put its `MenuSubTrigger` and `MenuSubContent` inside, in a menu's con
     type MenuOpenChangeReason,
   } from "@ui-sdk/core/menu"
   import type { Snippet } from "svelte"
+  import { sameShape } from "../bindable.svelte"
   import { provideInstance, useHandle } from "../instance"
   import { usePrimitive } from "../use-primitive.svelte"
 
@@ -63,7 +64,7 @@ A submenu. Put its `MenuSubTrigger` and `MenuSubContent` inside, in a menu's con
       // The callback runs first, so a cancel there keeps `open`, and a value the parent sets there wins.
       const before = open
       onOpenChange?.(next, details)
-      if (!details.canceled && open === before) {
+      if (!details.canceled && sameShape(open, before)) {
         open = next
       }
     },

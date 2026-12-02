@@ -12,6 +12,7 @@ A short label or hint that appears when the pointer rests on its trigger or keyb
     type TooltipPayloadChangeReason,
   } from "@ui-sdk/core/tooltip"
   import { setContext, type Snippet } from "svelte"
+  import { sameShape } from "../bindable.svelte"
   import { provideInstance } from "../instance"
   import { useControllerEntry, type PopupContainer } from "../popup.svelte"
   import { usePrimitive } from "../use-primitive.svelte"
@@ -92,7 +93,7 @@ A short label or hint that appears when the pointer rests on its trigger or keyb
       // The callback runs first, so a cancel there keeps `open`, and a value the parent sets there wins.
       const before = open
       onOpenChange?.(next, details)
-      if (!details.canceled && open === before) {
+      if (!details.canceled && sameShape(open, before)) {
         open = next
       }
     },

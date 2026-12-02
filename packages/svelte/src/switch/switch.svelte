@@ -12,6 +12,7 @@ A control that turns a setting on or off, with the hidden native input that take
     type SwitchState,
   } from "@ui-sdk/core/switch"
   import { setContext } from "svelte"
+  import { sameShape } from "../bindable.svelte"
   import { useFieldControl } from "../field/context"
   import Part from "../part.svelte"
   import type { ToggleProps } from "../toggle-props"
@@ -71,7 +72,7 @@ A control that turns a setting on or off, with the hidden native input that take
       // The callback runs first, so a cancel there keeps `checked`, and a value the parent sets there wins.
       const before = checked
       onCheckedChange?.(next, details)
-      if (!details.canceled && checked === before) {
+      if (!details.canceled && sameShape(checked, before)) {
         checked = next
       }
     },

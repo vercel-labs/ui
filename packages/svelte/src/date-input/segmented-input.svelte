@@ -13,6 +13,7 @@ names, its segments, and the hidden input the value submits with.
     DateInputValueChangeReason,
   } from "@ui-sdk/core/date-input"
   import { untrack, type Component } from "svelte"
+  import { sameShape } from "../bindable.svelte"
   import { useFieldControl } from "../field/context"
   import { provideInstance } from "../instance"
   import Part from "../part.svelte"
@@ -82,7 +83,7 @@ names, its segments, and the hidden input the value submits with.
       // The callback runs first, so a cancel there keeps `value`, and a value the parent sets there wins.
       const before = value
       onValueChange?.(next, details)
-      if (!details.canceled && value === before) {
+      if (!details.canceled && sameShape(value, before)) {
         value = next
       }
     },

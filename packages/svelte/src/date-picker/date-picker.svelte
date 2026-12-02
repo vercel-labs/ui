@@ -17,6 +17,7 @@ renders an input, or two in range mode, the trigger and the popup.
     type DatePickerValueChangeReason,
   } from "@ui-sdk/core/date-picker"
   import { setContext } from "svelte"
+  import { sameShape } from "../bindable.svelte"
   import { CalendarKey, type CalendarContext } from "../calendar/context"
   import { useFieldControl } from "../field/context"
   import Part from "../part.svelte"
@@ -109,7 +110,7 @@ renders an input, or two in range mode, the trigger and the popup.
       // The callback runs first, so a cancel there keeps `value`, and a value the parent sets there wins.
       const before = value
       onValueChange?.(next, details)
-      if (!details.canceled && value === before) {
+      if (!details.canceled && sameShape(value, before)) {
         value = next
       }
     },
@@ -120,7 +121,7 @@ renders an input, or two in range mode, the trigger and the popup.
     onMonthChange: (next: ISOMonth, details: MonthDetails) => {
       const before = month
       onMonthChange?.(next, details)
-      if (!details.canceled && month === before) {
+      if (!details.canceled && sameShape(month, before)) {
         month = next
       }
     },
@@ -131,7 +132,7 @@ renders an input, or two in range mode, the trigger and the popup.
     onOpenChange: (next: boolean, details: OpenDetails) => {
       const before = open
       onOpenChange?.(next, details)
-      if (!details.canceled && open === before) {
+      if (!details.canceled && sameShape(open, before)) {
         open = next
       }
     },

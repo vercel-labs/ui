@@ -36,22 +36,6 @@ Clicking Bold updates `pressed`, so the output changes too. Other components bin
 
 A prop without `bind:` does not write changes back to the parent. The component can still update its local value. Use a binding when the parent should stay in sync.
 
-A change callback can also set the value itself. Here, the input shows `AB` when you type `ab`:
-
-```svelte
-<script lang="ts">
-  import { Input } from "@ui-sdk/svelte/input"
-
-  let code = $state("")
-</script>
-
-<Input
-  aria-label="Code"
-  value={code}
-  onValueChange={(next) => (code = next.toUpperCase())}
-/>
-```
-
 To keep a value in the URL, bind it to `$state` and call `goto` when it changes. A value that changes only when the navigation finishes leaves the component showing the old one until then, and logs a warning in development.
 
 ### Decide Which Changes to Accept
@@ -79,6 +63,23 @@ A function binding lets the parent decide whether to save the next value:
 ```
 
 Uncheck Allow changes, then press Bold. The setter leaves `pressed` unchanged, so the toggle stays as it was. This also cancels the change request.
+
+The setter can also save a different value than the one it receives. Here, typing `ab` shows `AB`:
+
+```svelte
+<script lang="ts">
+  import { Input } from "@ui-sdk/svelte/input"
+
+  let code = $state("")
+</script>
+
+<Input
+  aria-label="Code"
+  bind:value={() => code, (next) => (code = next.toUpperCase())}
+/>
+```
+
+Setting `code` in `onValueChange` works too, and the input shows the value you set. To turn a change down there, call `details.cancel()`.
 
 A bound value may start as `undefined`. Until it has a defined value, the component manages its own state. For example, `let pressed = $state<boolean>()` lets the toggle start from `defaultPressed`; the binding receives its first change, or you can set `pressed` yourself.
 

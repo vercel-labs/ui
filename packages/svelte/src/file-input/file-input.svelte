@@ -16,6 +16,7 @@ the picker and that a form submits.
     type FileInputValueChangeReason,
     type FileRejection,
   } from "@ui-sdk/core/file-input"
+  import { sameShape } from "../bindable.svelte"
   import { useFieldControl } from "../field/context"
   import Part from "../part.svelte"
   import { provideInstance } from "../instance"
@@ -122,7 +123,7 @@ the picker and that a form submits.
       // The callback runs first, so a cancel there keeps `value`, and a value the parent sets there wins.
       const before = value
       onValueChange?.(next, details)
-      if (!details.canceled && value === before) {
+      if (!details.canceled && sameShape(value, before)) {
         value = next
       }
     },

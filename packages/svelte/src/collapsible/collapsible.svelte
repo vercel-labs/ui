@@ -11,6 +11,7 @@ A panel of content that a button shows and hides. Put its trigger and panel insi
     type CollapsibleOpenChangeReason,
     type CollapsibleState,
   } from "@ui-sdk/core/collapsible"
+  import { sameShape } from "../bindable.svelte"
   import Part from "../part.svelte"
   import { provideInstance } from "../instance"
   import {
@@ -61,7 +62,7 @@ A panel of content that a button shows and hides. Put its trigger and panel insi
       // The callback runs first, so a cancel there keeps `open`, and a value the parent sets there wins.
       const before = open
       onOpenChange?.(next, details)
-      if (!details.canceled && open === before) {
+      if (!details.canceled && sameShape(open, before)) {
         open = next
       }
     },

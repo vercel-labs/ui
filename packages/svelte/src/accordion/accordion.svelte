@@ -11,6 +11,7 @@ A stack of items that each open a section of content. One item is open at a time
     type AccordionState,
     type AccordionValueChangeReason,
   } from "@ui-sdk/core/accordion"
+  import { sameShape } from "../bindable.svelte"
   import Part from "../part.svelte"
   import { provideInstance } from "../instance"
   import {
@@ -74,7 +75,7 @@ A stack of items that each open a section of content. One item is open at a time
       // The callback runs first, so a cancel there keeps `value`, and a value the parent sets there wins.
       const before = value
       onValueChange?.(next as T[], details)
-      if (!details.canceled && value === before) {
+      if (!details.canceled && sameShape(value, before)) {
         value = next as T[]
       }
     },

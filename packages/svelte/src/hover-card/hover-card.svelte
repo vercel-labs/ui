@@ -12,6 +12,7 @@ A preview of what a link points to, shown when the pointer rests on the link or 
     type HoverCardPayloadChangeReason,
   } from "@ui-sdk/core/hover-card"
   import { setContext, type Snippet } from "svelte"
+  import { sameShape } from "../bindable.svelte"
   import { provideInstance } from "../instance"
   import { useControllerEntry, type PopupContainer } from "../popup.svelte"
   import { usePrimitive } from "../use-primitive.svelte"
@@ -76,7 +77,7 @@ A preview of what a link points to, shown when the pointer rests on the link or 
       // The callback runs first, so a cancel there keeps `open`, and a value the parent sets there wins.
       const before = open
       onOpenChange?.(next, details)
-      if (!details.canceled && open === before) {
+      if (!details.canceled && sameShape(open, before)) {
         open = next
       }
     },

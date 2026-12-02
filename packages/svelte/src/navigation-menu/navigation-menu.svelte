@@ -13,6 +13,7 @@ renders a <div> and closes with its parent.
     type NavigationMenuValueChangeReason,
   } from "@ui-sdk/core/navigation-menu"
   import { getContext, setContext } from "svelte"
+  import { sameShape } from "../bindable.svelte"
   import Part from "../part.svelte"
   import { provideInstance } from "../instance"
   import type { PopupContainer } from "../popup.svelte"
@@ -99,7 +100,7 @@ renders a <div> and closes with its parent.
       // The callback runs first, so a cancel there keeps `value`, and a value the parent sets there wins.
       const before = value
       onValueChange?.(next as T | null, details)
-      if (!details.canceled && value === before) {
+      if (!details.canceled && sameShape(value, before)) {
         value = next as T | null
       }
     },

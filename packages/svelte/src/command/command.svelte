@@ -18,6 +18,7 @@ A search field over an always-open list of commands. Renders a `div` around them
     type ListAnnouncement,
     type SearchFilter,
   } from "@ui-sdk/core/command"
+  import { sameShape } from "../bindable.svelte"
   import Part from "../part.svelte"
   import { provideInstance } from "../instance"
   import { useOwnPart } from "../own-part.svelte"
@@ -138,21 +139,21 @@ A search field over an always-open list of commands. Renders a `div` around them
       // The callback runs first, so a cancel there keeps `value`, and a value the parent sets there wins.
       const before = value
       onValueChange?.(next, details)
-      if (!details.canceled && value === before) {
+      if (!details.canceled && sameShape(value, before)) {
         value = next
       }
     },
     onQueryChange: (next: string, details: QueryDetails) => {
       const before = query
       onQueryChange?.(next, details)
-      if (!details.canceled && query === before) {
+      if (!details.canceled && sameShape(query, before)) {
         query = next
       }
     },
     onPagesChange: (next: string[], details: PagesDetails) => {
       const before = pages
       onPagesChange?.(next, details)
-      if (!details.canceled && pages === before) {
+      if (!details.canceled && sameShape(pages, before)) {
         pages = next
       }
     },
