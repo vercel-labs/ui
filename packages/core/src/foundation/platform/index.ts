@@ -41,6 +41,7 @@ export {
   isApple,
   matchesShortcut,
   prefersReducedMotion,
+  rendersInside,
   supportsTopLayer,
 } from "./platform"
 export {
