@@ -14,6 +14,23 @@ const combobox = Object.assign(
   { slots: { ...bareCombobox.slots, trigger: {} } }
 ) as typeof bareCombobox
 
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as never
+Element.prototype.animate ??= function () {
+  return {
+    finished: Promise.resolve(),
+    onfinish: null,
+    cancel() {},
+    finish() {},
+    pause() {},
+    play() {},
+    commitStyles() {},
+  } as never
+}
+
 afterEach(() => document.body.replaceChildren())
 
 const items = `<list><item value="jp" label="Japan">Japan</item><item value="de" label="Germany">Germany</item></list>`
