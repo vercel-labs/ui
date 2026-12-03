@@ -118,3 +118,47 @@ test("Escape during a controlled slider's drag commits nothing either", async ()
   expect(onValueCommit).not.toHaveBeenCalled()
   act(() => root.unmount())
 })
+
+test("the release after Escape ends a thumb drag clicks nothing around the slider", async () => {
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(
+    DOMRect.fromRect({ x: 0, y: 0, width: 100, height: 20 })
+  )
+  const onClick = vi.fn()
+  const root = createRoot(
+    document.body.appendChild(document.createElement("div"))
+  )
+  act(() =>
+    root.render(
+      <div onClick={onClick}>
+        <Slider defaultValue={50}>
+          <SliderControl>
+            <SliderTrack>
+              <SliderThumb aria-label="Volume" />
+            </SliderTrack>
+          </SliderControl>
+        </Slider>
+      </div>
+    )
+  )
+  const input = document.querySelector<HTMLInputElement>("input")!
+  const thumb = input.closest("[data-slot='slider-thumb']")!
+  act(() => void thumb.dispatchEvent(pointer("pointerdown", 50)))
+  act(() => void document.dispatchEvent(pointer("pointermove", 70)))
+  await act(() => new Promise((done) => requestAnimationFrame(done)))
+  act(
+    () =>
+      void document.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Escape",
+          bubbles: true,
+          cancelable: true,
+        })
+      )
+  )
+  act(() => {
+    thumb.dispatchEvent(pointer("pointerup", 70))
+    thumb.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+  })
+  expect(onClick).not.toHaveBeenCalled()
+  act(() => root.unmount())
+})
