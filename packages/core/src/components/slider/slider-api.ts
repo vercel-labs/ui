@@ -200,8 +200,7 @@ function sliderApiBody(
 
   // With edge alignment a thumb's center travels a thumb's size less than the
   // track, so presses map onto that span and land under the pointer.
-  function travel(rect: DOMRect, vertical: boolean) {
-    const thumb = element("thumb")
+  function travel(rect: DOMRect, vertical: boolean, thumb = element("thumb")) {
     if (store.get().thumbAlignment !== "edge" || !thumb) {
       return rect
     }
@@ -307,20 +306,22 @@ function sliderApiBody(
           return
         }
         const vertical = store.get().orientation === "vertical"
+        const pressed = (event.target as Element).closest<HTMLElement>(
+          '[data-slot="slider-thumb"]'
+        )
+        const pressedThumb =
+          pressed && control.contains(pressed) ? pressed : undefined
+        const thumb = pressedThumb
+          ? Number(pressedThumb.getAttribute("data-index") ?? 0)
+          : null
         const rect = travel(
           (element("track") ?? control).getBoundingClientRect(),
-          vertical
+          vertical,
+          pressedThumb
         )
         const rtl = isRTL(control)
         const at = (x: number, y: number) =>
           valueAt(fractionAlong({ x, y }, rect, { rtl, vertical }), range())
-        const pressedThumb = (event.target as Element).closest<HTMLElement>(
-          '[data-slot="slider-thumb"]'
-        )
-        const thumb =
-          pressedThumb && control.contains(pressedThumb)
-            ? Number(pressedThumb.getAttribute("data-index") ?? 0)
-            : null
         // No text selection, and no native focus that would land elsewhere.
         event.preventDefault()
         const focused = api.internal.begin(
