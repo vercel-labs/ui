@@ -69,10 +69,12 @@ function Popup({
       tree.placed(target)
     }
   }, [tree, target])
-  // A part's element carries the part's ref in its props, joined here by the one that follows the tree.
+  // A part's element carries the part's ref in its props, joined here by the
+  // one that follows the tree. That one goes first: the part's ref shows the
+  // popup above the ones inside it, found through this one's element.
   const part = element as React.ReactElement<{ ref?: React.Ref<unknown> }>
   const tracked = React.cloneElement(part, {
-    ref: mergeRefs(part.props.ref ?? null, tree.own),
+    ref: mergeRefs(tree.own, part.props.ref ?? null),
   })
   const inside = (
     <PopupAround.Provider value={tree.element}>{tracked}</PopupAround.Provider>
