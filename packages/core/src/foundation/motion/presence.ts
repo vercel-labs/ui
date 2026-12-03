@@ -130,17 +130,23 @@ function remaining(animations: Animation[]) {
 const onClock = (animation: Animation) =>
   !animation.timeline || !("source" in animation.timeline)
 
-// Only what the exit starts holds it. One already running inside, like a long
-// progress bar, has a start time and doesn't keep the element in the page.
+// Only what an exit starts holds it. One it starts in script, like a sheet's
+// settle, starts no earlier than this frame; one running inside, like a long
+// progress bar, started before. An enter reads a frame late, so keeps them all.
 const startsNow = (animation: Animation) =>
-  animation.pending || typeof animation.startTime !== "number"
+  onClock(animation) &&
+  (animation.pending ||
+    typeof animation.startTime !== "number" ||
+    animation.startTime >= Number(animation.timeline?.currentTime ?? Infinity))
 
-function whenFinished(el: HTMLElement, done: () => void) {
+function whenFinished(
+  el: HTMLElement,
+  done: () => void,
+  holds: (animation: Animation) => boolean = onClock
+) {
   let finished = false
   // Reading animations flushes styles, so transitions just triggered are included.
-  const animations = el
-    .getAnimations({ subtree: true })
-    .filter((animation) => onClock(animation) && startsNow(animation))
+  const animations = el.getAnimations({ subtree: true }).filter(holds)
   const finish = () => {
     if (finished) {
       return
@@ -253,7 +259,7 @@ function exit(
     })
   }
   let isAnimating = false
-  const stop = whenFinished(el, () => finished(settle, isAnimating))
+  const stop = whenFinished(el, () => finished(settle, isAnimating), startsNow)
   // Without animations `finished` ran already, before anything painted the ending style.
   isAnimating = true
   return () => {
