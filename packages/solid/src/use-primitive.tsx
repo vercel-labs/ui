@@ -1341,6 +1341,10 @@ function providersOf(primitive: Primitive) {
   return slots
 }
 
+function sharesProps(primitive: Primitive, slot: string) {
+  providersOf(primitive).add(slot)
+}
+
 // Each primitive's slots with a `"key"` prop, a list item's value, whose
 // nested parts take its key as its value.
 const keyedSlots = new WeakMap<Primitive, Set<string>>()
@@ -1909,6 +1913,7 @@ export {
   renderAs,
   renderStatic,
   rootScope,
+  sharesProps,
   toSolidProps,
   useAround,
   useHandle,
