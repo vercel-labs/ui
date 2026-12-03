@@ -107,6 +107,17 @@ describe.each(Object.entries(popups))("%s payload changes", (_name, create) => {
     expect(instance.get()).toMatchObject({ open: false, payload: undefined })
   })
 
+  test("a canceled open puts the previous payload back when the app cancels hearing it", () => {
+    const instance = create({
+      onPayloadChange: (payload: unknown, details: { cancel: () => void }) =>
+        payload === undefined && details.cancel(),
+      onOpenChange: (open: boolean, details: { cancel: () => void }) =>
+        open && details.cancel(),
+    })
+    press(instance, "a", "Ada")
+    expect(instance.get()).toMatchObject({ open: false, payload: undefined })
+  })
+
   test("a canceled open reports the payload it puts back", () => {
     let canceling = false
     const heard: unknown[] = []
