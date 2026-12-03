@@ -27,6 +27,7 @@ import {
   valuesOf,
   type State,
 } from "./slider-api"
+import { edgeRule } from "./slider-edge"
 import type { SliderGeneric } from "./slider-generic"
 import { boundsBetween, percentOf } from "./slider-values"
 import { selects } from "../../foundation/kernel/selects"
@@ -277,11 +278,7 @@ const edgeStyle = (percent: number) => ({
 })
 
 function addEdgeRule(doc: Document) {
-  writeStyle(
-    doc,
-    "ui-sdk-slider",
-    '@layer ui-sdk{:where([data-slot="slider-thumb"]:dir(rtl)){--slider-thumb-sign:1}}'
-  )
+  writeStyle(doc, "ui-sdk-slider", edgeRule)
 }
 
 // Written once a slider uses edge alignment, so other pages never restyle for it.
