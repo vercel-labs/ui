@@ -37,7 +37,7 @@ function track(options: Pick<ResizeOptions<TrackState>, "max"> = {}) {
     },
     slots: () => ({}),
   })
-  const instance = primitive({})
+  const instance = primitive({ id: "board" })
   const press = (key: string, handle: ResizeHandle = "s") => {
     const event = new KeyboardEvent("keydown", { key, cancelable: true })
     const handled = instance.api.resize.keydown(event, "lane", handle)
