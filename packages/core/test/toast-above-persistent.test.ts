@@ -30,7 +30,7 @@ Element.prototype.matches = function (this: HTMLElement, selector: string) {
   return selector === ":popover-open"
     ? topLayer.includes(this)
     : matches.call(this, selector)
-}
+} as typeof matches
 
 let cleanups: (() => void)[] = []
 afterEach(() => {
