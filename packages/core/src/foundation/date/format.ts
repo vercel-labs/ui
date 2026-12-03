@@ -120,8 +120,14 @@ function monthNames(
 // then read the same, as where every short name starts alike. Those keep the
 // short names whole.
 function twoLetter(names: string[]) {
+  const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" })
   const cut = names.map((name) =>
-    Array.from(name.replace(/\.$/, "")).slice(0, 2).join("")
+    Array.from(
+      graphemes.segment(name.replace(/\.$/, "")),
+      (part) => part.segment
+    )
+      .slice(0, 2)
+      .join("")
   )
   return new Set(cut).size === names.length ? cut : names
 }

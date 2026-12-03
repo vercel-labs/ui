@@ -291,6 +291,14 @@ describe("names and labels", () => {
     expect(weekdayNames("ar", "two-letter")).toEqual(weekdayNames("ar"))
   })
 
+  test("two-letter weekday names cut between whole characters", () => {
+    const short = weekdayNames("ml")
+    weekdayNames("ml", "two-letter").forEach((name, day) => {
+      expect(short[day].startsWith(name)).toBe(true)
+      expect(name).not.toMatch(/\u0d4d$/)
+    })
+  })
+
   test("today is the date in the time zone asked for", () => {
     vi.useFakeTimers()
     vi.setSystemTime(Date.UTC(2026, 9, 16, 23, 30))
