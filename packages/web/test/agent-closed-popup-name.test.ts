@@ -11,6 +11,7 @@ beforeAll(() => {
   ;(
     Element.prototype as { getAnimations?: () => Animation[] }
   ).getAnimations ??= () => []
+  Element.prototype.scrollIntoView ??= function () {}
   HTMLElement.prototype.showPopover ??= function () {}
   HTMLElement.prototype.hidePopover ??= function () {}
   definePopoverElements()
