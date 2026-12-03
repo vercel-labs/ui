@@ -849,7 +849,11 @@ function createPopupLayer<
       // Closed by the app's options, the content's props from the same change
       // can arrive after them, so a new `finalFocus` is read once they have.
       if (isHandingOver()) {
-        queueMicrotask(() => back(options.finalFocus?.() ?? setting))
+        queueMicrotask(() => {
+          if (!openedSince(order)) {
+            back(options.finalFocus?.() ?? setting)
+          }
+        })
       } else {
         back(setting)
       }

@@ -127,3 +127,49 @@ test.each(Object.keys(popups))(
     expect(document.activeElement).toBe(trigger)
   }
 )
+
+test("a popover closed as another opens in the same change leaves the new one open", async () => {
+  const first = ref(false)
+  const second = ref(false)
+  const swap = () => {
+    first.value = false
+    second.value = true
+  }
+  const popover = (id: string, open: typeof first, inside: () => unknown) =>
+    h(
+      Popover,
+      {
+        open: open.value,
+        "onUpdate:open": (value: boolean) => (open.value = value),
+      },
+      () => [
+        h(PopoverTrigger, { id }, () => id),
+        h(PopoverContent, { "aria-label": id }, inside),
+      ]
+    )
+  app = createApp(
+    defineComponent(
+      () => () =>
+        h("div", [
+          popover("a", first, () =>
+            h("button", { id: "swap", onClick: swap }, "Swap")
+          ),
+          popover("b", second, () => h("button", { id: "inside" }, "Inside")),
+        ])
+    )
+  )
+  const host = document.createElement("div")
+  const style = document.createElement("style")
+  style.textContent = "[popover] { display: block !important }"
+  document.body.append(style, host)
+  app.mount(host)
+  document.getElementById("a")!.focus()
+  first.value = true
+  await settle()
+  const button = document.getElementById("swap")!
+  button.focus()
+  button.click()
+  await settle()
+  expect(second.value).toBe(true)
+  expect(document.activeElement).not.toBe(document.getElementById("a"))
+})
