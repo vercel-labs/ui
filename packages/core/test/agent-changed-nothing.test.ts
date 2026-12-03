@@ -2,6 +2,7 @@
 import { afterEach, expect, test } from "vitest"
 import { accordion } from "../src/components/accordion/accordion"
 import { fileInput } from "../src/components/file-input/file-input"
+import { imageCropper } from "../src/components/image-cropper/image-cropper"
 import { input } from "../src/components/input/input"
 import { menubar } from "../src/components/menubar/menubar"
 import { numberInput } from "../src/components/number-input/number-input"
@@ -230,6 +231,29 @@ test("a set to the value a field already holds passes and says so", async () => 
   expect(outcome.ok).toBe(true)
   expect(outcome.steps[0].result).toMatch(
     /^Volume \(c\d+\) is already 50, so nothing changed\.$/
+  )
+})
+
+test("a zoom to the level a cropper already shows passes and says so", async () => {
+  const instance = imageCropper({ id: "avatar", src: "photo.png" })
+  const el = document.body.appendChild(document.createElement("div"))
+  el.setAttribute("aria-label", "Avatar")
+  cleanups.push(bind(instance.part("root"), el), () => instance.destroy())
+  instance.api.internal.loaded({
+    naturalWidth: 400,
+    naturalHeight: 300,
+  } as HTMLImageElement)
+  const agent = createAgent()
+  const zoomed = await agent.act({
+    steps: [{ ref: "Avatar", action: "setZoom", args: [1.5] }],
+  })
+  expect(zoomed.ok).toBe(true)
+  const again = await agent.act({
+    steps: [{ ref: "Avatar", action: "setZoom", args: [1.5] }],
+  })
+  expect(again.ok).toBe(true)
+  expect(again.steps[0].result).toMatch(
+    /^Avatar \(c\d+\) is already zoom 1\.5, so nothing changed\.$/
   )
 })
 

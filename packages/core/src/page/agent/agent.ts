@@ -718,6 +718,11 @@ const sameValue = (now: unknown, asked: unknown) => {
   )
 }
 
+const toDecimalsOf = (value: unknown, other: unknown) =>
+  typeof value === "number" && typeof other === "number"
+    ? Number(value.toFixed(String(other).split(".")[1]?.length ?? 0))
+    : value
+
 const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : String(error)
 
@@ -3121,7 +3126,17 @@ function createAgent(
             ? { key: "open", value: openAfter[action] }
             : undefined
     const setKey = goal?.key
-    const was = setKey ? before[setKey] : undefined
+    const getter =
+      setKey && !(setKey in before)
+        ? (instance.api as Record<string, unknown>)[`get${action.slice(3)}`]
+        : undefined
+    // A set of what state holds in another form, like a cropper's zoom, reads
+    // it with its getter, to the decimals asked: whole pixels make 1.5 1.498.
+    const read =
+      typeof getter === "function"
+        ? () => toDecimalsOf(getter(), goal!.value)
+        : undefined
+    const was = setKey ? (read ? read() : before[setKey]) : undefined
     let result: unknown
     canceled.clear()
     try {
@@ -3272,14 +3287,16 @@ function createAgent(
       // A set already at its goal, like a clear of an empty field, did as asked.
       // Any other method that answers false, like an increment at the max or
       // an app's own action, moved nothing.
+      const reading = read ? read() : now
       const already =
         result === false &&
         !!setKey &&
-        setKey in before &&
-        !differs(was, now) &&
-        sameValue(now, goal!.value)
+        (!!read || setKey in before) &&
+        !differs(was, reading) &&
+        sameValue(reading, goal!.value)
       const unmoved =
         result === false &&
+        !already &&
         !(setKey && setKey in before) &&
         !reaches.test(action) &&
         expanded === undefined
@@ -3320,7 +3337,7 @@ function createAgent(
             ? now
               ? "open"
               : "closed"
-            : `${setKey === "value" ? "" : `${setKey} `}${JSON.stringify(redact(entry, now, setKey) ?? null)}`
+            : `${setKey === "value" ? "" : `${setKey} `}${JSON.stringify(redact(entry, reading, setKey) ?? null)}`
         return {
           ref: entry.ref,
           result: `${entry.label ?? entry.component} (${entry.ref}) is already ${held}, so nothing changed.`,
