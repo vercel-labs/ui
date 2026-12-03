@@ -296,6 +296,22 @@ const withoutSlot = (attrs: Attrs) => {
   return rest
 }
 
+// What the part that outranks the rest on an element last wrote. Where both
+// write an attribute, like a toggle's tab index on a toolbar button, the
+// element shows its value, as React's `render` gives the part it names.
+const leading = new WeakMap<Node, Attrs>()
+
+const yielding = (host: Node, attrs: Attrs) => {
+  const lead = leading.get(host)
+  const rest = withoutSlot(attrs)
+  for (const name in rest) {
+    if (lead?.[name] !== undefined && rest[name] !== undefined) {
+      rest[name] = lead[name]
+    }
+  }
+  return rest
+}
+
 const SAFE_URL = /^(?!javascript:)(?:[a-z\d+.-]+:|[^&:/?#]*(?:[/?#]|$))/i
 
 // Core writes an `href` itself, so it gets the check Angular gives an `[href]`
@@ -586,7 +602,11 @@ function bindPart<P extends Primitive, S extends SlotName<P>>(
         : partAttrs(current),
       sanitizer
     )
-    const attrs = outranked(host, rank) ? withoutSlot(merged) : merged
+    const yields = outranked(host, rank)
+    if (!yields && (slotRanks.get(host)?.length ?? 0) > 1) {
+      leading.set(host, merged)
+    }
+    const attrs = yields ? yielding(host, merged) : merged
     if (present) {
       if (
         attrs["hidden"] === undefined &&
