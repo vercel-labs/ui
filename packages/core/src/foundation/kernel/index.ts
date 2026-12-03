@@ -74,7 +74,7 @@ export {
   propsAsleep,
   subscribe,
 } from "./part"
-export { definePrimitive, schemaOf } from "./primitive"
+export { definePrimitive, isHandingOver, schemaOf } from "./primitive"
 export type { Focus, HandledKey, Role, Unneeded } from "./roles"
 export type {
   AgentSurface,
@@ -98,6 +98,12 @@ export type {
   WithGeneric,
 } from "./primitive-types"
 export { select, selects } from "./selects"
-export { heldState, sameValue, type Store, subscribeSkipping } from "./store"
+export {
+  heldState,
+  sameValue,
+  setFromGroup,
+  type Store,
+  subscribeSkipping,
+} from "./store"
 export { trusted, trustSent } from "./trusted"
 export { watchEarlier, watchers } from "./watchers"

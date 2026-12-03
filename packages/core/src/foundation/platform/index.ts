@@ -19,6 +19,7 @@ export {
   escapeLayer,
   findLayer,
   inPersistentLayer,
+  keepOnTop,
   lastClosed,
   lastEscape,
   type Layer,
@@ -39,6 +40,7 @@ export {
   hasCommandModifier,
   initialApple,
   isApple,
+  matchedShortcut,
   matchesShortcut,
   prefersReducedMotion,
   rendersInside,
@@ -53,7 +55,7 @@ export {
   preparePosition,
 } from "./position"
 export { pressedScrollbar } from "./scrollbar"
-export { physicalSide, type PhysicalSide, type Side } from "./sides"
+export { isLogical, physicalSide, type PhysicalSide, type Side } from "./sides"
 export {
   afterPaint,
   ahead,
