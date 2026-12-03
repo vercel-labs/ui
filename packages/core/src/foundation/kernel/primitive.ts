@@ -430,6 +430,7 @@ function definePrimitive<
         }
         let source: ChangeSource | undefined
         handing = true
+        handingOver++
         try {
           if (optionsListeners) {
             for (const listener of optionsListeners) {
@@ -448,6 +449,7 @@ function definePrimitive<
           }
         } finally {
           handing = false
+          handingOver--
         }
       },
       // The state a new instance with `next` would start at. The web adapter
@@ -578,6 +580,12 @@ function schemaOf(primitive: Primitive) {
   return schema
 }
 
+let handingOver = 0
+
+// Whether any instance's `setOptions` is running, so a change it sets off
+// can wait for the parts' props the same render delivers after it.
+const isHandingOver = () => handingOver > 0
+
 /**
  * A number that changes with every change to an instance's state that can
  * change what renders, which a change to live keys alone never is, so a
@@ -585,4 +593,4 @@ function schemaOf(primitive: Primitive) {
  */
 const renderVersion = (instance: PrimitiveInstance) => renders(instance)
 
-export { definePrimitive, renderVersion, schemaOf }
+export { definePrimitive, isHandingOver, renderVersion, schemaOf }
