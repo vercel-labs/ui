@@ -18,11 +18,7 @@ import {
   type SearchFilter,
 } from "../../foundation/lists/autocomplete-core"
 import { commandShortcuts, findCommand, pageItems } from "./command-data"
-import {
-  initialApple,
-  isApple,
-  matchedShortcut,
-} from "../../foundation/platform/platform"
+import { initialApple } from "../../foundation/platform/platform"
 import { noListing } from "../../foundation/lists/listbox-listing"
 import { announcePending, isPromise } from "../../foundation/kernel/action"
 import { isComposing, selectEvent } from "../../foundation/kernel/events"
@@ -37,6 +33,7 @@ import {
   shortcutOf,
 } from "../../foundation/shortcuts/shortcut-slot"
 import { shortcuts } from "../../foundation/shortcuts/shortcuts"
+import { runsShortcut } from "../../foundation/shortcuts/create-shortcuts"
 import { createChange } from "../../foundation/kernel/input-source"
 import { deriveFromOptions } from "../../foundation/kernel/derive"
 
@@ -296,9 +293,7 @@ function commandApiBody(
         // runs the command, whose `onSelect` reads the modifiers.
         if (
           (event.ctrlKey || event.metaKey || event.altKey) &&
-          shortcuts
-            .list()
-            .some(({ keys }) => matchedShortcut(event, keys, isApple()))
+          runsShortcut(shortcuts, event)
         ) {
           return
         }
