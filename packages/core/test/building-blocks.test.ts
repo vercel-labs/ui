@@ -664,6 +664,29 @@ describe("animateOut", () => {
     el.remove()
   })
 
+  test("an animation already running inside doesn't hold the exit", async () => {
+    vi.useFakeTimers()
+    const el = document.createElement("div")
+    const running = {
+      startTime: 0,
+      finished: new Promise(() => {}),
+      effect: { getComputedTiming: () => ({ endTime: 20_000, localTime: 0 }) },
+    } as unknown as Animation
+    const leaving = {
+      pending: true,
+      startTime: null,
+      finished: Promise.resolve(),
+    } as unknown as Animation
+    el.getAnimations = () => [running, leaving]
+    document.body.append(el)
+    const done = vi.fn()
+    animateOut(el, done)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(done).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
+    el.remove()
+  })
+
   test("an inert its owner writes during the exit stays, and one it had before comes back", async () => {
     const el = animating()
     animateOut(el, () => {})

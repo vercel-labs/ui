@@ -130,10 +130,17 @@ function remaining(animations: Animation[]) {
 const onClock = (animation: Animation) =>
   !animation.timeline || !("source" in animation.timeline)
 
+// Only what the exit starts holds it. One already running inside, like a long
+// progress bar, has a start time and doesn't keep the element in the page.
+const startsNow = (animation: Animation) =>
+  animation.pending || typeof animation.startTime !== "number"
+
 function whenFinished(el: HTMLElement, done: () => void) {
   let finished = false
   // Reading animations flushes styles, so transitions just triggered are included.
-  const animations = el.getAnimations({ subtree: true }).filter(onClock)
+  const animations = el
+    .getAnimations({ subtree: true })
+    .filter((animation) => onClock(animation) && startsNow(animation))
   const finish = () => {
     if (finished) {
       return
