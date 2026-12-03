@@ -20,8 +20,12 @@ function bindScrollArrow(el: HTMLElement, by: -1 | 1, scroller: HTMLElement) {
       by < 0
         ? scroller.scrollTop
         : scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop
-    el.hidden = room < 1
-    if (el.hidden) {
+    const hidden = room < 1
+    // Arrows inside the scroller would hear their own write and loop.
+    if (el.hidden !== hidden) {
+      el.hidden = hidden
+    }
+    if (hidden) {
       stop()
     }
   }
