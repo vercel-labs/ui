@@ -43,7 +43,11 @@ function bindScrollArrow(el: HTMLElement, by: -1 | 1, scroller: HTMLElement) {
       : new ResizeObserver(update)
   resized?.observe(scroller)
   const changed = new MutationObserver(update)
-  changed.observe(scroller, { childList: true, subtree: true })
+  changed.observe(scroller, {
+    childList: true,
+    subtree: true,
+    attributeFilter: ["hidden"],
+  })
   scroller.addEventListener("scroll", update, { passive: true })
   el.addEventListener("pointerenter", start)
   el.addEventListener("pointerleave", stop)
