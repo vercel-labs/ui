@@ -1241,8 +1241,12 @@ function treeApiBody(
         // Open before any item bound means it rendered open with the page.
         let initial =
           store.get().active === null && store.get().expanded.includes(key)
+        const exited = () =>
+          store.set({
+            exiting: store.get().exiting.filter((other) => other !== key),
+          })
         let found = false
-        return bindPanel(el, {
+        const unbind = bindPanel(el, {
           size: (el, height) =>
             el.style.setProperty("--tree-group-height", height),
           isOpen: () => store.get().expanded.includes(key),
@@ -1267,11 +1271,14 @@ function treeApiBody(
           settled: () => {
             initial = found = false
           },
-          exited: () =>
-            store.set({
-              exiting: store.get().exiting.filter((other) => other !== key),
-            }),
+          exited,
         })
+        return () => {
+          unbind()
+          if (store.get().exiting.includes(key)) {
+            exited()
+          }
+        }
       },
     },
   }
