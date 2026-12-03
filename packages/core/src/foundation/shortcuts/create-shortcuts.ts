@@ -239,7 +239,7 @@ function createShortcuts() {
               )
             )
           : undefined
-      if (taken) {
+      if (dev && taken) {
         warn(
           `The shortcut "${keys}" is registered twice in the same scope. The newest one wins.`
         )

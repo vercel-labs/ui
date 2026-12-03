@@ -34,7 +34,10 @@ import {
 } from "../../foundation/shortcuts/shortcut-slot"
 import { shortcuts } from "../../foundation/shortcuts/shortcuts"
 import { runsShortcut } from "../../foundation/shortcuts/create-shortcuts"
-import { createChange } from "../../foundation/kernel/input-source"
+import {
+  changeSource,
+  createChange,
+} from "../../foundation/kernel/input-source"
 import { deriveFromOptions } from "../../foundation/kernel/derive"
 
 type CommandStore = Omit<AutocompleteCoreState, "items"> & {
@@ -259,13 +262,14 @@ function commandApiBody(
     }
     // A shortcut's key press is already handled, so `onSelect` gets a fresh event to cancel.
     const selection = event && !event.defaultPrevented ? event : selectEvent()
-    const results = [props?.onSelect?.(selection)]
+    const source = changeSource("action", event)
+    const results = [props?.onSelect?.(selection, { source })]
     const page = props?.page ?? (data?.items ? data.value : undefined)
     if (!selection.defaultPrevented) {
       if (page !== undefined) {
         push(page, reason, event)
       } else {
-        results.push(options().onAction?.(key, { event }))
+        results.push(options().onAction?.(key, { event, source }))
       }
     }
     const pending = results.filter(isPromise)
