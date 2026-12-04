@@ -207,7 +207,7 @@ function usePrimitive<P extends Primitive>(
     const nextOptions = { ...options, id }
     next = nextOptions
     const base = instance.get()
-    const state = within(outers, () => instance.preview(nextOptions))
+    const state = within(outers, () => instance.preview(nextOptions, true))
     if (state) {
       preview = {
         options: nextOptions,
@@ -451,7 +451,7 @@ function stateIn<I extends PrimitiveInstance>(handle: { instance: I }) {
   if (preview.base !== current) {
     preview.base = current
     preview.state = within(preview.outers, () =>
-      instance.preview(preview.options)
+      instance.preview(preview.options, true)
     )
   }
   return (preview.state ?? current) as I["types"]["state"]
