@@ -203,6 +203,7 @@ function usePrimitive<P extends Primitive>(
   const sameInitial = initialOptions.get(instance) === options && !outers
   let next: (OptionsOf<P> & { id: string }) | undefined
   let preview: Preview | undefined
+  let shown: Shown | undefined
   if (!sameInitial) {
     const nextOptions = { ...options, id }
     next = nextOptions
@@ -217,7 +218,20 @@ function usePrimitive<P extends Primitive>(
         handed: false,
         pending: new Set(),
       }
+    } else {
+      shown = {
+        options: nextOptions,
+        outers,
+        base: undefined,
+        state: undefined,
+        handed: false,
+      }
     }
+  }
+  if (shown) {
+    unrendered.set(instance, shown)
+  } else {
+    unrendered.delete(instance)
   }
 
   // Keeps callbacks fresh and syncs controlled options. From here the
@@ -229,6 +243,9 @@ function usePrimitive<P extends Primitive>(
       (options as { controller?: unknown }).controller === undefined
     ) {
       return
+    }
+    if (shown) {
+      shown.handed = true
     }
     handOver(instance, next ?? { ...options, id }, preview, outers)
   })
@@ -285,7 +302,7 @@ function usePrimitive<P extends Primitive>(
       primitive,
       instance,
       get state() {
-        return stateIn(this)
+        return stateIn(this, true)
       },
       // Read when used, since reading it wakes an asleep instance.
       get api() {
@@ -311,7 +328,7 @@ function usePrimitive<P extends Primitive>(
 type Preview = {
   options: object
   outers: Outer[] | undefined
-  base: object
+  base: object | undefined
   state: object | undefined
   handed: boolean
   pending: Set<object>
@@ -320,6 +337,13 @@ type Preview = {
 // Each previewing handle's preview, kept off the handle so its public type
 // shows only what consumers read.
 const previews = new WeakMap<object, Preview>()
+
+type Shown = Omit<Preview, "pending">
+
+// A render's options that change only live state, until they commit. Parts
+// hear live state once it lands, so only `handle.state` shows them, made
+// when read.
+const unrendered = new WeakMap<PrimitiveInstance, Shown>()
 
 // The preview whose options are being handed over right now. Its pending
 // parts skip the change that makes, since each commits right after and
@@ -402,7 +426,7 @@ function extendHandle<
   const copy: H & E = Object.defineProperties({} as H & E, {
     ...Object.getOwnPropertyDescriptors(handle),
     ...Object.getOwnPropertyDescriptors(extra),
-    state: { get: () => stateIn(copy), enumerable: true },
+    state: { get: () => stateIn(copy, true), enumerable: true },
   })
   const preview = previews.get(handle)
   if (preview) {
@@ -441,17 +465,21 @@ function slotIn<P extends Primitive, S extends SlotName<P>>(
 // again whenever the instance's state moves on, like a resizable measuring
 // its panels, so it never shows state older than the instance's, and options
 // still waiting for a commit land on the newest state.
-function stateIn<I extends PrimitiveInstance>(handle: { instance: I }) {
+function stateIn<I extends PrimitiveInstance>(
+  handle: { instance: I },
+  direct = false
+) {
   const { instance } = handle
   const current = instance.get()
-  const preview = previews.get(handle)
+  const own = previews.get(handle)
+  const preview = own ?? (direct ? unrendered.get(instance) : undefined)
   if (!preview || preview.handed) {
     return current as I["types"]["state"]
   }
   if (preview.base !== current) {
     preview.base = current
     preview.state = within(preview.outers, () =>
-      instance.preview(preview.options, true)
+      instance.preview(preview.options, preview === own)
     )
   }
   return (preview.state ?? current) as I["types"]["state"]

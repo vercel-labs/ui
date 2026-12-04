@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
+import { command as commandPrimitive } from "@ui-sdk/core/command"
 import * as React from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, expect, test } from "vitest"
 import { Command, CommandInput, CommandItem, CommandList } from "../src/command"
+import { usePart, usePrimitive } from "../src/primitive"
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -58,5 +60,48 @@ test("a controlled highlight moves without rendering the items again", async () 
   const highlighted = document.querySelector("[data-highlighted]")
   expect(highlighted?.textContent).toBe("item-1")
   expect(input.getAttribute("aria-activedescendant")).toBe(highlighted?.id)
+  expect(renders).toBe(0)
+})
+
+function Highlighted({
+  value,
+  children,
+}: {
+  value: string | null
+  children: React.ReactNode
+}) {
+  const command = usePrimitive(commandPrimitive, {
+    value,
+    onValueChange: () => {},
+  })
+  const content = (
+    <>
+      <output>{command.state.value}</output>
+      {children}
+    </>
+  )
+  return usePart(command, "root", {}, { children: content })
+}
+
+test("a custom root renders the controlled highlight its options give", async () => {
+  let highlight: (value: string) => void = () => {}
+  function App() {
+    const [value, setValue] = React.useState<string | null>("item-0")
+    highlight = setValue
+    return (
+      <Highlighted value={value}>
+        <CommandInput aria-label="Search" />
+        <CommandList>{rows}</CommandList>
+      </Highlighted>
+    )
+  }
+  root = createRoot(document.body.appendChild(document.createElement("div")))
+  await React.act(async () => root!.render(<App />))
+  renders = 0
+  await React.act(async () => highlight("item-2"))
+  expect(document.querySelector("output")?.textContent).toBe("item-2")
+  expect(document.querySelector("[data-highlighted]")?.textContent).toBe(
+    "item-2"
+  )
   expect(renders).toBe(0)
 })
