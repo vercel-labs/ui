@@ -260,10 +260,14 @@ describe("datePicker", () => {
       mode: "range",
       defaultValue: ["2026-10-14", "2026-10-20"],
       max: "2026-10-18",
+      defaultOpen: true,
     })
     await tick()
     expect(picker.input().hasAttribute("data-invalid")).toBe(false)
     expect(picker.input(true).hasAttribute("data-invalid")).toBe(true)
+    expect(picker.form.checkValidity()).toBe(false)
+    picker.day("2026-10-12").click()
+    await tick()
     expect(picker.form.checkValidity()).toBe(false)
   })
 

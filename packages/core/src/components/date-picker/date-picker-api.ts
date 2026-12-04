@@ -98,8 +98,17 @@ function textOf(state: State, index: number) {
   return date ? shortDate(date, localeOf(state)) : ""
 }
 
+// The date the value holds for an input, which the form submits, even while a
+// new range waits for its end.
+function heldAt(state: State, index: number) {
+  if (state.mode !== "range") {
+    return index ? null : (state.value as ISODate | null)
+  }
+  return (state.value as [ISODate, ISODate] | null)?.[index] ?? null
+}
+
 function invalidAt(state: State, index: number) {
-  const date = dateAt(state, index)
+  const date = heldAt(state, index)
   return (
     (state.draftFor === valueKey(state.value) && state.invalid[index]) ||
     (date !== null && blockedDate(state, date))
