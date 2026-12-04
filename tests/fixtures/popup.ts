@@ -24,6 +24,66 @@ async function addScroller(page: Page) {
   })
 }
 
+// Makes the page an Android phone's and keeps its open close watchers, so
+// `pressBack` can send what the back gesture sends. Chromium only.
+async function emulateAndroidBack(page: Page) {
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, "userAgent", {
+      get: () =>
+        "Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Mobile Safari/537.36",
+    })
+    type Watcher = EventTarget & { destroy(): void }
+    const scope = window as unknown as {
+      CloseWatcher: new () => Watcher
+      __closeWatchers: Watcher[]
+    }
+    const Native = scope.CloseWatcher
+    const watchers: Watcher[] = (scope.__closeWatchers = [])
+    const forget = (watcher: Watcher) => {
+      const index = watchers.indexOf(watcher)
+      if (index !== -1) {
+        watchers.splice(index, 1)
+      }
+    }
+    scope.CloseWatcher = class extends Native {
+      constructor() {
+        super()
+        watchers.push(this)
+        this.addEventListener("close", () => forget(this))
+      }
+      destroy() {
+        forget(this)
+        super.destroy()
+      }
+    }
+  })
+}
+
+// Android's back gesture, as a close request to the newest open close
+// watchers. The browser closes several at once when they were made with no
+// user activation between them, like a submenu opened by hover.
+async function pressBack(page: Page, watchers = 1) {
+  await page.evaluate((count) => {
+    const open = (
+      window as unknown as {
+        __closeWatchers: { requestClose: () => void }[]
+      }
+    ).__closeWatchers
+    for (const watcher of open.slice(-count).reverse()) {
+      watcher.requestClose()
+    }
+  }, watchers)
+}
+
+// How many close watchers are open, each keeping Back from the page.
+async function openCloseWatchers(page: Page) {
+  return page.evaluate(
+    () =>
+      (window as unknown as { __closeWatchers: unknown[] }).__closeWatchers
+        .length
+  )
+}
+
 // Presses Escape on the focused element while an input method composes text,
 // like a Japanese candidate list that Escape should close first.
 async function composingEscape(page: Page) {
@@ -111,7 +171,10 @@ export {
   addScroller,
   addShadowButton,
   composingEscape,
+  emulateAndroidBack,
   moveIntoShadowRoot,
+  openCloseWatchers,
+  pressBack,
   scrollIn,
   scrolledIntoView,
 }

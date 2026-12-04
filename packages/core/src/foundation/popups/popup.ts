@@ -538,6 +538,8 @@ function prepareReset(selectors: string[]) {
   })
 }
 
+let answeringBack = false
+
 // Android's back gesture, through a CloseWatcher. Only on Android: on desktop
 // a close watcher also takes Escape, which the layers already handle. A close
 // request for an Escape the layers just handled is ignored, so one key press
@@ -552,17 +554,26 @@ function watchClose(close: (event: Event) => void) {
     return
   }
   let watcher: (EventTarget & { destroy: () => void }) | undefined
-  try {
-    watcher = new Watcher()
-  } catch {
-    return
-  }
-  watcher.addEventListener("close", (event) => {
-    if (performance.now() - lastEscape() < 100) {
+  const watch = () => {
+    try {
+      watcher = new Watcher()
+    } catch {
       return
     }
-    close(event)
-  })
+    watcher.addEventListener("close", (event) => {
+      // One back gesture closes every watcher made with no user activation
+      // between them, like a menu's and its submenu's opened by hover. Only
+      // the topmost popup closes, and the others watch again.
+      if (answeringBack || performance.now() - lastEscape() < 100) {
+        watch()
+        return
+      }
+      answeringBack = true
+      setTimeout(() => (answeringBack = false))
+      close(event)
+    })
+  }
+  watch()
   return () => watcher?.destroy()
 }
 

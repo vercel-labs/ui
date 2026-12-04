@@ -14,6 +14,9 @@ import {
   addScroller,
   addShadowButton,
   composingEscape,
+  emulateAndroidBack,
+  openCloseWatchers,
+  pressBack,
 } from "../fixtures/popup"
 
 // The trigger is a button that opens a dialog, following the WAI-ARIA dialog
@@ -429,6 +432,52 @@ test.describe("not dismissible", { tag: "@enhancement" }, () => {
     await dialog(page).getByRole("button", { name: "Close" }).click()
     await expect(dialog(page)).toBeHidden()
     expect(await log(page)).toEqual([])
+  })
+})
+
+test.describe("Android's back gesture", { tag: "@enhancement" }, () => {
+  test.beforeEach(async ({ browserName, page }) => {
+    test.skip(browserName !== "chromium", "CloseWatcher is in Chromium only.")
+    await emulateAndroidBack(page)
+  })
+
+  test("Back closes the popover and returns focus to the trigger", async ({
+    page,
+    open,
+  }) => {
+    await open("popover")
+    await openWithKeyboard(page)
+    await pressBack(page)
+    await expect(dialog(page)).toBeHidden()
+    await expect(trigger(page)).toBeFocused()
+  })
+
+  test("a popover closed another way leaves Back to the page", async ({
+    page,
+    open,
+  }) => {
+    await open("popover")
+    await openWithKeyboard(page)
+    expect(await openCloseWatchers(page)).toBe(1)
+    await page.keyboard.press("Escape")
+    await expect(dialog(page)).toBeHidden()
+    expect(await openCloseWatchers(page)).toBe(0)
+  })
+
+  test("Back reports an attempt and keeps a popover that isn't dismissible open", async ({
+    page,
+    open,
+  }) => {
+    await open("popover", { dismissible: "false" })
+    await trigger(page).click()
+    await expect(dialog(page)).toBeVisible()
+    await pressBack(page)
+    await expect(dialog(page)).toBeVisible()
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { __popoverLog: string[] }).__popoverLog
+      )
+    ).toEqual(["attempt:back"])
   })
 })
 
