@@ -114,13 +114,27 @@ test.describe("dialog", () => {
       )
     await openDrawer(page)
     await expect.poll(locked).toBe(true)
+    // The exit can end before the test reads the page, so the page notes it as the close starts.
+    await drawerDialog(page).evaluate((el) => {
+      new MutationObserver((_, observer) => {
+        if (el.hasAttribute("data-closed")) {
+          observer.disconnect()
+          Object.assign(window, {
+            lockedOnClose: [document.documentElement, document.body].some(
+              (node) => getComputedStyle(node).overflow === "hidden"
+            ),
+          })
+        }
+      }).observe(el, { attributeFilter: ["data-closed"] })
+    })
     await page.keyboard.press("Escape")
-    const [leaving, stillLocked] = await Promise.all([
-      drawerDialog(page).evaluate((el) => el.hasAttribute("data-closed")),
-      locked(),
-    ])
-    expect(leaving).toBe(true)
-    expect(stillLocked).toBe(false)
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => (window as { lockedOnClose?: boolean }).lockedOnClose
+        )
+      )
+      .toBe(false)
   })
 
   test("opening and closing never scroll or restyle the page", async ({

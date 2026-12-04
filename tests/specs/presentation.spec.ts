@@ -701,13 +701,33 @@ for (const sheet of [sheets[0], sheets[4]]) {
       await expect
         .poll(() => pageBlocked(page))
         .toEqual({ inert: true, locked: true })
+      // The exit can end before the test reads the page, so the page notes it as the close starts.
+      const before = await page
+        .getByRole("button", { name: "Before" })
+        .elementHandle()
+      await sheet.popup(page).evaluate((el, before) => {
+        new MutationObserver((_, observer) => {
+          if (el.hasAttribute("data-closed")) {
+            observer.disconnect()
+            Object.assign(window, {
+              blockedOnClose: {
+                inert: !!before?.closest("[inert]"),
+                locked: [document.documentElement, document.body].some(
+                  (node) => getComputedStyle(node).overflow === "hidden"
+                ),
+              },
+            })
+          }
+        }).observe(el, { attributeFilter: ["data-closed"] })
+      }, before)
       await page.keyboard.press("Escape")
-      const [leaving, blocked] = await Promise.all([
-        sheet.popup(page).evaluate((el) => el.hasAttribute("data-closed")),
-        pageBlocked(page),
-      ])
-      expect(leaving).toBe(true)
-      expect(blocked).toEqual({ inert: false, locked: false })
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => (window as { blockedOnClose?: object }).blockedOnClose
+          )
+        )
+        .toEqual({ inert: false, locked: false })
     })
 
     test("modal={false} keeps the page usable", async ({ page, open }) => {
