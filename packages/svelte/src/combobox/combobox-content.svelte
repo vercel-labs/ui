@@ -9,7 +9,7 @@ The popup that holds the list, positioned against the input.
     type ComboboxContentProps,
     type ComboboxContentState,
   } from "@ui-sdk/core/combobox"
-  import { getContext, untrack } from "svelte"
+  import { getContext, setContext, untrack } from "svelte"
   import { claimOwnPart } from "../own-part.svelte"
   import Part from "../part.svelte"
   import { useHandle } from "../instance"
@@ -47,8 +47,10 @@ The popup that holds the list, positioned against the input.
 
   const combobox = useHandle(comboboxPrimitive)
   // The root renders its own content when the app gives none, so one in the
-  // app's children says it's there.
-  if (!untrack(() => fromRoot)) {
+  // app's children says it's there. The root's own keeps its list from saying so.
+  if (untrack(() => fromRoot)) {
+    setContext(OwnContentKey, undefined)
+  } else {
     claimOwnPart(OwnContentKey)
   }
   const inherited = getContext<ContainerContext | undefined>(ContainerKey)
