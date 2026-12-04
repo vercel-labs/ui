@@ -61,3 +61,20 @@ test("a dialog rendered inside a form says its fields belong to that form", () =
   expect(nests(warn)).toBe(false)
   view.unmount()
 })
+
+test.each([
+  ["closes the dialog", false, [false]],
+  ["whose submit is prevented leaves the dialog open", true, []],
+])("a method dialog form %s", (_, prevent, changes) => {
+  const onOpenChange = vi.fn()
+  const view = mount(
+    dialog,
+    { defaultOpen: true, onOpenChange },
+    `<content><form method="dialog"><button value="save">Save</button></form></content>`
+  )
+  const form = view.root.querySelector("form")!
+  form.addEventListener("submit", (event) => prevent && event.preventDefault())
+  form.requestSubmit(form.querySelector("button"))
+  expect(onOpenChange.mock.calls.map(([open]) => open)).toEqual(changes)
+  view.unmount()
+})
