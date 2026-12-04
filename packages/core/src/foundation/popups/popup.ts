@@ -1449,9 +1449,8 @@ function createPopupLayer<
       }
     }
     let seen: Event | undefined
-    const onSubmit = (event: Event) => {
+    const onSubmit = (event: Event, form = event.target as HTMLFormElement) => {
       seen = event
-      const form = event.target as HTMLFormElement
       const submitter = (event as SubmitEvent)
         .submitter as HTMLButtonElement | null
       const method =
@@ -1475,7 +1474,8 @@ function createPopupLayer<
     // stopped before the root is checked once it has finished, as natively.
     let late: ReturnType<typeof setTimeout> | undefined
     const onOwnSubmit = (event: Event) => {
-      late = setTimeout(() => seen !== event && onSubmit(event))
+      const form = event.target as HTMLFormElement
+      late = setTimeout(() => seen !== event && onSubmit(event, form))
     }
     const root = el.getRootNode()
     root.addEventListener("submit", onSubmit)
