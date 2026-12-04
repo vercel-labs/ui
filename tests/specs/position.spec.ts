@@ -417,6 +417,25 @@ for (const [placedBy, motion] of [
     await place(page, nearBottom(style, rows(10)))
     expect(await sideAndBox(page)).toEqual(grown)
   })
+
+  test(`a popup that exactly fills the room it was given flips when it grows, placed by ${placedBy}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 800, height: 700 })
+    const style = `max-height: var(--available-height); ${motion}`
+    const filled = '<div style="height: 58px"></div>'
+    expectBelow(await place(page, nearBottom(style, filled)))
+    await page.evaluate(
+      (more) =>
+        document
+          .getElementById("probe-popup")!
+          .insertAdjacentHTML("beforeend", more),
+      rows(5)
+    )
+    await expect
+      .poll(() => sideAndBox(page))
+      .toMatchObject({ side: "top", height: 198 })
+  })
 }
 
 test("a popup capped by its own styles to the room below stays below", async ({
