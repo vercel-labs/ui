@@ -63,6 +63,18 @@ const IconShell = defineComponent({
   render: compile(`<i></i><slot :props="$attrs" />`),
 })
 
+const Exposing = defineComponent({
+  inheritAttrs: false,
+  setup(_, { expose }) {
+    const list = ref<HTMLElement | null>(null)
+    expose({ $el: list })
+    return { list }
+  },
+  render: compile(
+    `<i></i><section><div ref="list" v-bind="$attrs"><slot /></div></section>`
+  ),
+})
+
 async function mountListbox(root: string, close = "</div>", tag = "Listbox") {
   const list = ref<HTMLElement | null>(null)
   const extra = ref(0)
@@ -76,6 +88,7 @@ async function mountListbox(root: string, close = "</div>", tag = "Listbox") {
       Card,
       Shell,
       IconShell,
+      Exposing,
     },
     setup() {
       onMounted(() => (mounted = list.value))
@@ -183,6 +196,14 @@ test("the part binds to its element in a component whose root is a slot", async 
     app = undefined
     document.body.replaceChildren()
   }
+})
+
+test("the part binds to the element a component with a fragment root exposes", async () => {
+  const { options } = await mountListbox(
+    '<Exposing v-bind="props">',
+    "</Exposing>"
+  )
+  expect(document.activeElement).toBe(options()[1])
 })
 
 test("an item inside another component's slot follows a new value", async () => {

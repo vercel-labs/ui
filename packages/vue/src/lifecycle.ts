@@ -34,13 +34,16 @@ function useKeptAway() {
 type PartRef = (el: HTMLElement | null) => void
 
 // A component whose root is a fragment, like a `<slot>`, has an empty text
-// node for its `$el`. The part's element is the one in the fragment that got
-// the part's `data-slot`, or the first one.
+// node for its `$el` unless it exposes one. The part's element is then the
+// one in the fragment that got the part's `data-slot`, or the first one.
 function elementOf(value: unknown) {
   if (!value || typeof value !== "object" || !("$el" in value)) {
     return value as HTMLElement | null
   }
   const { $el, $ } = value as ComponentPublicInstance
+  if ($el?.nodeType === Node.ELEMENT_NODE) {
+    return $el as HTMLElement
+  }
   let tree = $.subTree
   while (tree.component) {
     tree = tree.component.subTree
