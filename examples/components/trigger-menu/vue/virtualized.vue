@@ -66,6 +66,7 @@ function visible(items: TriggerMenuDataItem[]) {
 <template>
   <TriggerMenu
     :triggers="[{ char: '#', items: issues }]"
+    @open-change="(open: boolean) => open && (scrollTop = 0)"
     @highlight="highlight"
   >
     <Field>

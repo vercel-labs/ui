@@ -214,4 +214,19 @@ testExamples("trigger-menu", {
     await page.keyboard.press("Enter")
     await expect(field).toHaveValue("@Tomasz Wójcik ")
   }),
+  virtualized: example("virtualized", async (preview) => {
+    const page = preview.page()
+    const field = preview.getByRole("textbox", { name: "Message" })
+    await field.click()
+    await page.keyboard.type("#")
+    await expect(option(preview, "Issue 1")).toBeVisible()
+    await contentIn(preview)
+      .locator("> div")
+      .evaluate((el) => (el.scrollTop = 3200))
+    await expect(option(preview, "Issue 101")).toBeInViewport()
+    await page.keyboard.press("Escape")
+    await field.fill("")
+    await page.keyboard.type("#")
+    await expect(option(preview, "Issue 1")).toBeInViewport()
+  }),
 })

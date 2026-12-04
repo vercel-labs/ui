@@ -57,6 +57,7 @@ function scrollForRow(
     <ng-container
       uiTriggerMenu
       [triggers]="[{ char: '#', items: issues }]"
+      (openChange)="$event && scrollTop.set(0)"
       (highlight)="scrollToRow($event)"
     >
       <div uiField>

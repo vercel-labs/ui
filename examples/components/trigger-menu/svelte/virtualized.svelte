@@ -57,6 +57,7 @@
 
 <TriggerMenu
   triggers={[{ char: "#", items: issues }]}
+  onOpenChange={(open) => open && (scrollTop = 0)}
   onHighlight={(value, { index }) => {
     const el = scroller
     if (el && index >= 0) {
