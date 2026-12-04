@@ -218,7 +218,7 @@ function usePrimitive<P extends Primitive>(
         handed: false,
         pending: new Set(),
       }
-    } else {
+    } else if (within(outers, () => instance.preview(nextOptions))) {
       shown = {
         options: nextOptions,
         outers,
@@ -227,11 +227,6 @@ function usePrimitive<P extends Primitive>(
         handed: false,
       }
     }
-  }
-  if (shown) {
-    unrendered.set(instance, shown)
-  } else {
-    unrendered.delete(instance)
   }
 
   // Keeps callbacks fresh and syncs controlled options. From here the
@@ -244,10 +239,7 @@ function usePrimitive<P extends Primitive>(
     ) {
       return
     }
-    if (shown) {
-      shown.handed = true
-    }
-    handOver(instance, next ?? { ...options, id }, preview, outers)
+    handOver(instance, next ?? { ...options, id }, preview ?? shown, outers)
   })
 
   // Hidden or gone, the instance lets go of what it holds outside itself,
@@ -302,7 +294,7 @@ function usePrimitive<P extends Primitive>(
       primitive,
       instance,
       get state() {
-        return stateIn(this, true)
+        return stateIn(this)
       },
       // Read when used, since reading it wakes an asleep instance.
       get api() {
@@ -312,12 +304,18 @@ function usePrimitive<P extends Primitive>(
     return handle
   }, [instance])
 
-  if (!preview) {
-    return stable
+  if (preview) {
+    const previewing = extendHandle(stable, {})
+    previews.set(previewing, preview)
+    return previewing
   }
-  const previewing = extendHandle(stable, {})
-  previews.set(previewing, preview)
-  return previewing
+  if (shown) {
+    const showing = extendHandle(stable, {})
+    showings.set(showing, shown)
+    stables.set(showing, stable)
+    return showing
+  }
+  return stable
 }
 
 // A render's options the instance doesn't have yet, the handles of the
@@ -340,10 +338,11 @@ const previews = new WeakMap<object, Preview>()
 
 type Shown = Omit<Preview, "pending">
 
-// A render's options that change only live state, until they commit. Parts
-// hear live state once it lands, so only `handle.state` shows them, made
-// when read.
-const unrendered = new WeakMap<PrimitiveInstance, Shown>()
+// A render's options that change only live state, on that render's handle
+// until they commit. Parts hear live state once it lands, so only
+// `handle.state` shows them, and scopes share the stable handle.
+const showings = new WeakMap<object, Shown>()
+const stables = new WeakMap<object, object>()
 
 // The preview whose options are being handed over right now. Its pending
 // parts skip the change that makes, since each commits right after and
@@ -357,14 +356,14 @@ let handing: Preview | undefined
 function handOver(
   instance: PrimitiveInstance,
   options: object,
-  preview: Preview | undefined,
+  preview: Preview | Shown | undefined,
   outers: Outer[] | undefined
 ) {
   if (preview) {
     preview.handed = true
   }
   const outer = handing
-  handing = preview
+  handing = preview && "pending" in preview ? preview : undefined
   try {
     within(outers, () => instance.setOptions(options))
   } finally {
@@ -426,11 +425,15 @@ function extendHandle<
   const copy: H & E = Object.defineProperties({} as H & E, {
     ...Object.getOwnPropertyDescriptors(handle),
     ...Object.getOwnPropertyDescriptors(extra),
-    state: { get: () => stateIn(copy, true), enumerable: true },
+    state: { get: () => stateIn(copy), enumerable: true },
   })
   const preview = previews.get(handle)
   if (preview) {
     previews.set(copy, preview)
+  }
+  const shown = showings.get(handle)
+  if (shown) {
+    showings.set(copy, shown)
   }
   return copy
 }
@@ -465,14 +468,11 @@ function slotIn<P extends Primitive, S extends SlotName<P>>(
 // again whenever the instance's state moves on, like a resizable measuring
 // its panels, so it never shows state older than the instance's, and options
 // still waiting for a commit land on the newest state.
-function stateIn<I extends PrimitiveInstance>(
-  handle: { instance: I },
-  direct = false
-) {
+function stateIn<I extends PrimitiveInstance>(handle: { instance: I }) {
   const { instance } = handle
   const current = instance.get()
   const own = previews.get(handle)
-  const preview = own ?? (direct ? unrendered.get(instance) : undefined)
+  const preview = own ?? showings.get(handle)
   if (!preview || preview.handed) {
     return current as I["types"]["state"]
   }
@@ -1054,7 +1054,8 @@ function HandleScope({
   children?: React.ReactNode
 }) {
   const { context } = scopeOf(handle.primitive)
-  const scope = React.useMemo(() => ({ handle, around: {} }), [handle])
+  const owner = (stables.get(handle) ?? handle) as typeof handle
+  const scope = React.useMemo(() => ({ handle: owner, around: {} }), [owner])
   return <context.Provider value={scope}>{children}</context.Provider>
 }
 
@@ -1099,7 +1100,8 @@ type PartState<P extends Primitive, S extends SlotName<P>> =
 
 const baseScopes = new WeakMap<PrimitiveHandle<Primitive>, Scope>()
 
-function baseScopeOf(owner: PrimitiveHandle<Primitive>) {
+function baseScopeOf(handle: PrimitiveHandle<Primitive>) {
+  const owner = (stables.get(handle) ?? handle) as typeof handle
   let scope = baseScopes.get(owner)
   if (!scope) {
     scope = { handle: owner, around: {} }
@@ -1152,7 +1154,7 @@ function usePart<
   // The parts inside a keyed item take its key as its value, as every adapter's do.
   const provided: Scope = provides.has(slot)
     ? {
-        handle: owner,
+        handle: inside.handle,
         around: {
           ...inside.around,
           [slot]: keyed.has(slot)

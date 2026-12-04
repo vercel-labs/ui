@@ -105,3 +105,59 @@ test("a custom root renders the controlled highlight its options give", async ()
   )
   expect(renders).toBe(0)
 })
+
+test("a controlled highlight from a render that never commits stays out of the handle", async () => {
+  const HandleContext = React.createContext<
+    ReturnType<typeof usePrimitive<typeof commandPrimitive>> | undefined
+  >(undefined)
+  let rerender: () => void = () => {}
+  const Reader = React.memo(function Reader() {
+    const [, setCount] = React.useState(0)
+    rerender = () => setCount((count) => count + 1)
+    const command = React.useContext(HandleContext)!
+    return <span id="reader">{command.state.value}</span>
+  })
+  const never = new Promise<never>(() => {})
+  function Suspends({ when }: { when: boolean }) {
+    if (when) {
+      React.use(never)
+    }
+    return null
+  }
+  let update: (value: string) => void = () => {}
+  let committed:
+    ReturnType<typeof usePrimitive<typeof commandPrimitive>> | undefined
+  function Root({ value, suspend }: { value: string; suspend: boolean }) {
+    const command = usePrimitive(commandPrimitive, {
+      value,
+      onValueChange: () => {},
+    })
+    React.useLayoutEffect(() => {
+      committed = command
+    })
+    return (
+      <HandleContext.Provider value={command}>
+        <Reader />
+        <React.Suspense fallback={null}>
+          <Suspends when={suspend} />
+        </React.Suspense>
+      </HandleContext.Provider>
+    )
+  }
+  function App() {
+    const [value, setValue] = React.useState("item-0")
+    const [suspend, setSuspend] = React.useState(false)
+    update = (next) =>
+      React.startTransition(() => {
+        setValue(next)
+        setSuspend(true)
+      })
+    return <Root value={value} suspend={suspend} />
+  }
+  root = createRoot(document.body.appendChild(document.createElement("div")))
+  await React.act(async () => root!.render(<App />))
+  await React.act(async () => update("item-2"))
+  await React.act(async () => rerender())
+  expect(committed?.state.value).toBe("item-0")
+  expect(document.querySelector("#reader")?.textContent).toBe("item-0")
+})
