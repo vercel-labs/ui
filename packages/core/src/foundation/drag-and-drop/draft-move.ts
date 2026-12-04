@@ -96,11 +96,12 @@ function createDraftMove<
     if (next && !draft()) {
       grabbedAt = focusIn(element(next.key))
     }
-    moved = !!next && !!draft()
-    held = !!next
-    if (!next) {
+    // A move the app ended by removing the item leaves its watcher behind.
+    if (!next || !draft()) {
       stopWatchingFocus?.()
     }
+    moved = !!next && !!draft()
+    held = !!next
     store.set({ [draftKey]: next } as Partial<State>)
   }
   // A framework that renders the item as a new element gets focus in the same place.
