@@ -103,6 +103,26 @@ test.describe("dialog", () => {
     expect(await hidden()).toBe(false)
   })
 
+  test("the page scrolls again as soon as it starts to close", async ({
+    page,
+  }) => {
+    const locked = () =>
+      page.evaluate(() =>
+        [document.documentElement, document.body].some(
+          (el) => getComputedStyle(el).overflow === "hidden"
+        )
+      )
+    await openDrawer(page)
+    await expect.poll(locked).toBe(true)
+    await page.keyboard.press("Escape")
+    const [leaving, stillLocked] = await Promise.all([
+      drawerDialog(page).evaluate((el) => el.hasAttribute("data-closed")),
+      locked(),
+    ])
+    expect(leaving).toBe(true)
+    expect(stillLocked).toBe(false)
+  })
+
   test("opening and closing never scroll or restyle the page", async ({
     page,
   }) => {
