@@ -295,6 +295,29 @@ describe("createReorder with the keyboard", () => {
     expect(document.activeElement).toBe(els.get("a"))
   })
 
+  test("focus moving to another control puts the item back, as Tab does", async () => {
+    const onValueChange = vi.fn()
+    const { instance, els, press, shownOrder } = render({
+      defaultValue: ["a", "b", "c", "d"],
+      onValueChange,
+    })
+    const elsewhere = document.body.appendChild(
+      document.createElement("button")
+    )
+    await tick()
+    els.get("a")!.focus()
+    press(" ")
+    press("ArrowDown")
+    await tick()
+    expect(document.activeElement).toBe(els.get("a"))
+    elsewhere.focus()
+    await tick()
+    expect(instance.get().moving).toBeNull()
+    expect(shownOrder()).toEqual(["a", "b", "c", "d"])
+    expect(onValueChange).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(elsewhere)
+  })
+
   test("arrows move focus between items until one is picked up", async () => {
     const { els, press } = render({ defaultValue: ["a", "b", "c", "d"] })
     await tick()
