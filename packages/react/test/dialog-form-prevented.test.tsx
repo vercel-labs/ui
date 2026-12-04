@@ -15,7 +15,7 @@ afterEach(async () => {
   document.body.replaceChildren()
 })
 
-async function submit(prevent: boolean) {
+async function submit(handle: (event: React.FormEvent) => void) {
   const onOpenChange = vi.fn()
   const host = document.body.appendChild(document.createElement("div"))
   root = createRoot(host)
@@ -24,10 +24,7 @@ async function submit(prevent: boolean) {
       <Dialog defaultOpen onOpenChange={onOpenChange}>
         <DialogContent>
           <DialogTitle>Edit</DialogTitle>
-          <form
-            method="dialog"
-            onSubmit={(event) => prevent && event.preventDefault()}
-          >
+          <form method="dialog" onSubmit={handle}>
             <button value="save">Save</button>
           </form>
         </DialogContent>
@@ -35,7 +32,10 @@ async function submit(prevent: boolean) {
     )
   )
   const form = document.querySelector("form")!
-  await React.act(async () => form.requestSubmit(form.querySelector("button")))
+  await React.act(async () => {
+    form.requestSubmit(form.querySelector("button"))
+    await new Promise((resolve) => setTimeout(resolve))
+  })
   return onOpenChange.mock.calls.map(([open, details]) => [
     open,
     details.reason,
@@ -44,9 +44,15 @@ async function submit(prevent: boolean) {
 }
 
 test("a method dialog form closes the dialog with its submitter's value", async () => {
-  expect(await submit(false)).toEqual([[false, "close-press", "save"]])
+  expect(await submit(() => {})).toEqual([[false, "close-press", "save"]])
 })
 
 test("a method dialog form whose submit is prevented leaves the dialog open", async () => {
-  expect(await submit(true)).toEqual([])
+  expect(await submit((event) => event.preventDefault())).toEqual([])
+})
+
+test("a method dialog form whose submit is stopped still closes the dialog", async () => {
+  expect(await submit((event) => event.stopPropagation())).toEqual([
+    [false, "close-press", "save"],
+  ])
 })
