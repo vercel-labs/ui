@@ -1161,6 +1161,44 @@ describe("createTransfer with a group", () => {
     ).toBe("Picked up 3 items, Done, position 1 of 3.")
   })
 
+  test("a copy stays under the pointer when the app renders the gathered group at once", async () => {
+    const instance = board({
+      id: "k",
+      lists: { todo: ["a"], doing: ["d", "e"] },
+      group: ["a", "e"],
+    })
+    cleanups.push(() => instance.destroy())
+    const { transfer } = instance.api
+    const todo = rectBox(0, 0, 100, 200)
+    const doing = rectBox(120, 0, 100, 200)
+    cleanups.push(
+      transfer.bindList(todo, "todo"),
+      transfer.bindList(doing, "doing")
+    )
+    const card = rectBox(120, 50, 100, 40, doing)
+    let top = 50
+    card.getBoundingClientRect = () => new DOMRect(120, top, 100, 40)
+    cleanups.push(
+      transfer.bindItem(rectBox(0, 0, 100, 40, todo), "a"),
+      transfer.bindItem(rectBox(120, 0, 100, 40, doing), "d"),
+      transfer.bindItem(card, "e"),
+      instance.subscribe(() => {
+        top = transfer.lists(instance.get()).doing.indexOf("e") * 50
+      })
+    )
+    document.elementsFromPoint = () => []
+    cleanups.push(
+      () => delete (document as Partial<Document>).elementsFromPoint
+    )
+    transfer.pointerdown(pointer("pointerdown", 170, 70), "e")
+    document.dispatchEvent(pointer("pointermove", 170, 80))
+    await frame()
+    const preview = document.querySelector<HTMLElement>("[data-drag-preview]")!
+    expect(preview.style.top).toBe("100px")
+    expect(preview.style.translate).toBe("0px -40px")
+    document.dispatchEvent(pointer("pointerup", 170, 80))
+  })
+
   test("a pointer drag carries the group to another list, with the count on the copy, and drops once", async () => {
     const instance = board({
       id: "k",

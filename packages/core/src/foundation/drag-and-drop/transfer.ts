@@ -408,10 +408,17 @@ function createTransfer<State extends object>(
       threshold: dragThreshold,
       cancelOnEscape: true,
       onStart: () => {
+        const before = start.getBoundingClientRect()
         if (!grab(key, true)) {
           return false
         }
-        preview = bindDragPreview(start, { x: event.clientX, y: event.clientY })
+        // An app that renders the gathered group at once has moved the item,
+        // so the copy starts from where it is now and stays under the pointer.
+        const after = start.getBoundingClientRect()
+        preview = bindDragPreview(start, {
+          x: event.clientX + after.left - before.left,
+          y: event.clientY + after.top - before.top,
+        })
         // The copy is the item in flight, not the place it would drop.
         preview.el.removeAttribute("data-moving")
         preview.el.removeAttribute("data-dragging")
