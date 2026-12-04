@@ -58,13 +58,25 @@ const Shell = defineComponent({
   render: compile(`<slot :props="$attrs" />`),
 })
 
+const IconShell = defineComponent({
+  inheritAttrs: false,
+  render: compile(`<i></i><slot :props="$attrs" />`),
+})
+
 async function mountListbox(root: string, close = "</div>", tag = "Listbox") {
   const list = ref<HTMLElement | null>(null)
   const extra = ref(0)
   let mounted: HTMLElement | null = null
   const el = document.body.appendChild(document.createElement("div"))
   app = createApp({
-    components: { Listbox, ListboxItem, ForwardingListbox, Card, Shell },
+    components: {
+      Listbox,
+      ListboxItem,
+      ForwardingListbox,
+      Card,
+      Shell,
+      IconShell,
+    },
     setup() {
       onMounted(() => (mounted = list.value))
       return { list, extra }
@@ -159,13 +171,18 @@ test("the part binds to its element inside a transition or another component's s
   }
 })
 
-test("the part binds to the first element of a component whose root is a slot", async () => {
-  const { listbox, options } = await mountListbox(
-    '<Shell v-bind="props" v-slot="{ props: own }"><div v-bind="own">',
-    "</div></Shell>"
-  )
-  expect(listbox).not.toBeNull()
-  expect(document.activeElement).toBe(options()[1])
+test("the part binds to its element in a component whose root is a slot", async () => {
+  for (const shell of ["Shell", "IconShell"]) {
+    const { listbox, options } = await mountListbox(
+      `<${shell} v-bind="props" v-slot="{ props: own }"><div v-bind="own">`,
+      `</div></${shell}>`
+    )
+    expect(listbox).not.toBeNull()
+    expect(document.activeElement).toBe(options()[1])
+    app?.unmount()
+    app = undefined
+    document.body.replaceChildren()
+  }
 })
 
 test("an item inside another component's slot follows a new value", async () => {

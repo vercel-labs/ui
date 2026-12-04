@@ -34,7 +34,8 @@ function useKeptAway() {
 type PartRef = (el: HTMLElement | null) => void
 
 // A component whose root is a fragment, like a `<slot>`, has an empty text
-// node for its `$el`. Its first element is the part's.
+// node for its `$el`. The part's element is the one in the fragment that got
+// the part's `data-slot`, or the first one.
 function elementOf(value: unknown) {
   if (!value || typeof value !== "object" || !("$el" in value)) {
     return value as HTMLElement | null
@@ -47,16 +48,22 @@ function elementOf(value: unknown) {
   if (tree.type !== Fragment) {
     return $el as HTMLElement | null
   }
+  const slot = $.vnode.props?.["data-slot"]
+  let first: HTMLElement | null = null
   for (
     let node = tree.el;
     node && node !== tree.anchor;
     node = node.nextSibling
   ) {
-    if (node.nodeType === Node.ELEMENT_NODE) {
+    if (node.nodeType !== Node.ELEMENT_NODE) {
+      continue
+    }
+    if (node.getAttribute("data-slot") === slot) {
       return node as HTMLElement
     }
+    first ??= node as HTMLElement
   }
-  return null
+  return first
 }
 
 /**
