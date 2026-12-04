@@ -64,6 +64,7 @@ import { watchers } from "../../foundation/kernel/watchers"
 import { elements } from "../../foundation/kernel/elements"
 import { deriveFromOptions } from "../../foundation/kernel/derive"
 import { keepsValueOnReset } from "../../foundation/forms/value"
+import { createTouchPress } from "../../foundation/focus/press-keeps-focus"
 
 // The create option's key in the highlight. Never a real item's.
 const CREATE = "\u0000create"
@@ -245,6 +246,8 @@ function comboboxApiBody(
   const inputElement = () => element("input")
   const anchorElement = () => element("chips") ?? element("input")
   const contentElement = () => popup.element() ?? element("content")
+  const touchPress = createTouchPress()
+  context.onDestroy(touchPress.cancel)
   const editable = () => {
     const state = store.get()
     return !isDisabled(state) && !state.readOnly
@@ -629,8 +632,15 @@ function comboboxApiBody(
       input.value = store.get().query
     }
     const selected = selection.values()[0]
+    // An input in the popup searches instead of showing the value, unless a
+    // sheet moved it into its header.
+    const searches =
+      !!input &&
+      !!contentElement()?.contains(input) &&
+      !element("header")?.contains(input)
     if (
       !state.multiple &&
+      !searches &&
       text === "" &&
       selected !== undefined &&
       setValue(null, { reason: "input-change", event })
@@ -745,6 +755,7 @@ function comboboxApiBody(
       },
       presentation,
       contentElement,
+      touchPress,
       // Renders the items hidden once, so a value learns its label and icon from its item.
       prepare: () => store.get().prepared || store.set({ prepared: true }),
       popup,
