@@ -98,8 +98,13 @@ function textOf(state: State, index: number) {
   return date ? shortDate(date, localeOf(state)) : ""
 }
 
-const invalidAt = (state: State, index: number) =>
-  state.draftFor === valueKey(state.value) && state.invalid[index]
+function invalidAt(state: State, index: number) {
+  const date = dateAt(state, index)
+  return (
+    (state.draftFor === valueKey(state.value) && state.invalid[index]) ||
+    (date !== null && blockedDate(state, date))
+  )
+}
 
 const settings = (options: DatePickerOptions) => ({
   closeOnSelect: options.closeOnSelect ?? true,
