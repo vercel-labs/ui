@@ -2,6 +2,7 @@ import type {
   Attrs,
   OptionsOf,
   Part,
+  PartAttributes,
   Primitive,
   PrimitiveInstance,
   PropSpec,
@@ -1042,6 +1043,101 @@ function scopeOf(primitive: Primitive) {
   return scope
 }
 
+const partAttributes = new WeakMap<
+  Primitive,
+  React.Context<PartAttributes | null>
+>()
+function partAttributesOf(primitive: Primitive) {
+  let context = partAttributes.get(primitive)
+  if (!context) {
+    partAttributes.set(
+      primitive,
+      (context = React.createContext<PartAttributes | null>(null))
+    )
+  }
+  return context
+}
+
+/**
+ * Gives every part of a primitive inside it its props, like the class names
+ * of a theme, without a component around each part. The nearest one wins, and
+ * other primitives' parts are left alone.
+ * @example
+ * <PartAttributesProvider
+ *   primitive={tabs}
+ *   attributes={(slot, props) => ({
+ *     ...props,
+ *     className: [theme[slot], props.className].filter(Boolean).join(" "),
+ *   })}
+ * >
+ *   <Tabs />
+ * </PartAttributesProvider>
+ * @experimental
+ */
+function PartAttributesProvider<P extends Primitive>({
+  primitive,
+  attributes,
+  children,
+}: {
+  primitive: P
+  attributes: PartAttributes<P>
+  children?: React.ReactNode
+}) {
+  const Context = partAttributesOf(primitive)
+  return (
+    <Context.Provider value={attributes as PartAttributes}>
+      {children}
+    </Context.Provider>
+  )
+}
+
+// A part's props as the function around it returns them. It gets a class
+// name and a style resolved, so one given as a function of state reaches it
+// as the string or the object, for every state.
+function givenProps(
+  given: PartAttributes,
+  slot: string,
+  props: Record<string, any>
+) {
+  const { className, style } = props
+  const byState = {
+    className: typeof className === "function",
+    style: typeof style === "function",
+  }
+  if (!byState.className && !byState.style) {
+    return given(slot, props)
+  }
+  const at = (state: unknown) =>
+    given(slot, {
+      ...props,
+      className: byState.className ? className(state) : className,
+      style: byState.style ? style(state) : style,
+    })
+  const result = given(slot, {
+    ...props,
+    ...(byState.className && { className: undefined }),
+    ...(byState.style && { style: undefined }),
+  })
+  return {
+    ...result,
+    ...(byState.className && {
+      className: (state: unknown) => at(state).className,
+    }),
+    ...(byState.style && { style: (state: unknown) => at(state).style }),
+  }
+}
+
+// `slotIn` for the elements the package writes inside a part that a theme
+// styles too, like a calendar's week row.
+function useGivenSlotIn<P extends Primitive>(handle: PrimitiveHandle<P>) {
+  const given = React.useContext(partAttributesOf(handle.primitive))
+  return <S extends SlotName<P>>(
+    name: S,
+    props?: PropsOf<P, S>,
+    user: Record<string, any> = {}
+  ) => slotIn(handle, name, props, given ? given(name, user) : user)
+}
+
 /**
  * Shares an instance with the parts inside, for a root that renders no
  * element of its own, like a popover's.
@@ -1147,6 +1243,10 @@ function usePart<
     throw new Error(
       `The ${primitive.name} ${slot} part must be used inside its root.`
     )
+  }
+  const given = React.useContext(partAttributesOf(primitive))
+  if (given) {
+    props = givenProps(given, slot, props) as typeof props
   }
   const render = props.render
   // An instance a part renders with its handle, like a root's, reaches the parts inside it.
@@ -1558,10 +1658,13 @@ function sharesProps(primitive: Primitive, slot: string) {
 export {
   createParts,
   extendHandle,
+  useGivenSlotIn,
   HandleScope,
   mergeProps,
   mergeRefs,
   type GenericPartComponent,
+  type PartAttributes,
+  PartAttributesProvider,
   type PartComponent,
   type PartProps,
   type Parts,

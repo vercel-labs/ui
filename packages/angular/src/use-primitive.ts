@@ -11,6 +11,7 @@ import {
   ErrorHandler,
   inject,
   Injectable,
+  InjectionToken,
   NgZone,
   Sanitizer,
   SecurityContext,
@@ -25,6 +26,7 @@ import {
 import type {
   Attrs,
   OptionsOf,
+  PartAttributes,
   Primitive,
   PropsOf,
   SlotName,
@@ -33,6 +35,7 @@ import type {
 } from "@ui-sdk/core"
 import {
   applyAttrs,
+  applyGiven,
   attrs as partAttrs,
   bind,
   conditional,
@@ -223,7 +226,51 @@ function usePrimitive<P extends Primitive>(
     features.add(feature)
     instance?.use(feature)
   })
+  const given = inject(partAttributesOf(primitive), { optional: true })
+  if (given) {
+    givenTo.set(handle, given)
+  }
   return handle
+}
+
+// The function a `providePartAttributes` around each root gave, which its
+// parts ask their owner for, so a trigger outside the root gets it too.
+const givenTo = new WeakMap<object, PartAttributes>()
+// Whether any component provides one, so a page without one adds no effect to its parts.
+let provides = false
+
+const partAttributes = new WeakMap<Primitive, InjectionToken<PartAttributes>>()
+function partAttributesOf(primitive: Primitive) {
+  let token = partAttributes.get(primitive)
+  if (!token) {
+    partAttributes.set(
+      primitive,
+      (token = new InjectionToken<PartAttributes>(
+        `${primitive.name}-attributes`
+      ))
+    )
+  }
+  return token
+}
+
+/**
+ * Gives the parts of every root of a primitive below the component that
+ * provides it their attributes, like the classes of a theme, a trigger outside
+ * the root too. The one nearest the root wins, and other primitives' parts are
+ * left alone. A part's own attributes are on its element, so the function gets
+ * none, and what it returns joins them.
+ * @example
+ * providers: [
+ *   providePartAttributes(tabs, (slot) => ({ class: theme[slot] })),
+ * ]
+ * @experimental
+ */
+function providePartAttributes<P extends Primitive>(
+  primitive: P,
+  attributes: PartAttributes<P>
+) {
+  provides = true
+  return { provide: partAttributesOf(primitive), useValue: attributes }
 }
 
 // The instance's whole state as a signal, for what no part's state carries,
@@ -414,7 +461,8 @@ function bindPart<P extends Primitive, S extends SlotName<P>>(
   plain?: Plain,
   unsettled?: StateOf<P, S>,
   rank = 0,
-  roving = false
+  roving = false,
+  outside = false
 ) {
   const host =
     inject<ElementRef<HTMLElement | Comment>>(ElementRef).nativeElement
@@ -492,6 +540,17 @@ function bindPart<P extends Primitive, S extends SlotName<P>>(
     return current && selectedKeys(current)
   })
   const element = signal(template ? null : (host as HTMLElement))
+  // A part outside its root may be made before the root's provider is loaded.
+  if (provides || outside) {
+    effect(() => {
+      const el = element()
+      const owner = ownerOf()
+      const attributes = (owner && givenTo.get(owner)?.(slot, {})) ?? {}
+      if (el) {
+        untracked(() => applyGiven(el, attributes, `${channel}:given`))
+      }
+    })
+  }
   const changes = signal(0)
   const stateChanges = signal(0)
   // What `let` reads in the `*` form, like `*uiDialogContent="let dialog"`.
@@ -956,7 +1015,17 @@ function useOutsidePart<P extends Primitive, S extends SlotName<P>>(
   plain?: Plain,
   rank = 0
 ) {
-  return bindPart(owner, slot, props, options, plain, undefined, rank)
+  return bindPart(
+    owner,
+    slot,
+    props,
+    options,
+    plain,
+    undefined,
+    rank,
+    false,
+    true
+  )
 }
 
 export {
@@ -964,6 +1033,7 @@ export {
   type PartOptions,
   type PopupContainer,
   type PrimitiveHandle,
+  providePartAttributes,
   Renders,
   useFeature,
   useId,
