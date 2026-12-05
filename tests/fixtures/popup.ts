@@ -59,20 +59,32 @@ async function emulateAndroidBack(page: Page) {
   })
 }
 
-// Android's back gesture, as a close request to the newest open close
-// watchers. The browser closes several at once when they were made with no
-// user activation between them, like a submenu opened by hover.
-async function pressBack(page: Page, watchers = 1) {
-  await page.evaluate((count) => {
-    const open = (
-      window as unknown as {
-        __closeWatchers: { requestClose: () => void }[]
+// Android's back gesture as Chromium sends it: newest watcher first, a cancel
+// (refusable only with a user activation to spend) that stops it when refused,
+// then a close. Watchers made with no activation between them get it together.
+async function pressBack(
+  page: Page,
+  { watchers = 1, cancelable = false } = {}
+) {
+  await page.evaluate(
+    ({ count, cancelable }) => {
+      type Watcher = EventTarget & { destroy(): void }
+      const open = (window as unknown as { __closeWatchers: Watcher[] })
+        .__closeWatchers
+      for (const watcher of open.slice(-count).reverse()) {
+        const cancel = new Event("cancel", { cancelable })
+        watcher.dispatchEvent(cancel)
+        if (cancel.defaultPrevented) {
+          return
+        }
+        if (open.includes(watcher)) {
+          watcher.destroy()
+          watcher.dispatchEvent(new Event("close"))
+        }
       }
-    ).__closeWatchers
-    for (const watcher of open.slice(-count).reverse()) {
-      watcher.requestClose()
-    }
-  }, watchers)
+    },
+    { count: watchers, cancelable }
+  )
 }
 
 // How many close watchers are open, each keeping Back from the page.

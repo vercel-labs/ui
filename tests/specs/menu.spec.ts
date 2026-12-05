@@ -16,6 +16,7 @@ import {
   composingEscape,
   emulateAndroidBack,
   moveIntoShadowRoot,
+  openCloseWatchers,
   pressBack,
 } from "../fixtures/popup"
 
@@ -370,12 +371,30 @@ test.describe("Android's back gesture", { tag: "@enhancement" }, () => {
     await page.keyboard.type("sha")
     await page.keyboard.press("ArrowRight")
     await expect(page.getByRole("menuitem", { name: "Email" })).toBeFocused()
-    await pressBack(page, 2)
+    await pressBack(page, { watchers: 2 })
     await expect(menuNamed(page, "Share")).toBeHidden()
     await expect(menuNamed(page, "File")).toBeVisible()
     await expect(page.getByRole("menuitem", { name: "Share" })).toBeFocused()
+    await expect.poll(() => openCloseWatchers(page)).toBe(1)
     await pressBack(page)
     await expect(menuNamed(page, "File")).toBeHidden()
+  })
+
+  test("Back closes nested submenus one at a time, top first", async ({
+    page,
+  }) => {
+    await page.keyboard.type("sha")
+    await page.keyboard.press("ArrowRight")
+    await page.keyboard.type("mor")
+    await page.keyboard.press("ArrowRight")
+    await expect(page.getByRole("menuitem", { name: "Embed" })).toBeFocused()
+    await pressBack(page, { watchers: 3 })
+    await expect(menuNamed(page, "More")).toBeHidden()
+    await expect(menuNamed(page, "Share")).toBeVisible()
+    await expect.poll(() => openCloseWatchers(page)).toBe(2)
+    await pressBack(page)
+    await expect(menuNamed(page, "Share")).toBeHidden()
+    await expect(menuNamed(page, "File")).toBeVisible()
   })
 })
 

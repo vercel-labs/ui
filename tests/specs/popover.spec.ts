@@ -464,21 +464,27 @@ test.describe("Android's back gesture", { tag: "@enhancement" }, () => {
     expect(await openCloseWatchers(page)).toBe(0)
   })
 
-  test("Back reports an attempt and keeps a popover that isn't dismissible open", async ({
-    page,
-    open,
-  }) => {
-    await open("popover", { dismissible: "false" })
-    await trigger(page).click()
-    await expect(dialog(page)).toBeVisible()
-    await pressBack(page)
-    await expect(dialog(page)).toBeVisible()
-    expect(
-      await page.evaluate(
-        () => (window as unknown as { __popoverLog: string[] }).__popoverLog
-      )
-    ).toEqual(["attempt:back"])
-  })
+  for (const [cancelable, title] of [
+    [true, "with a user activation to spend, it keeps Back too"],
+    [false, "without one, the next Back goes to the page"],
+  ] as const) {
+    test(`Back reports an attempt and keeps a popover that isn't dismissible open; ${title}`, async ({
+      page,
+      open,
+    }) => {
+      await open("popover", { dismissible: "false" })
+      await trigger(page).click()
+      await expect(dialog(page)).toBeVisible()
+      await pressBack(page, { cancelable })
+      await expect(dialog(page)).toBeVisible()
+      expect(
+        await page.evaluate(
+          () => (window as unknown as { __popoverLog: string[] }).__popoverLog
+        )
+      ).toEqual(["attempt:back"])
+      expect(await openCloseWatchers(page)).toBe(cancelable ? 1 : 0)
+    })
+  }
 })
 
 test.describe("modal", () => {
