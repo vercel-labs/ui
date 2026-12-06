@@ -437,13 +437,9 @@ const leftPage = () =>
   )
 
 // An item a person can't reach, like one in a folded column, is left out, but
-// not one in its list's closed content, which opening the list shows. An item
-// with `display: contents` has no box of its own, so its children say.
+// not one in its list's closed content, which opening the list shows.
 const reachable = (el: HTMLElement) =>
-  isShown(el) ||
-  !!el.closest("[hidden]")?.matches('[data-slot$="-content"]') ||
-  (getComputedStyle(el).display === "contents" &&
-    [...el.children].some((child) => isShown(child as HTMLElement)))
+  isShown(el) || !!el.closest("[hidden]")?.matches('[data-slot$="-content"]')
 
 const isItem = (part: Bound) =>
   !!part.key &&
@@ -511,14 +507,29 @@ const visible = { visibilityProperty: true, checkVisibilityCSS: true }
 // Whether an element shows, as far as the browser can tell, and isn't hidden
 // from screen readers, like a decorative avatar. Without `checkVisibility`, a
 // `hidden` ancestor hides it. A popup animating out is already closed.
-const isShown = (el: HTMLElement) =>
-  (el.checkVisibility?.(visible) ?? !el.closest("[hidden]")) &&
-  !el.closest('[aria-hidden="true"], [data-ending-style]')
+function isShown(el: Element) {
+  if (el.closest('[aria-hidden="true"], [data-ending-style]')) {
+    return false
+  }
+  if (el.checkVisibility?.(visible) ?? !el.closest("[hidden]")) {
+    return true
+  }
+  // `display: contents` has no box of its own, so its children say.
+  if (getComputedStyle(el).display !== "contents") {
+    return false
+  }
+  for (const child of el.children) {
+    if (isShown(child)) {
+      return true
+    }
+  }
+  return false
+}
 
 // An item's own element, like a group's checkbox, lists it only where the
 // checkbox would be listed itself.
 const onPage = (el: Element) =>
-  isShown(el as HTMLElement) && !el.closest("[inert]") && !isOffLimits([el])
+  isShown(el) && !el.closest("[inert]") && !isOffLimits([el])
 
 // Inert content takes nothing from a person, like the page behind a modal
 // dialog or a carousel's slide out of view, so it takes nothing from an agent.
