@@ -284,10 +284,17 @@ function startDragging(
 }
 
 function drag(
-  state: Extract<SheetState, { phase: "dragging" }>,
+  from: Extract<SheetState, { phase: "dragging" }>,
   event: Extract<SheetEvent, { type: "move" }>,
   config: SheetConfig
 ) {
+  const { resume } = from
+  const state =
+    resume &&
+    Math.max(Math.abs(event.x - resume.x), Math.abs(event.y - resume.y)) >=
+      resume.slop
+      ? { ...from, resume: undefined }
+      : from
   // Positive when the finger moves up: more extent, or content scrolled forward.
   const delta = state.lastY - event.y
   // Once the content is back at its start, the sheet continues from here.
@@ -306,7 +313,6 @@ function drag(
     return scrolled
   }
   const extent = constrainExtent(fingerExtent, config)
-  const { resume } = state
   const dragging = {
     ...state,
     anchorY: anchor.anchorY,
@@ -314,12 +320,6 @@ function drag(
     extent,
     lastY: event.y,
     isScrollingContent: false,
-    resume:
-      resume &&
-      Math.max(Math.abs(event.x - resume.x), Math.abs(event.y - resume.y)) <
-        resume.slop
-        ? resume
-        : undefined,
   }
   return {
     state: dragging,
