@@ -429,16 +429,21 @@ function inertOutside(keep: HTMLElement[]) {
   let current: Element[] = keep
   let release = applyInert(current)
   let done = false
-  // The page can move an element the modal made inert into a kept one, like
-  // the sibling of a live region. It's inside the modal then, so it's freed.
+  // The page can move an element the modal made inert into a kept one, which
+  // frees it, or back out while the modal is open, which makes it inert again.
   const Observer = keep[0]?.ownerDocument.defaultView?.MutationObserver
+  const outside = (node: Node) =>
+    node.isConnected && !current.some((kept) => kept.contains(node))
   const moves =
     Observer &&
     new Observer((records) => {
-      if (
+      const movedIn =
         records.some((record) => record.addedNodes.length) &&
         release.changed.some((el) => current.some((kept) => kept.contains(el)))
-      ) {
+      const movedOut = records.some((record) =>
+        [...record.removedNodes].some(outside)
+      )
+      if (movedIn || movedOut) {
         swap(current)
       }
     })

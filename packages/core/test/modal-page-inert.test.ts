@@ -104,3 +104,17 @@ test("an element the modal made inert is freed when it moves into the modal", as
   expect(strip.inert).toBe(false)
   expect(owned.inert).toBe(true)
 })
+
+test("an element moved back out of the open modal is inert again", async () => {
+  const { strip, dialog } = page()
+  const release = inertOutside([dialog])
+  const home = strip.parentElement!
+  dialog.append(strip)
+  await Promise.resolve()
+  expect(strip.inert).toBe(false)
+  home.append(strip)
+  await Promise.resolve()
+  expect(strip.inert).toBe(true)
+  release()
+  expect(strip.inert).toBe(false)
+})
