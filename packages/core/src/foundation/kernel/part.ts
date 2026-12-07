@@ -4,6 +4,7 @@
 // calls.
 import { afterBind } from "./after-bind"
 import { buttonKeydown, buttonKeyup } from "./button-keys"
+import { isButtonType, takesButtonType } from "./button-type"
 import { checkFocus, checkRole, dev, warn } from "#dev"
 import { enforceHidden } from "../platform/style"
 import { isComposing, on } from "./events"
@@ -354,12 +355,12 @@ function attrs(part: Part, props = part.props, state = part.store.get()) {
   if (own) {
     const known = slotFlags.get(definition)
     if (known === undefined) {
-      slotFlags.set(
-        definition,
-        ("hidden" in own ? canHide : 0) | ("id" in own ? canMakeId : 0)
-      )
-    } else if (!(known & canMakeId) && "id" in own) {
-      slotFlags.set(definition, known | canMakeId)
+      slotFlags.set(definition, flagsIn(own))
+    } else {
+      const flags = known | flagsIn(own)
+      if (flags !== known) {
+        slotFlags.set(definition, flags)
+      }
     }
   }
   // A slot renders an author's id as it is, so any other id is one it made.
@@ -379,6 +380,13 @@ function attrs(part: Part, props = part.props, state = part.store.get()) {
   // The declared role wins over one in `attrs`, and keeps its place first.
   if (declared !== undefined) {
     result.role = role as Attrs[string]
+  }
+  if (
+    part.el?.localName &&
+    isButtonType(result.type) &&
+    !takesButtonType(part.el.localName)
+  ) {
+    result.type = undefined
   }
   return aliased(part as PartRecord, result)
 }
@@ -741,6 +749,29 @@ function onProps(part: Part, listener: () => void) {
 // not, so one read per slot says whether its parts can hide or make an id.
 const canHide = 1
 const canMakeId = 2
+const writesButtonType = 4
+
+const flagsIn = (own: Attrs) =>
+  ("hidden" in own ? canHide : 0) |
+  ("id" in own ? canMakeId : 0) |
+  (isButtonType(own.type) ? writesButtonType : 0)
+
+// Binding settles the type for the element bound now. A framework that
+// rendered it while the part still held a link, like a close swapped for a
+// <button>, gets it back. Core's own writes go through live.ts, which knows.
+function settleButtonType(part: Part, el: HTMLElement, host: Host) {
+  if (!takesButtonType(el.localName)) {
+    const own = (el as { type?: unknown }).type
+    if (own === undefined || isButtonType(own)) {
+      el.removeAttribute("type")
+    }
+  } else if (host.by === "framework" && !el.hasAttribute("type")) {
+    const type = attrs(part).type
+    if (type) {
+      el.setAttribute("type", String(type))
+    }
+  }
+}
 const slotFlags = new WeakMap<object, number>()
 const attachedSets = new WeakMap<readonly string[], Set<string>>()
 
@@ -758,9 +789,7 @@ function flagsOf(part: Part) {
   let flags = slotFlags.get(definition)
   if (flags === undefined) {
     const own = definition.attrs?.(part.store.get(), view(part, part.props))
-    flags = own
-      ? ("hidden" in own ? canHide : 0) | ("id" in own ? canMakeId : 0)
-      : 0
+    flags = own ? flagsIn(own) : 0
     slotFlags.set(definition, flags)
   }
   return flags
@@ -798,6 +827,9 @@ function bind(part: Part, el: HTMLElement, host: Host = { by: "core" }) {
   kept.binding = binding
   const cleanups = [lease(kept)]
   const flags = flagsOf(part)
+  if (flags & writesButtonType && el.localName) {
+    settleButtonType(part, el, host)
+  }
   if (flags & canHide) {
     enforceHidden(el.ownerDocument)
   }
