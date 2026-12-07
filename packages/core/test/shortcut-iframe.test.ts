@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from "vitest"
+import { pushLayer } from "../src/foundation/platform/layers"
 import { createShortcuts } from "../src/foundation/shortcuts/create-shortcuts"
 
 afterEach(() => document.body.replaceChildren())
 
-const press = (target: Element) => {
+const press = (target: Element, key = "k") => {
   const view = target.ownerDocument.defaultView as Window & typeof globalThis
   target.dispatchEvent(
     new view.KeyboardEvent("keydown", {
-      key: "k",
+      key,
       bubbles: true,
       cancelable: true,
     })
@@ -44,5 +45,30 @@ test("a page shortcut doesn't hear keys pressed in an iframe", () => {
   expect(page).not.toHaveBeenCalled()
   press(document.body)
   expect(page).toHaveBeenCalledOnce()
+  shortcuts.destroy()
+})
+
+test("in an iframe, Escape closes a popup opened there before a shortcut that listened first", () => {
+  const frame = document.body.appendChild(document.createElement("iframe"))
+  const doc = frame.contentDocument!
+  const trigger = doc.body.appendChild(doc.createElement("button"))
+  const shortcuts = createShortcuts()
+  const shortcut = vi.fn()
+  shortcuts.register("escape", shortcut, { layer: trigger })
+  const popup = doc.body.appendChild(doc.createElement("div"))
+  const onEscape = vi.fn()
+  const pop = pushLayer({
+    el: popup,
+    contains: (target) => popup.contains(target),
+    active: () => true,
+    modal: false,
+    onEscape,
+  })
+  press(popup, "Escape")
+  expect(onEscape).toHaveBeenCalledOnce()
+  expect(shortcut).not.toHaveBeenCalled()
+  pop()
+  press(trigger, "Escape")
+  expect(shortcut).toHaveBeenCalledOnce()
   shortcuts.destroy()
 })

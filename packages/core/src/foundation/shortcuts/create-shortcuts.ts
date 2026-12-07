@@ -195,7 +195,7 @@ function createShortcuts() {
     if (
       !best ||
       (event.repeat && !best.entry.options.repeat) ||
-      (event.key === "Escape" && escapesLayerAbove(best.order))
+      (event.key === "Escape" && escapesLayerAbove(best.order, best.entry.doc))
     ) {
       return undefined
     }
