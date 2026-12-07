@@ -30,7 +30,7 @@ function buttonElement(el: HTMLElement) {
   if (el.matches("a[href]")) {
     return "link"
   }
-  return el.localName.includes("-") ? "custom" : "other"
+  return el.tagName.includes("-") ? "custom" : "other"
 }
 
 // The role a button-like part's slot declares: a native button or a link keeps its own.
