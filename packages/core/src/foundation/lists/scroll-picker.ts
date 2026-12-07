@@ -133,6 +133,9 @@ function bindScrollPicker(
   // doesn't select what it passes.
   let target: number | null = null
   let scrolling = false
+  let wheelAt = -Infinity
+  // A `scrollend` the wheel held back, so the list rests on a timer instead.
+  let heldEnd = false
   let touching = false
   let restMissed = false
   let lastEvent: Event | undefined
@@ -285,7 +288,7 @@ function bindScrollPicker(
 
   function waitForRest() {
     view.clearTimeout(restTimer)
-    if (!supportsScrollEnd || target !== null) {
+    if (!supportsScrollEnd || target !== null || heldEnd) {
       restTimer = view.setTimeout(onRest, restTimeout)
     }
   }
@@ -353,6 +356,13 @@ function bindScrollPicker(
       restMissed = true
       return
     }
+    // Safari sends `scrollend` while a trackpad's momentum still runs, so a
+    // wheel's scroll rests once its events stop.
+    if (performance.now() - wheelAt < restTimeout) {
+      heldEnd = true
+      return waitForRest()
+    }
+    heldEnd = false
     scrolling = false
     paint()
     settleAt(position, lastEvent)
@@ -369,6 +379,11 @@ function bindScrollPicker(
   // Someone took over from the picker's own scroll.
   function interrupt() {
     target = null
+  }
+
+  function onWheel() {
+    wheelAt = performance.now()
+    interrupt()
   }
 
   function onTouchStart() {
@@ -545,7 +560,7 @@ function bindScrollPicker(
     ...(supportsScrollEnd
       ? [on(list, "scrollend" as "scroll", onScrollEnd)]
       : []),
-    on(list, "wheel", interrupt, { passive: true }),
+    on(list, "wheel", onWheel, { passive: true }),
     on(list, "touchstart", onTouchStart, { passive: true }),
     on(list, "touchend", onTouchEnd, { passive: true }),
     on(list, "touchcancel", onTouchEnd, { passive: true }),

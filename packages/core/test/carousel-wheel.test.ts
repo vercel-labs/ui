@@ -102,3 +102,31 @@ test("a scroll that ends while wheel events still come rests once they stop", ()
   vi.advanceTimersByTime(120)
   expect(rests).toEqual([300])
 })
+
+test("a wheel's scroll that still moves after the wheel stops rests at its scrollend", () => {
+  const { viewport, rests } = setup()
+  viewport.dispatchEvent(new WheelEvent("wheel", { deltaX: 40 }))
+  vi.advanceTimersByTime(50)
+  viewport.scrollLeft = 100
+  viewport.dispatchEvent(new Event("scroll"))
+  vi.advanceTimersByTime(100)
+  expect(rests).toEqual([])
+  viewport.scrollLeft = 300
+  viewport.dispatchEvent(new Event("scrollend"))
+  expect(rests).toEqual([300])
+})
+
+test("after a scrollend the wheel held back, it rests once both wheel and scroll stop", () => {
+  const { viewport, rests } = setup()
+  viewport.dispatchEvent(new WheelEvent("wheel", { deltaX: 40 }))
+  viewport.scrollLeft = 100
+  viewport.dispatchEvent(new Event("scroll"))
+  viewport.dispatchEvent(new Event("scrollend"))
+  vi.advanceTimersByTime(100)
+  viewport.scrollLeft = 200
+  viewport.dispatchEvent(new Event("scroll"))
+  vi.advanceTimersByTime(100)
+  expect(rests).toEqual([])
+  vi.advanceTimersByTime(20)
+  expect(rests).toEqual([200])
+})

@@ -89,6 +89,8 @@ function createCarouselMotion(options: CarouselMotionOptions) {
   let restMissed = false
   let restTimer = 0
   let wheelAt = -Infinity
+  // A `scrollend` the wheel held back, so the wheel's own timer rests instead.
+  let heldEnd = false
   let pointerId: number | null = null
   let dragging = false
   let mouseDragged = false
@@ -305,7 +307,7 @@ function createCarouselMotion(options: CarouselMotionOptions) {
     userScrolled = true
     lastScrollEvent = event
     options.onScroll()
-    if (supportsScrollEnd) {
+    if (supportsScrollEnd && !heldEnd) {
       return
     }
     view.clearTimeout(restTimer)
@@ -324,8 +326,10 @@ function createCarouselMotion(options: CarouselMotionOptions) {
     // Safari sends `scrollend` while a trackpad's momentum still runs, so a
     // wheel's scroll rests once its events stop.
     if (performance.now() - wheelAt < restTimeout) {
+      heldEnd = true
       return
     }
+    heldEnd = false
     userScrolled = false
     const touch = touched
     touched = false
@@ -370,7 +374,14 @@ function createCarouselMotion(options: CarouselMotionOptions) {
       userScrolled = true
     }
     view.clearTimeout(restTimer)
-    restTimer = view.setTimeout(() => onRest(), restTimeout)
+    restTimer = view.setTimeout(onWheelQuiet, restTimeout)
+  }
+
+  // Where `scrollend` comes, a wheel's scroll rests at it, unless the wheel held it back.
+  function onWheelQuiet() {
+    if (!supportsScrollEnd || heldEnd) {
+      onRest()
+    }
   }
 
   function isHeld() {
