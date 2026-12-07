@@ -47,9 +47,34 @@ test("a menu opened from the keyboard is keyboard until the pointer moves on it"
   await view.settle()
   const content = view.part("content")!
   expect(content.getAttribute("data-modality")).toBe("keyboard")
-  await rest(view.part("item", "paste")!)
+  await rest(content.querySelectorAll('[role="menuitem"]')[1]!)
   expect(content.getAttribute("data-modality")).toBe("pointer")
   await view.keys("ArrowDown")
+  expect(content.getAttribute("data-modality")).toBe("keyboard")
+})
+
+test("ArrowRight into a submenu the pointer opened makes it keyboard", async () => {
+  const root = mount(
+    menu,
+    { delay: 0 },
+    `<div><trigger>Edit</trigger><content><item value="undo">Undo</item><div data-submenu></div></content></div>`
+  )
+  const sub = mount(
+    menu,
+    { parent: root.api, delay: 0 },
+    `<span><trigger>Find</trigger><content><item value="find">Find…</item></content></span>`
+  )
+  cleanups.push(sub.unmount, root.unmount)
+  root.part("content")!.querySelector("[data-submenu]")!.append(sub.root)
+  await root.click(root.part("trigger")!)
+  await root.hover(sub.part("trigger")!)
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  await sub.settle()
+  expect(sub.state.open).toBe(true)
+  const content = sub.part("content")!
+  expect(content.getAttribute("data-modality")).toBe("pointer")
+  sub.part("trigger")!.focus()
+  await root.keys("ArrowRight")
   expect(content.getAttribute("data-modality")).toBe("keyboard")
 })
 
@@ -105,6 +130,7 @@ test("a trigger menu follows keys in its editor and the pointer on its list", as
   const content = document.body.appendChild(document.createElement("div"))
   const list = content.appendChild(document.createElement("div"))
   const item = list.appendChild(document.createElement("div"))
+  item.id = "mentions-ada"
   cleanups.push(
     bind(instance.part("content"), content),
     bind(instance.part("list"), list),

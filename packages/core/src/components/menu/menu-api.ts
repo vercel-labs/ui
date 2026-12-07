@@ -561,7 +561,11 @@ function menuApiBody(
         onShow() {
           const el = element("content")
           if (el) {
-            return trackModality(el, modalityOf(openedBy))
+            // A key on a submenu's trigger item, like ArrowRight into one the
+            // pointer opened, is keyboard use in the submenu.
+            return trackModality(el, modalityOf(openedBy), () => [
+              triggerElement(),
+            ])
           }
         },
         // A submenu closes one level and focuses the item that opened it.
