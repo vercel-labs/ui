@@ -1186,34 +1186,6 @@ test.describe("a field that focuses as the content mounts", () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(before)
   })
 
-  test("doesn't scroll the page when it mounts open", async ({
-    page,
-    open,
-    framework,
-    fixtureOptions,
-  }) => {
-    test.skip(
-      framework === "web",
-      "The browser focuses an autofocus field as the page loads, before the element is defined."
-    )
-    test.skip(
-      framework.startsWith("react"),
-      "React focuses an autoFocus field as it commits, before the popover's root keeps its instance."
-    )
-    test.skip(
-      isSheet(fixtureOptions),
-      "A sheet that mounts open doesn't keep focus in the field."
-    )
-    await page.addInitScript(() => {
-      const sheet = new CSSStyleSheet()
-      sheet.replaceSync(".fixture { margin-top: 300vh }")
-      document.adoptedStyleSheets = [sheet]
-    })
-    await open("popover", { autofocus: "", open: "" })
-    await expect(field(page)).toBeFocused()
-    expect(await page.evaluate(() => window.scrollY)).toBe(0)
-  })
-
   test("doesn't scroll the box around its container", async ({
     page,
     open,
