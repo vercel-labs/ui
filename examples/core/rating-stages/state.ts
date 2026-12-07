@@ -32,7 +32,8 @@ const rating = definePrimitive({
   },
   slots: (slot) => ({
     root: slot({
-      attrs: () => ({ role: "radiogroup" }),
+      role: "radiogroup",
+      keys: { none: "Each star handles its own keys." },
     }),
   }),
 })
