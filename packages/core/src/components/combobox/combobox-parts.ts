@@ -365,7 +365,17 @@ const comboboxSlots = (slot: SlotFactory<ComboboxState, ComboboxApi>) => ({
     ...listContent,
     state: contentState,
     connect: (el) => both(listContent.connect(el), closeToFields(el)),
-    bind: (el, part) => both(listContent.bind(el, part), closeToFields(el)),
+    // An input beside the trigger that a sheet moves into the popup stays the field's.
+    bind: (el, part) =>
+      both(
+        listContent.bind(el, part),
+        closeToFields(
+          el,
+          (control) =>
+            control === part.api.internal.inputElement() &&
+            part.store.get().inlineInput
+        )
+      ),
   }),
 
   // The full-screen element a list presented as a sheet sits in, and the

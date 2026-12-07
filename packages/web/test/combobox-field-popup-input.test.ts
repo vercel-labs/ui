@@ -64,3 +64,11 @@ test("an input beside the trigger is the field's control", async () => {
   await wait()
   expect(input.getAttribute("aria-labelledby")?.split(" ")).toContain(label.id)
 })
+
+test("an input beside the trigger stays the field's control while a sheet holds it in the popup", async () => {
+  const { input, label } = project(false, true)
+  await wait()
+  document.querySelector("ui-combobox-content")!.prepend(input)
+  await wait()
+  expect(input.getAttribute("aria-labelledby")?.split(" ")).toContain(label.id)
+})

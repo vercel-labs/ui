@@ -3,9 +3,9 @@
 const roots = new WeakSet<Element>()
 
 // Elements a field around them doesn't reach into, like a combobox's popup,
-// whose search input isn't the field's control. Counted, since a custom
-// element holds one both while it's in the page and while it's shown.
-const closed = new WeakMap<Element, number>()
+// whose search input isn't the field's control, with what each hold lets
+// through, like that combobox's own input that a sheet moves into it.
+const closed = new WeakMap<Element, Set<(control: Element) => boolean>>()
 
 const finders = new WeakMap<Element, () => void>()
 
@@ -24,7 +24,8 @@ function fieldOf(el: Element) {
     if (roots.has(node)) {
       return node
     }
-    if (closed.has(node)) {
+    const holds = closed.get(node)
+    if (holds && ![...holds].some((lets) => lets(el))) {
       return null
     }
   }
@@ -42,20 +43,18 @@ function refind(el: HTMLElement) {
   })
 }
 
-/** Keeps the fields around `el` from reaching the controls inside it. */
-function closeToFields(el: HTMLElement) {
-  closed.set(el, (closed.get(el) ?? 0) + 1)
+/** Keeps the fields around `el` from reaching the controls inside it, but those `lets` passes. */
+function closeToFields(
+  el: HTMLElement,
+  lets: (control: Element) => boolean = () => false
+) {
+  const hold = (control: Element) => lets(control)
+  const holds = closed.get(el) ?? new Set()
+  closed.set(el, holds.add(hold))
   refind(el)
-  let done = false
   return () => {
-    if (done) {
-      return
-    }
-    done = true
-    const count = (closed.get(el) ?? 1) - 1
-    if (count > 0) {
-      closed.set(el, count)
-    } else {
+    holds.delete(hold)
+    if (!holds.size && closed.get(el) === holds) {
       closed.delete(el)
     }
     refind(el)
