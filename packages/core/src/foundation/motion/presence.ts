@@ -56,13 +56,16 @@ function animateIn(el: HTMLElement, done?: () => void) {
 // flush style once, after the calls of this task and before any frame. A change
 // inside one after its call, like an item highlighted as it opens, still plays.
 function queueStart(el: HTMLElement, running: CSSTransition[]) {
+  const Observer = el.ownerDocument?.defaultView?.MutationObserver
+  if (!Observer) {
+    return finishAll(startedIn([el, { running, since: changes.length }]))
+  }
   if (!starting.size) {
     queueMicrotask(jumpToStart)
   }
-  const Observer = el.ownerDocument.defaultView?.MutationObserver
-  watcher ??= Observer && new Observer((records) => changes.push(...records))
+  watcher ??= new Observer((records) => changes.push(...records))
   record()
-  watcher?.observe(el, { attributes: true, childList: true, subtree: true })
+  watcher.observe(el, { attributes: true, childList: true, subtree: true })
   starting.set(el, { running, since: changes.length })
 }
 
