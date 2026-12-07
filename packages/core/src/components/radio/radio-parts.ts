@@ -27,6 +27,11 @@ type RadioSlotsApi = Pick<
   "focus" | "internal"
 >
 
+// A disabled toolbar around the group blocks every check, so like a disabled
+// group it can't block its form either.
+const requiresValue = (state: RadioGroupStore) =>
+  state.required && !state.scopeDisabled
+
 // The group's form value, and a label pointing at it, for Radio, Segmented
 // Control and Rating.
 function bindRadioGroup(
@@ -38,7 +43,8 @@ function bindRadioGroup(
     value: () => store.get().value,
     state: () => store.get().value ?? "",
     restore: api.internal.restore,
-    valueMissing: () => store.get().required && store.get().value === null,
+    valueMissing: () =>
+      requiresValue(store.get()) && store.get().value === null,
     message: () => valueMissingMessage("radio"),
     anchor: api.internal.anchor,
     focus: api.focus,
@@ -190,7 +196,7 @@ function radioSlots<Api extends RadioSlotsApi, Public extends object>(
         value: key,
         form: state.form,
         checked: state.initial === key ? "" : undefined,
-        required: state.required ? "" : undefined,
+        required: requiresValue(state) ? "" : undefined,
         disabled: state.disabled || props.disabled ? "" : undefined,
         "aria-hidden": "true",
         tabindex: "-1",

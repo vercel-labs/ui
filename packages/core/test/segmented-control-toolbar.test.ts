@@ -133,3 +133,17 @@ test("in a disabled toolbar its items keep one tab stop and focus, but nothing c
   await keys(document, ["Space", "Enter"])
   expect(control.api.getValue()).toBe("draw")
 })
+
+test("a required control doesn't block its form while a disabled toolbar keeps it from being checked", () => {
+  const required = (disabled: boolean) => {
+    const bar = toolbar({ id: "t", disabled })
+    const control = segmentedControl({
+      id: "s",
+      required: true,
+      toolbar: () => bar.api.internal.scope,
+    })
+    return attrs(control.part("input", { value: "draw" })).required
+  }
+  expect(required(false)).toBe("")
+  expect(required(true)).toBeUndefined()
+})
