@@ -2125,6 +2125,9 @@ function createAgent(
   let partial = false
   // The component the step running now is on, and whether it's private.
   let stepped: { entry: Entry; secret: boolean } | undefined
+  // Text that is one item's value and another item's label takes the value,
+  // and the step says so.
+  const warnings: string[] = []
   // The components behind what's closed, kept while a query reads them.
   let noted: AgentComponent[] | undefined
   const rowAt = new WeakMap<AgentComponent, Element>()
@@ -2442,12 +2445,7 @@ function createAgent(
       throw covered(`${entry.label ?? entry.component} (${entry.ref})`)
     }
     const { actions, disabled, items } = describe(entry, instance, parts)
-    // Whether the first argument is already an item's value, like the tab a
-    // label named, the command highlighted or a number the agent sent.
     let isItemValue = false
-    // Text that is one item's value and another item's label takes the value,
-    // and the step says so.
-    const warnings: string[] = []
     const warnIfLabel = (
       text: unknown,
       chosen: { value: string; label: string },
@@ -2669,17 +2667,31 @@ function createAgent(
           )
         }
       }
+      // The disabled items this step saw while it opened the list, if it did.
+      let whileOpen: Set<string> | undefined
+      const seeOpen = (found: Set<string>, open: Bound[]) => {
+        whileOpen = found
+        openParts = open.map(({ key, el, props }) => ({ key, el, props }))
+      }
+      const askToOpen = () => ask(args, targetsOf(args[0]), "make this change")
       if (action === "setValue" && numeric && typeof args[0] === "string") {
         const number = Number.parseFloat(args[0])
         // Grouped digits, like "1,499.5", would read as their first group.
         const rest = args[0]
           .trim()
           .replace(/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?/i, "")
-        // A list whose values are numbers, like a select of project ids, leaves
-        // other text to the label lookup below. On any list, so does an item's
-        // label when no item has the number as its value.
-        const valued = items?.find((item) => item.value === String(number))
-        const labelled = items?.some(
+        // A list of number values, like a select of project ids, leaves other
+        // text, or an item's label when no item has the number alone as its
+        // value, to the label lookup below. A popup around a number isn't opened.
+        const items = await listItems(
+          entry,
+          instance,
+          entry.agent?.closed ? askToOpen : undefined,
+          seeOpen
+        )
+        const valued =
+          !rest.trim() && items.find((item) => item.value === String(number))
+        const labelled = items.some(
           (item) =>
             fold(item.label) === fold(String(args[0])) &&
             item.value !== String(number)
@@ -2797,13 +2809,6 @@ function createAgent(
       const ofItems =
         action === "setValue" ||
         (closed && !!listKey && Array.isArray(state[listKey]))
-      // The disabled items this step saw while it opened the list, if it did.
-      let whileOpen: Set<string> | undefined
-      const seeOpen = (found: Set<string>, open: Bound[]) => {
-        whileOpen = found
-        openParts = open.map(({ key, el, props }) => ({ key, el, props }))
-      }
-      const askToOpen = () => ask(args, targetsOf(args[0]), "make this change")
       // A value by its item's label, like "Germany (Frankfurt)" or an accordion's "Email", so the agent needn't look up the value first.
       // Empty text names no item of a closed list either, unless one's value is "".
       const label =
@@ -2862,17 +2867,7 @@ function createAgent(
           // search text isn't an item. Data with no items, or a popup that opened
           // and showed none, is a list with none. The first 20 keep the error short.
           if (found.length === 1) {
-            const listed = data?.find((item) => fold(item.label) === label)
-            const part = [...bound(instance), ...openParts].find(
-              (part) => part.key === found[0].value
-            )
-            args = [
-              listed && values.has(listed)
-                ? values.get(listed)
-                : ((part?.props as { value?: unknown } | undefined)?.value ??
-                  found[0].value),
-              ...args.slice(1),
-            ]
+            args = [own(found[0]), ...args.slice(1)]
           } else if (
             (items.length || data || opens) &&
             closed &&
@@ -3439,13 +3434,11 @@ function createAgent(
         return {
           ref: entry.ref,
           result: `${entry.label ?? entry.component} (${entry.ref}) is already ${held}, so nothing changed.`,
-          warning: warnings.join(" ") || undefined,
         }
       }
       return {
         ref: entry.ref,
         result: result ?? null,
-        warning: warnings.join(" ") || undefined,
       }
     }
     const pressed = press.opened
@@ -3588,13 +3581,14 @@ function createAgent(
       routes.clear()
       paged.clear()
       looked.clear()
+      warnings.length = 0
       surveyed = false
       partial = false
       stepped = undefined
       try {
         const prior = capture()
         let found: ReturnType<typeof capture> | undefined
-        const { ref, result, warning } = await perform(
+        const { ref, result } = await perform(
           step.ref,
           step.action,
           step.args ?? [],
@@ -3607,7 +3601,7 @@ function createAgent(
           step: index,
           ref,
           ...(result !== null && result !== true && { result }),
-          ...(warning && { warning }),
+          ...(warnings.length && { warning: warnings.join(" ") }),
           ...(changes.length && { changes }),
           ...(gone.length && { gone }),
         })

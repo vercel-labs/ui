@@ -14,19 +14,21 @@ afterEach(() => {
   cleanups.forEach((cleanup) => cleanup())
   cleanups = []
   document.body.innerHTML = ""
+  vi.useRealTimers()
 })
 
 function mountStepper(
   items: { value: number; label: string }[] = [
     { value: 1, label: "Account" },
     { value: 2, label: "Team" },
-  ]
+  ],
+  pending = false
 ) {
   const stepper = definePrimitive({
     name: "stepper",
-    state: () => ({ value: 1 }),
+    state: () => ({ value: 1, pending: false }),
     api: ({ store }) => ({
-      setValue: (value: number) => store.set({ value }),
+      setValue: (value: number) => store.set({ value, pending }),
     }),
     slots: (slot) => ({ root: slot({}) }),
     agent: {
@@ -41,8 +43,11 @@ function mountStepper(
   return instance
 }
 
-function mountSelect(items: { value: unknown; label: string }[]) {
-  const instance = select({ id: "project", items, defaultValue: null })
+function mountSelect(
+  items: { value: unknown; label: string }[],
+  defaultValue: unknown = null
+) {
+  const instance = select({ id: "project", items, defaultValue })
   const el = document.body.appendChild(document.createElement("button"))
   el.setAttribute("aria-label", "Project")
   cleanups.push(bind(instance.part("trigger"), el), () => instance.destroy())
@@ -137,6 +142,73 @@ test("a number as text whose item has it as its label too stays a number", async
   await createAgent().act({
     steps: [{ ref: "Signup", action: "setValue", args: ["2"] }],
   })
+  expect(instance.get().value).toBe(2)
+})
+
+test("a label that starts with another item's number names its own item on a list that doesn't open", async () => {
+  const instance = mountStepper([
+    { value: 2, label: "Two" },
+    { value: 5, label: "2 seats" },
+  ])
+  const outcome = await createAgent().act({
+    steps: [{ ref: "Signup", action: "setValue", args: ["2 seats"] }],
+  })
+  expect(outcome.ok).toBe(true)
+  expect(outcome.steps[0].warning).toBeUndefined()
+  expect(instance.get().value).toBe(5)
+})
+
+test("a label that starts with another item's number names its own item on a list that opens", async () => {
+  const instance = mountSelect(
+    [
+      { value: 2, label: "Two" },
+      { value: 5, label: "2 seats" },
+    ],
+    2
+  )
+  const outcome = await createAgent().act({
+    steps: [{ ref: "Project", action: "setValue", args: ["2 seats"] }],
+  })
+  expect(outcome.ok).toBe(true)
+  expect(outcome.steps[0].warning).toBeUndefined()
+  expect(instance.get().value).toBe(5)
+})
+
+test("a number as text warns on a long list whose items its snapshot leaves out", async () => {
+  const items = Array.from({ length: 12 }, (_, index) => ({
+    value: index + 1,
+    label: index === 11 ? "2" : `Project ${index + 1}`,
+  }))
+  const instance = mountSelect(items, 1)
+  const outcome = await createAgent().act({
+    steps: [{ ref: "Project", action: "setValue", args: ["2"] }],
+  })
+  expect(outcome.ok).toBe(true)
+  expect(outcome.steps[0].warning).toBe(
+    '"2" is the value of "Project 2", which this step chose, and the label of the item with value 12.'
+  )
+  expect(instance.get().value).toBe(2)
+})
+
+test("a step still running keeps its warning", async () => {
+  vi.useFakeTimers()
+  const instance = mountStepper(
+    [
+      { value: 1, label: "One" },
+      { value: 2, label: "Two" },
+      { value: 3, label: "2" },
+    ],
+    true
+  )
+  const outcome = createAgent().act({
+    steps: [{ ref: "Signup", action: "setValue", args: ["2"] }],
+  })
+  await vi.advanceTimersByTimeAsync(16000)
+  const { steps } = await outcome
+  expect(steps[0].result).toBe("setValue is still running.")
+  expect(steps[0].warning).toBe(
+    '"2" is the value of "Two", which this step chose, and the label of the item with value 3.'
+  )
   expect(instance.get().value).toBe(2)
 })
 
