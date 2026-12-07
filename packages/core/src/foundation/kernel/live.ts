@@ -1,6 +1,5 @@
 // Attributes core writes to a bound element itself, so a change to them
 // re-renders nothing: a slot's `live` attributes, and its `direct` ones.
-import { stateSets } from "./attrs"
 import {
   attrs,
   authorOwned,
@@ -198,25 +197,26 @@ function writeChannel(
   writeAgain(el, attrs, channel, release, channels)
 }
 
-// After its first write, a channel removes only the states it wrote itself.
-// A state another channel wrote stays, as two parts can share an element.
-function dropOtherStates(
+// Server HTML can hold a state the first render no longer has, like
+// `data-checked` on a star that isn't the score. After its first write, a
+// channel removes only what it wrote, so it drops the stale ones now.
+function dropStale(
   el: HTMLElement,
   attrs: Attrs,
   channels?: Record<string, Map<string, string>>
 ) {
-  const others = Object.values(channels ?? {})
-  for (const names of stateSets) {
-    if (!names.some((name) => name in attrs)) {
+  let others: Map<string, string>[] | undefined
+  for (const name in attrs) {
+    if (
+      attrs[name] !== undefined ||
+      !name.startsWith("data-") ||
+      !el.hasAttribute(name)
+    ) {
       continue
     }
-    for (const name of names) {
-      if (
-        attrs[name] === undefined &&
-        !others.some((written) => written.has(name))
-      ) {
-        el.removeAttribute(name)
-      }
+    others ??= Object.values(channels ?? {})
+    if (!others.some((written) => written.has(name))) {
+      el.removeAttribute(name)
     }
   }
 }
@@ -225,7 +225,7 @@ function dropOtherStates(
 // or compare against, only an author's values to keep. Most writes are first
 // writes, as parts mount.
 function writeFirst(el: HTMLElement, attrs: Attrs, channel: string) {
-  dropOtherStates(el, attrs)
+  dropStale(el, attrs)
   const written = new Map<string, string>()
   if (attrs.style !== undefined) {
     for (const [property, value] of styleDeclarations(attrs.style)) {
@@ -284,6 +284,9 @@ function writeAgain(
       }
     }
   }
+  if (!previous && !release) {
+    dropStale(el, attrs, channels)
+  }
   if (!previous && !hasDefined) {
     if (release) {
       delete found.get(el)?.[channel]
@@ -292,9 +295,6 @@ function writeAgain(
   }
   if (!channels) {
     applied.set(el, (channels = {}))
-  }
-  if (!previous) {
-    dropOtherStates(el, attrs, channels)
   }
   const written = new Map<string, string>()
   const styles =

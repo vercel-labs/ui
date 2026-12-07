@@ -73,7 +73,27 @@ test("a first write keeps a state another part on the element wrote, like an ope
 })
 
 test("a first write takes off a state it names as off, like server HTML's data-checked on a star that's no longer the score", () => {
-  const star = element(`<div data-checked="" data-filled=""></div>`)
-  applyAttrs(star, { "data-checked": undefined, "data-filled": "" })
+  const star = element(`<div data-checked="" data-partial=""></div>`)
+  applyAttrs(star, {
+    "data-filled": "",
+    "data-partial": undefined,
+    "data-checked": undefined,
+  })
   expect(star.outerHTML).toBe(`<div data-filled=""></div>`)
+})
+
+test("a first write takes off a progress's stale status, and only the ones it names", () => {
+  const bar = element(`<div data-complete="" data-checked=""></div>`)
+  applyAttrs(bar, {
+    "data-indeterminate": "",
+    "data-progressing": undefined,
+    "data-complete": undefined,
+  })
+  expect(bar.outerHTML).toBe(
+    `<div data-checked="" data-indeterminate=""></div>`
+  )
+  const track = element(`<div data-complete=""></div>`)
+  applyAttrs(track, { role: "progressbar" }, "other")
+  applyAttrs(track, { "data-complete": undefined })
+  expect(track.hasAttribute("data-complete")).toBe(false)
 })

@@ -25,13 +25,6 @@ function checkedAttrs(checked: boolean | "indeterminate") {
   }
 }
 
-// An element is in only one state of each set, so writing one takes the
-// others off, like server HTML's `data-checked` on an item that renders unchecked.
-const stateSets = [
-  ["data-open", "data-closed"],
-  ["data-checked", "data-unchecked", "data-indeterminate"],
-]
-
 const unsafeIdPart = /[\s%]/
 
 /**
@@ -46,4 +39,4 @@ function idPart(value: string) {
     : value
 }
 
-export { checkedAttrs, idPart, openAttrs, stateSets }
+export { checkedAttrs, idPart, openAttrs }
