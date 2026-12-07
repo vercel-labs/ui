@@ -9,7 +9,11 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-function openTree(subOptions: Record<string, unknown> = { open: true }) {
+function openTree(
+  subOptions: (reasons: string[]) => Record<string, unknown> = () => ({
+    open: true,
+  })
+) {
   const reasons: string[] = []
   const root = mount(
     menu,
@@ -20,10 +24,10 @@ function openTree(subOptions: Record<string, unknown> = { open: true }) {
     menu,
     {
       parent: root.api,
-      ...subOptions,
       onOpenChange: (open: boolean, details: { reason: string }) => {
         reasons.push(`${open} ${details.reason}`)
       },
+      ...subOptions(reasons),
     },
     `<span><trigger>Open in</trigger><content><item value="a">Open in A</item></content></span>`
   )
@@ -53,10 +57,46 @@ test("Escape inside a controlled submenu that stays open lets the next Escape cl
 })
 
 test("Escape on a menu whose submenu refuses to be dismissed keeps asking the submenu, and both stay open", async () => {
-  const { root, sub } = openTree({ defaultOpen: true, dismissible: false })
+  const { root, sub } = openTree(() => ({
+    defaultOpen: true,
+    dismissible: false,
+  }))
   sub.part("trigger")!.focus()
   await root.keys("Escape")
   await root.keys("Escape")
   expect(sub.state.open).toBe(true)
+  expect(root.state.open).toBe(true)
+})
+
+test("Escape on a menu whose submenu cancels its close keeps asking the submenu, and both stay open", async () => {
+  const { root, sub, reasons } = openTree((reasons) => ({
+    defaultOpen: true,
+    onOpenChange: (
+      open: boolean,
+      details: { reason: string; cancel: () => void }
+    ) => {
+      reasons.push(`${open} ${details.reason}`)
+      details.cancel()
+    },
+  }))
+  sub.part("trigger")!.focus()
+  await root.keys("Escape")
+  await root.keys("Escape")
+  expect(reasons).toEqual(["false escape-key", "false escape-key"])
+  expect(sub.state.open).toBe(true)
+  expect(root.state.open).toBe(true)
+})
+
+test("a controlled submenu asked by Escape is asked again once its menu closes and opens", async () => {
+  const { root, sub, reasons } = openTree()
+  sub.part("trigger")!.focus()
+  await root.keys("Escape")
+  root.api.hide()
+  void root.api.show()
+  await root.settle()
+  sub.part("trigger")!.focus()
+  reasons.length = 0
+  await root.keys("Escape")
+  expect(reasons).toEqual(["false escape-key"])
   expect(root.state.open).toBe(true)
 })

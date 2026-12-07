@@ -405,7 +405,6 @@ type MenuNode = {
       options?: { focus?: boolean; scroll?: boolean }
     ) => void
     childOpenChanged: (childId: string, open: boolean) => void
-    escapeAsked: () => boolean
     hoverItem: (el: HTMLElement, event: PointerEvent) => void
     cancelHoverOpen: () => void
     trackPointer: (event: PointerEvent) => void
@@ -440,8 +439,20 @@ function menuApiBody(
   // doesn't close it again once it's reopened.
   let session = 0
   // Accepted a close by Escape and stayed open, like a controlled submenu,
-  // since it last opened or closed. Its parent then takes the next Escape.
+  // since it or its parent last opened or closed. Its parent then takes the
+  // next Escape.
   let escapeAsked = false
+  if (parent) {
+    let parentOpen = parent.isOpen()
+    context.onDestroy(
+      parent.internal.subscribe(() => {
+        if (parent.isOpen() !== parentOpen) {
+          parentOpen = !parentOpen
+          escapeAsked = false
+        }
+      })
+    )
+  }
   // NaN until the pointer first moves, so the first move always counts.
   let pointerX = NaN
   let pointerY = NaN
@@ -565,6 +576,7 @@ function menuApiBody(
               focusTriggerItem()
             }
           : undefined,
+        takesEscape: parent && (() => !escapeAsked && parent.isOpen()),
         // A sibling, or another menu of the menubar, that refuses to close stays the open one.
         open(request, open) {
           const { event } = request
@@ -934,7 +946,6 @@ function menuApiBody(
         }
       },
       highlight,
-      escapeAsked: () => escapeAsked,
       childOpenChanged(childId: string, open: boolean) {
         if (open) {
           // Opening one ends the hover wait, which would reopen it after Escape.
@@ -1282,7 +1293,7 @@ function menuApiBody(
           return
         }
         event.preventDefault()
-        if (child && !child.internal.escapeAsked()) {
+        if (child && child.internal.layer()?.takesEscape?.() !== false) {
           child.hide({ reason: "escape-key", event, focus: false })
           return
         }
