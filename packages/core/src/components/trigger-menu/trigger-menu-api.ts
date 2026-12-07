@@ -754,7 +754,8 @@ function triggerMenuApiBody(
       return true
     },
     choose(value: string) {
-      const entry = levels.current() ? listbox.find(value) : undefined
+      const entry =
+        store.get().open && levels.current() ? listbox.find(value) : undefined
       if (!entry || listbox.disabled(entry)) {
         return false
       }

@@ -12,7 +12,7 @@ afterEach(() => {
   document.body.innerHTML = ""
 })
 
-function mountMessage() {
+function mountMessage(options: { open?: boolean } = {}) {
   const onSelect = vi.fn()
   const instance = triggerMenu({
     id: "commands",
@@ -24,11 +24,12 @@ function mountMessage() {
       },
     ],
     onSelect,
+    ...options,
   })
   const field = document.body.appendChild(document.createElement("textarea"))
   field.setAttribute("aria-label", "Message")
   cleanups.push(bind(instance.part("input"), field), () => instance.destroy())
-  return { field, onSelect }
+  return { field, onSelect, instance }
 }
 
 test("an agent opens the menu and chooses an item as a person would", async () => {
@@ -60,4 +61,14 @@ test("insert into a field that never had focus writes there", async () => {
   })
   expect(outcome.ok).toBe(true)
   expect(field.value).toBe("Hello")
+})
+
+test("choose while the menu is kept closed over a match chooses nothing", () => {
+  const { field, onSelect, instance } = mountMessage({ open: false })
+  void instance.api.open()
+  expect(instance.api.getMatch()).not.toBeNull()
+  expect(instance.get().open).toBe(false)
+  expect(instance.api.choose("translate")).toBe(false)
+  expect(field.value).toBe("/")
+  expect(onSelect).not.toHaveBeenCalled()
 })
