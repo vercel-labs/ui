@@ -572,6 +572,36 @@ describe("the keyboard on a window", () => {
     expect(composer.hasAttribute("data-keyboard")).toBe(false)
   })
 
+  test("a phone turned with the keyboard open keeps the keyboard", () => {
+    const outer = Object.getOwnPropertyDescriptor(window, "outerHeight")
+    Object.defineProperty(window, "outerHeight", {
+      value: 900,
+      configurable: true,
+    })
+    cleanups.push(() => {
+      delete (window as { outerHeight?: unknown }).outerHeight
+      if (outer) {
+        Object.defineProperty(window, "outerHeight", outer)
+      }
+    })
+    const { move } = phone(800)
+    const dialog = document.createElement("div")
+    const onChange = vi.fn()
+    cleanups.push(
+      trackKeyboard(dialog),
+      bindViewport(document.createElement("div"), { onChange })
+    )
+    type()
+    move({ height: 500 })
+    Object.defineProperty(window, "outerHeight", {
+      value: 450,
+      configurable: true,
+    })
+    move({ width: 800, height: 150, layoutHeight: 400 })
+    expect(onChange.mock.lastCall?.[0]).toMatchObject({ keyboard: 250 })
+    expect(dialog.hasAttribute("data-keyboard")).toBe(true)
+  })
+
   test("a touch laptop's window made shorter while a field has focus opens no keyboard", () => {
     Object.defineProperty(window, "matchMedia", {
       value: (query: string) => ({ media: query, matches: true }),

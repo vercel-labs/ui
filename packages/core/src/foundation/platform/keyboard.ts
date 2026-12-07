@@ -51,10 +51,13 @@ function keyboardHeight(view: Window) {
       width: size.width * size.scale,
       height: size.height * size.scale,
     }
-    // The window itself resized, like a touch laptop's: the page without a keyboard.
+    // The window itself resized, like a touch laptop's: the page without a
+    // keyboard. A turn changes the width too, and is measured below.
     if (view.outerHeight !== outer) {
       outer = view.outerHeight
-      before = now
+      if (Math.abs(now.width - before.width) <= 1) {
+        before = now
+      }
     }
     // Focus going from one field to the next keeps the keyboard open.
     const moving =
