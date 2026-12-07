@@ -1038,7 +1038,7 @@
 
     /* The fill alone is too faint, so keyboard use outlines the item. An open submenu's trigger keeps its fill while focus is inside. */
     &:focus-visible:not([data-modality="pointer"] *),
-    &[data-highlighted]:not([data-open], :focus, [data-modality="pointer"] *) {
+    [data-modality="keyboard"] &[data-highlighted]:not([data-open], :focus) {
       outline: 2px solid var(--ui-ring);
       outline-offset: -2px;
     }

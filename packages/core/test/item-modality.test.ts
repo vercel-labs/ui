@@ -39,9 +39,8 @@ async function rest(el: Element) {
   await tick()
 }
 
-// A press on the page before the list mounts, so it starts in pointer
-// modality and only the focus coming in can make it keyboard. A press with no
-// size and no pressure is a screen reader's.
+// A press on the page, so only the focus coming in can make a list keyboard.
+// A press with no size and no pressure is a screen reader's.
 function pressPage({ virtual = false } = {}) {
   sourceOf()
   const size = virtual ? 0 : 1
@@ -116,7 +115,7 @@ test("a command follows the keyboard in its search field and the pointer on its 
     `<root><input aria-label="Search commands"><list><item value="calendar">Calendar</item><item value="emoji">Emoji</item></list></root>`
   )
   cleanups.push(view.unmount)
-  expect(view.root.getAttribute("data-modality")).toBe("pointer")
+  expect(view.root.hasAttribute("data-modality")).toBe(false)
   await view.keys("Tab")
   expect(document.activeElement).toBe(view.part("input"))
   expect(view.root.getAttribute("data-modality")).toBe("keyboard")
@@ -124,9 +123,11 @@ test("a command follows the keyboard in its search field and the pointer on its 
   expect(view.root.getAttribute("data-modality")).toBe("pointer")
   await view.keys("ArrowDown")
   expect(view.root.getAttribute("data-modality")).toBe("keyboard")
+  view.part("input")!.blur()
+  expect(view.root.hasAttribute("data-modality")).toBe(false)
 })
 
-test("a virtual focus listbox is keyboard when tabbed into and pointer when pressed into", async () => {
+test("a virtual focus listbox is keyboard when tabbed into, and pointer when focused after a press", async () => {
   pressPage()
   const view = mount(
     listbox,
@@ -134,7 +135,7 @@ test("a virtual focus listbox is keyboard when tabbed into and pointer when pres
     `<root aria-label="Letter"><item value="a">A</item><item value="b">B</item></root>`
   )
   cleanups.push(view.unmount)
-  expect(view.root.getAttribute("data-modality")).toBe("pointer")
+  expect(view.root.hasAttribute("data-modality")).toBe(false)
   await view.keys("Tab")
   expect(document.activeElement).toBe(view.root)
   expect(view.root.getAttribute("data-modality")).toBe("keyboard")
@@ -143,7 +144,9 @@ test("a virtual focus listbox is keyboard when tabbed into and pointer when pres
   await view.keys("ArrowDown")
   expect(view.root.getAttribute("data-modality")).toBe("keyboard")
   view.root.blur()
-  await view.click(view.part("item", "a")!)
+  expect(view.root.hasAttribute("data-modality")).toBe(false)
+  pressPage()
+  view.root.focus()
   expect(view.root.getAttribute("data-modality")).toBe("pointer")
 })
 
@@ -155,7 +158,7 @@ test("a listbox focused after a screen reader's press is keyboard", async () => 
     `<root aria-label="Letter"><item value="a">A</item></root>`
   )
   cleanups.push(view.unmount)
-  expect(view.root.getAttribute("data-modality")).toBe("pointer")
+  expect(view.root.hasAttribute("data-modality")).toBe(false)
   pressPage({ virtual: true })
   view.root.focus()
   expect(view.root.getAttribute("data-modality")).toBe("keyboard")

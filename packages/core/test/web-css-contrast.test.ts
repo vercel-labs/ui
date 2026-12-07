@@ -38,7 +38,7 @@ test("a highlighted item's outline reaches 3:1 on the item's own fill", () => {
   expect(contrast(ring.light, fill.light)).toBeGreaterThanOrEqual(3)
   expect(contrast(ring.dark, fill.dark)).toBeGreaterThanOrEqual(3)
   expect(css).toMatch(
-    /&\[data-highlighted\]:not\(\[data-open\], :focus, \[data-modality="pointer"\] \*\) \{\s*outline: 2px solid var\(--ui-ring\);/
+    /\[data-modality="keyboard"\] &\[data-highlighted\]:not\(\[data-open\], :focus\) \{\s*outline: 2px solid var\(--ui-ring\);/
   )
 })
 

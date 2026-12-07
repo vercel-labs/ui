@@ -7,7 +7,7 @@
 import { deriveFromOptions } from "../kernel/derive"
 import { createChange } from "../kernel/input-source"
 import { elements } from "../kernel/elements"
-import { modalityOf, trackModality } from "../kernel/modality"
+import { modalityOf, sourceOf, trackModality } from "../kernel/modality"
 import type { ChangeDetails } from "../kernel/details"
 import type {
   Part,
@@ -462,7 +462,9 @@ function createPopup<
       if (!el) {
         return cleanup
       }
-      const untrack = trackModality(el, modalityOf(popup.opener()), () =>
+      const opener = popup.opener()
+      const by = /^(imperative|initial)$/.test(opener) ? sourceOf() : opener
+      const untrack = trackModality(el, modalityOf(by), () =>
         rules?.modalityKeys ? rules.modalityKeys() : [triggerElement()]
       )
       return () => {

@@ -258,7 +258,7 @@ const modalityOf = (opener: string) =>
 function trackModality(
   el: HTMLElement,
   initial: "keyboard" | "pointer",
-  keys: () => (HTMLElement | undefined)[] = () => []
+  keys?: () => (HTMLElement | undefined)[]
 ) {
   let current = initial
   let last: { x: number; y: number } | undefined
@@ -275,11 +275,19 @@ function trackModality(
       return
     }
     const path = event.composedPath()
-    if (path.includes(el) || keys().some((own) => own && path.includes(own))) {
+    if (
+      path.includes(el) ||
+      keys?.().some((own) => own && path.includes(own))
+    ) {
       write("keyboard")
     }
   }
-  const onDown = () => write("pointer")
+  // A screen reader's press stays keyboard use, as it started.
+  const onDown = (event: PointerEvent) => {
+    if (sourceOf(event) !== "virtual") {
+      write("pointer")
+    }
+  }
   const onMove = (event: PointerEvent) => {
     const point = { x: event.clientX, y: event.clientY }
     const moved = last && Math.hypot(point.x - last.x, point.y - last.y) > 2
@@ -290,7 +298,9 @@ function trackModality(
   }
   // A document listener sees a closed shadow root only as its host, so the
   // root the popup is in listens too.
-  const roots = new Set<Node>([el.getRootNode(), el.ownerDocument])
+  const roots = keys
+    ? new Set<Node>([el.getRootNode(), el.ownerDocument])
+    : [el]
   roots.forEach((root) => root.addEventListener("keydown", onKey, true))
   el.addEventListener("pointerdown", onDown, true)
   el.addEventListener("pointermove", onMove, true)
@@ -302,22 +312,38 @@ function trackModality(
   }
 }
 
-// For a list that stays in the page, like Command's: it starts from how the
-// user works now, and again each time focus comes in from outside, like a Tab.
+// For a list that stays in the page, like Command's: only while focus is in
+// it, starting from how the user works when focus comes in, like a Tab.
 function trackInlineModality(el: HTMLElement) {
   install()
-  const now = () => modalityOf(currentSource())
-  let stop = trackModality(el, now())
-  const onFocus = (event: FocusEvent) => {
+  let stop: (() => void) | undefined
+  const end = () => {
+    stop?.()
+    stop = undefined
+  }
+  const start = () => {
+    end()
+    stop = trackModality(el, modalityOf(currentSource()))
+  }
+  const onFocusIn = (event: FocusEvent) => {
     if (!el.contains(event.relatedTarget as Node | null)) {
-      stop()
-      stop = trackModality(el, now())
+      start()
     }
   }
-  el.addEventListener("focusin", onFocus)
+  const onFocusOut = (event: FocusEvent) => {
+    if (!el.contains(event.relatedTarget as Node | null)) {
+      end()
+    }
+  }
+  if (el.contains(el.ownerDocument.activeElement)) {
+    start()
+  }
+  el.addEventListener("focusin", onFocusIn)
+  el.addEventListener("focusout", onFocusOut)
   return () => {
-    el.removeEventListener("focusin", onFocus)
-    stop()
+    el.removeEventListener("focusin", onFocusIn)
+    el.removeEventListener("focusout", onFocusOut)
+    end()
   }
 }
 
