@@ -3,12 +3,12 @@
 // don't pay for it.
 export {
   accessibleName,
-  apart,
   hasAccessibleName,
   labelElements,
   namedByContent,
   roleOf,
 } from "./accessible-name"
+export { apart } from "./apart"
 export { textDiff, textFieldAdapter } from "./caret"
 export { fuzzyFilter } from "./fuzzy"
 export { createInputHistory, type InputHistoryOptions } from "./input-history"

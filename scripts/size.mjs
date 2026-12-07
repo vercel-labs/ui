@@ -216,6 +216,13 @@ const switchOnly = ["motion/presence", "kernel/live"]
 const absent = {
   "@ui-sdk/react/switch": switchOnly,
   "@ui-sdk/vue/switch": switchOnly,
+  // A tooltip copies its text without the accessible-name algorithm.
+  ...Object.fromEntries(
+    adapters.map(({ name }) => [
+      `@ui-sdk/${name}/tooltip`,
+      ["text/accessible-name"],
+    ])
+  ),
 }
 
 const budgets = flags.update ? {} : readJson(budgetFile)
