@@ -115,6 +115,29 @@ describe("confirm with a signal", () => {
     expect(await answer).toBe(false)
     expect(instance.get().open).toBe(false)
   })
+  test("a question a host gave up before opening, aborted later, leaves the next question to the host", async () => {
+    const overlays = createOverlays()
+    const confirm = createConfirm({ overlays })
+    overlays.attachHost()
+    const stop = new AbortController()
+    const first = confirm({ title: "Archive it?" }, { signal: stop.signal })
+    await expect.poll(() => overlays.entries()).toHaveLength(1)
+    ;(overlays.entries()[0].data as ConfirmEntry).done()
+    expect(await first).toBe(false)
+    const second = confirm({ title: "Delete it?" })
+    await expect.poll(() => overlays.entries()).toHaveLength(1)
+    const entry = overlays.entries()[0].data as ConfirmEntry
+    const instance = alertDialog({ id: "a", controller: entry.controller })
+    attachController(entry.controller, instance.api)
+    entry.open()
+    stop.abort()
+    const third = confirm({ title: "Rename it?" })
+    press(instance.part("close", { value: "confirm" }))?.()
+    expect(await second).toBe(true)
+    await expect.poll(() => overlays.entries()).toHaveLength(2)
+    expect(instance.get().open).toBe(false)
+    void third
+  })
 })
 
 describe("confirm.canAsk", () => {

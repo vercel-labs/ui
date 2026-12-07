@@ -64,6 +64,13 @@ function createConfirm<Payload = ConfirmOptions>({
   const ask = (payload: Payload | undefined, signal?: AbortSignal) =>
     new Promise<boolean>((resolve) => {
       let opened = false
+      const withdraw = () => {
+        if (!opened) {
+          hosted = false
+          overlays.unmount(id)
+          resolve(false)
+        }
+      }
       const id = overlays.mount("confirm", {
         controller,
         payload,
@@ -78,6 +85,7 @@ function createConfirm<Payload = ConfirmOptions>({
             .then(({ returnValue }) => resolve(returnValue === "confirm"))
         },
         done: () => {
+          signal?.removeEventListener("abort", withdraw)
           hosted = false
           overlays.unmount(id)
           // The open dialog answers itself, even when it settles after this.
@@ -88,17 +96,7 @@ function createConfirm<Payload = ConfirmOptions>({
         },
       } satisfies ConfirmEntry<Payload>)
       hosted = true
-      signal?.addEventListener(
-        "abort",
-        () => {
-          if (!opened) {
-            hosted = false
-            overlays.unmount(id)
-            resolve(false)
-          }
-        },
-        { once: true }
-      )
+      signal?.addEventListener("abort", withdraw, { once: true })
     })
 
   const answer = (payload: Payload | undefined, signal?: AbortSignal) => {
