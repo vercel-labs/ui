@@ -6,6 +6,9 @@ import { dev, measured } from "#dev"
 import { entering } from "../platform/style"
 
 const pendingResets = new WeakMap<HTMLElement, () => void>()
+// Each element whose enter waits for the next frame, with what already ran in it.
+const starting = new Map<HTMLElement, CSSTransition[]>()
+let startingFrame = 0
 
 /**
  * Starts an element's enter animation: `data-starting-style` for its first
@@ -22,17 +25,10 @@ function animateIn(el: HTMLElement, done?: () => void) {
   const running = entering.delete(el)
     ? []
     : el.getAnimations?.({ subtree: true }).filter(isTransition)
-  const settled = running?.every((animation) => targetOf(animation) !== el)
   el.setAttribute("data-starting-style", "")
-  if (running && settled) {
-    for (const animation of el.getAnimations?.({ subtree: true }) ?? []) {
-      if (
-        isTransition(animation) &&
-        !running.some((moving) => continues(animation, moving))
-      ) {
-        animation.finish()
-      }
-    }
+  if (running?.every((animation) => targetOf(animation) !== el)) {
+    starting.set(el, running)
+    startingFrame ||= requestAnimationFrame(jumpToStart)
   }
   let stopWaiting: (() => void) | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -46,10 +42,30 @@ function animateIn(el: HTMLElement, done?: () => void) {
       }))
   )
   return () => {
+    starting.delete(el)
     cancelAnimationFrame(frame)
     clearTimeout(timer)
     stopWaiting?.()
     el.removeAttribute("data-starting-style")
+  }
+}
+
+// Ends the transitions each starting style began, read in the frame after,
+// which computes style anyway: elements that enter together, like the checked
+// items of a menu that opens, flush style once, not once each.
+function jumpToStart() {
+  startingFrame = 0
+  const started = [...starting].map(([el, running]) => ({
+    running,
+    animations: el.getAnimations({ subtree: true }).filter(isTransition),
+  }))
+  starting.clear()
+  for (const { running, animations } of started) {
+    for (const animation of animations) {
+      if (!running.some((moving) => continues(animation, moving))) {
+        animation.finish()
+      }
+    }
   }
 }
 
@@ -235,6 +251,7 @@ function exit(
   finished: (settle: (animated: boolean) => void, animated: boolean) => void
 ) {
   pendingResets.get(el)?.()
+  starting.delete(el)
   el.removeAttribute("data-starting-style")
   el.setAttribute("data-ending-style", "")
   const wasInert = el.hasAttribute("inert")
