@@ -195,7 +195,17 @@ const SliderThumbInput = defineComponent({
         attrs
       )
       const field = thumbField()
-      return h("input", field ? field.props(input) : input)
+      // A thumb's `aria-label` tells a range's thumbs apart, so a single thumb
+      // still takes the field's label.
+      return h(
+        "input",
+        field
+          ? {
+              ...field.props({ ...input, "aria-label": undefined }),
+              "aria-label": input["aria-label"],
+            }
+          : input
+      )
     }
   },
 })

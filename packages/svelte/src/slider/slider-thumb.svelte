@@ -33,8 +33,7 @@ A thumb, with the native range input that takes focus inside it. Its
   const field = slider.field()
   const control = field?.control(
     () => input.attrs.id,
-    () => describedBy,
-    () => label
+    () => describedBy
   )
   const named = $derived({
     "aria-label": label,

@@ -135,6 +135,20 @@ const SliderTrack = parts.Track
  */
 const SliderIndicator = parts.Indicator
 
+// A thumb's `aria-label` tells a range's thumbs apart, so a single thumb
+// still takes the field's label.
+const thumbField = (
+  field: NonNullable<ReturnType<typeof useFieldControl>>
+) => ({
+  ...field,
+  props: (props: Record<string, any>) =>
+    merge(field.props(omit(props, "aria-label")), {
+      get "aria-label"() {
+        return props["aria-label"]
+      },
+    }),
+})
+
 /**
  * A thumb, with the native range input that takes focus inside it. Its
  * `aria-label`, `aria-labelledby` and `aria-describedby` go to that input.
@@ -176,7 +190,7 @@ function SliderThumb(props: DivProps<SliderThumbState> & SliderThumbProps) {
           slider,
           "thumb-input",
           thumb,
-          joinField(field, named, "input"),
+          joinField(thumbField(field), named, "input"),
           "input"
         )
       }
