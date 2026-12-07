@@ -76,7 +76,7 @@ describe("bindDrag's cancelOnEscape", () => {
 })
 
 describe("bindDrag and the window losing focus", () => {
-  test("ends the drag as canceled at the last position, once", () => {
+  test("ends the drag as canceled, like a pointercancel at the last position, once", () => {
     const el = document.createElement("div")
     document.body.append(el)
     const onMove = vi.fn()
@@ -86,7 +86,7 @@ describe("bindDrag and the window losing focus", () => {
     window.dispatchEvent(new FocusEvent("blur"))
     expect(onMove).toHaveBeenLastCalledWith(expect.objectContaining({ x: 40 }))
     expect(onEnd).toHaveBeenCalledWith(
-      expect.objectContaining({ clientX: 40 }),
+      expect.objectContaining({ type: "pointercancel", clientX: 40 }),
       true
     )
     window.dispatchEvent(new FocusEvent("blur"))

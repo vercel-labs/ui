@@ -150,7 +150,7 @@ onEnd: (_event, canceled) => (canceled ? restore() : commit()),
 
 The key press stops there, so a popup around the element stays open. With a `threshold`, Escape only counts once the pointer has passed it. Before that, the key goes wherever it normally would.
 
-`canceled` is also `true` when the window loses focus, like when someone switches to another app mid-drag, since the release can then happen where the page never hears it. It's `true` too when the browser takes over the pointer, as it does to scroll the page under a finger. Give a draggable surface `touch-action: none` when dragging should take precedence over scrolling.
+`canceled` is also `true` when the browser takes over the pointer, as it does to scroll the page under a finger, and when the window loses focus, like when someone switches to another app mid-drag, since the release can then happen where the page never hears it. Both end with a `pointercancel` event, while Escape ends with the last pointer event, so a drag can tell them apart: Escape puts things back, a lost pointer can leave them where they are. Give a draggable surface `touch-action: none` when dragging should take precedence over scrolling.
 
 ## Collapse Past a Threshold
 

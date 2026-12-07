@@ -26,8 +26,9 @@ type BindDragOptions = {
   onMove: (sample: PointerSample) => void
   /**
    * The pointer lifted, or the browser took it over, like for a scroll, or the
-   * window lost focus, which ends it as canceled. A move still pending runs
-   * first, so the last position is never lost.
+   * window lost focus, which ends it as canceled with a `pointercancel` at the
+   * last position. A move still pending runs first, so the last position is
+   * never lost.
    */
   onEnd: (event: PointerEvent, canceled: boolean) => void
   /**
@@ -200,7 +201,18 @@ function bindDrag(
     end(pending.event, true)
   }
 
-  const onBlur = () => end(pending.event, true)
+  // Reported as the browser taking the pointer, since the release went unheard.
+  const onBlur = () =>
+    end(
+      new view.PointerEvent("pointercancel", {
+        pointerId,
+        pointerType: down.pointerType,
+        isPrimary: down.isPrimary,
+        clientX: lastX,
+        clientY: lastY,
+      }),
+      true
+    )
 
   const listeners: [string, (event: PointerEvent) => void][] = [
     ["pointermove", onMove],
