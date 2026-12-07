@@ -308,18 +308,25 @@ function reopen(entry: Covered, event: PointerEvent) {
   return true
 }
 
-// The ones around the popup that shows again stay covered, now by it.
+// One that stays closed passes on what it covered, as the pointer may skip
+// a level. The ones around the popup that shows again stay covered, now by it.
 function uncover(core: PopupCore, event: PointerEvent) {
-  const mine = covered.filter((entry) => entry.by === core)
-  covered = covered.filter((entry) => entry.by !== core)
-  for (let entry = mine.pop(); entry; entry = mine.pop()) {
+  const skipped = new Set([core])
+  for (let index = covered.length - 1; index >= 0; index--) {
+    const entry = covered[index]
+    if (!skipped.has(entry.by)) {
+      continue
+    }
+    covered.splice(index, 1)
     if (reopen(entry, event)) {
-      for (const outer of mine) {
-        outer.by = entry.core
+      for (const outer of covered) {
+        if (skipped.has(outer.by)) {
+          outer.by = entry.core
+        }
       }
-      covered.push(...mine)
       return
     }
+    skipped.add(entry.core)
   }
 }
 

@@ -160,6 +160,26 @@ test("with three nested triggers, each tooltip shows again as the pointer moves 
   expect(outer.state.open).toBe(true)
 })
 
+test("with three nested triggers, the outer tooltip shows again when the pointer goes from the innermost trigger straight to the outer one", async () => {
+  const { outer, inner, cell, check } = nested()
+  const icon = withTrigger("Icon")
+  const glyph = icon.part("trigger")!
+  check.append(glyph)
+  pointer(cell, "pointerenter", null)
+  await wait(10)
+  pointer(check, "pointerenter", cell)
+  await wait(10)
+  pointer(glyph, "pointerenter", check)
+  await wait(10)
+  hovered(cell)
+  pointer(glyph, "pointerleave", cell)
+  pointer(check, "pointerleave", cell)
+  await wait(10)
+  expect(icon.state.open).toBe(false)
+  expect(inner.state.open).toBe(false)
+  expect(outer.state.open).toBe(true)
+})
+
 test("a covered tooltip disabled meanwhile stays closed when the pointer comes back to its trigger", async () => {
   const { outer, inner, cell, check } = nested()
   pointer(cell, "pointerenter", null)
