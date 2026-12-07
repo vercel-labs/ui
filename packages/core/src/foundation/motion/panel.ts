@@ -25,9 +25,7 @@ function supportsHiddenUntilFound() {
  * Keeps a closed panel findable with `hidden="until-found"`, and calls
  * `reveal` when find in page matches text in it. Frameworks render `hidden` as
  * a boolean, and find in page removes it even when the opening is canceled;
- * either way, the value goes back, and back to plain `hidden` once it isn't findable.
- * A closed panel that lost `hidden`, like one closed in the task it opened in,
- * gets it back. Returns a cleanup with a `check()` to call
+ * either way, the value goes back, and back to plain `hidden` once it isn't findable. Returns a cleanup with a `check()` to call
  * when the panel's state changes. `bindPanel` calls it for you.
  * @stable
  */
@@ -48,7 +46,7 @@ function bindFindable(
       if (hidden !== "until-found") {
         el.setAttribute("hidden", "until-found")
       }
-    } else if (hidden === null || hidden === "until-found") {
+    } else if (hidden === "until-found") {
       el.setAttribute("hidden", "")
     }
   }
@@ -111,6 +109,13 @@ function bindPanel(el: HTMLElement, panel: PanelBinding) {
   const cleanups: (() => void)[] = []
   const size = (height: string, width = height) => panel.size(el, height, width)
   const shown = () => panel.isOpen() || panel.isExiting()
+  // Opening removes `hidden` before the render. Closed in the same update, the
+  // framework's last render had it too, so it never writes it back.
+  const hide = () => {
+    if (!shown() && !el.hasAttribute("hidden")) {
+      el.setAttribute("hidden", panel.isFindable() ? "until-found" : "")
+    }
+  }
 
   const findable = bindFindable(el, {
     shown,
@@ -172,6 +177,7 @@ function bindPanel(el: HTMLElement, panel: PanelBinding) {
     }
     if (!panel.isExiting()) {
       size("0px")
+      hide()
       panel.settled(false)
       return
     }
@@ -191,6 +197,7 @@ function bindPanel(el: HTMLElement, panel: PanelBinding) {
         left = true
         size("0px")
         panel.exited()
+        hide()
         panel.settled(false)
       })
       return stop
