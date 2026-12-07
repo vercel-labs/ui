@@ -24,6 +24,7 @@ import {
   animateEntering,
   animateIn,
   animateOut,
+  exitAttrs,
 } from "../../foundation/motion/presence"
 import { createRovingFocus } from "../../foundation/focus/roving-focus"
 import { moveIndex, stepFor } from "../../foundation/focus/collection"
@@ -853,6 +854,7 @@ const tabsPrimitive = /* @__PURE__ */ definePrimitive({
         "data-selected": api.internal.shows(state, key) ? "" : undefined,
         "data-orientation": api.internal.orientation(),
         "data-activation-direction": state.direction,
+        ...exitAttrs(state.exiting.includes(key)),
       }),
       bind(el, part) {
         const { api, key, store } = part

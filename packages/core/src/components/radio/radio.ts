@@ -2,6 +2,7 @@ import {
   animateEntering,
   animateIn,
   animateOut,
+  exitAttrs,
 } from "../../foundation/motion/presence"
 import { isDisabled } from "../../foundation/forms/form"
 import { createController } from "../../foundation/kernel/controller"
@@ -210,8 +211,10 @@ const radioGroupPrimitive = /* @__PURE__ */ definePrimitive({
           state.exiting.includes(value!),
         state: (state, { props: { value }, api }) =>
           itemState(state, value!, api.internal.itemProps(value!)),
-        attrs: (state, { props: { value }, api }) =>
-          itemData(state, value!, api.internal.itemProps(value!)),
+        attrs: (state, { props: { value }, api }) => ({
+          ...itemData(state, value!, api.internal.itemProps(value!)),
+          ...exitAttrs(state.exiting.includes(value!)),
+        }),
         bind(el, part) {
           const { api, store, props } = part
           const key = props.value!
