@@ -6,8 +6,12 @@ import { dev, measured } from "#dev"
 import { entering } from "../platform/style"
 
 const pendingResets = new WeakMap<HTMLElement, () => void>()
-// Enters waiting for the rest of the task, with what already ran in each.
-const starting = new Map<HTMLElement, CSSTransition[]>()
+const starting = new Map<
+  HTMLElement,
+  { running: CSSTransition[]; since: number }
+>()
+let changes: MutationRecord[] = []
+let watcher: MutationObserver | undefined
 
 /**
  * Starts an element's enter animation: `data-starting-style` for its first
@@ -26,10 +30,7 @@ function animateIn(el: HTMLElement, done?: () => void) {
     : el.getAnimations?.({ subtree: true }).filter(isTransition)
   el.setAttribute("data-starting-style", "")
   if (running?.every((animation) => targetOf(animation) !== el)) {
-    if (!starting.size) {
-      queueMicrotask(jumpToStart)
-    }
-    starting.set(el, running)
+    queueStart(el, running)
   }
   let stopWaiting: (() => void) | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -51,22 +52,65 @@ function animateIn(el: HTMLElement, done?: () => void) {
   }
 }
 
-// Ends the transitions each starting style began, once the calls of this task
-// are done and before any frame: elements that enter together, like the
-// checked items of a menu that opens, flush style once, not once each.
+// Elements that enter together, like the checked items of a menu that opens,
+// flush style once, after the calls of this task and before any frame. A change
+// inside one after its call, like an item highlighted as it opens, still plays.
+function queueStart(el: HTMLElement, running: CSSTransition[]) {
+  if (!starting.size) {
+    queueMicrotask(jumpToStart)
+  }
+  const Observer = el.ownerDocument.defaultView?.MutationObserver
+  watcher ??= Observer && new Observer((records) => changes.push(...records))
+  record()
+  watcher?.observe(el, { attributes: true, childList: true, subtree: true })
+  starting.set(el, { running, since: changes.length })
+}
+
+function record() {
+  changes.push(...(watcher?.takeRecords() ?? []))
+}
+
 function jumpToStart() {
-  const started = [...starting].map(([el, running]) => ({
-    running,
-    animations:
-      el.getAnimations?.({ subtree: true }).filter(isTransition) ?? [],
-  }))
+  record()
+  watcher?.disconnect()
+  const started = [...starting].map(startedIn)
   starting.clear()
-  for (const { running, animations } of started) {
-    for (const animation of animations) {
-      if (!running.some((moving) => continues(animation, moving))) {
-        animation.finish()
-      }
+  changes = []
+  started.forEach(finishAll)
+}
+
+// The transitions an element's starting style began, read now.
+function startedIn([el, { running, since }]: [
+  HTMLElement,
+  { running: CSSTransition[]; since: number },
+]) {
+  const changed = changes
+    .slice(since)
+    .flatMap((change) =>
+      change.type !== "attributes"
+        ? [...change.addedNodes]
+        : change.target === el
+          ? []
+          : [change.target]
+    )
+  return (el.getAnimations?.({ subtree: true }) ?? []).filter(
+    (animation): animation is CSSTransition => {
+      const target = targetOf(animation)
+      return (
+        isTransition(animation) &&
+        !running.some((moving) => continues(animation, moving)) &&
+        !changed.some((node) => !!target && node.contains(target))
+      )
     }
+  )
+}
+
+function finishAll(animations: CSSTransition[]) {
+  for (const animation of animations) {
+    // A transition with an infinite end or no playback rate can't finish.
+    try {
+      animation.finish()
+    } catch {}
   }
 }
 
@@ -252,7 +296,12 @@ function exit(
   finished: (settle: (animated: boolean) => void, animated: boolean) => void
 ) {
   pendingResets.get(el)?.()
-  starting.delete(el)
+  const queued = starting.get(el)
+  if (queued) {
+    record()
+    starting.delete(el)
+    finishAll(startedIn([el, queued]))
+  }
   el.removeAttribute("data-starting-style")
   el.setAttribute("data-ending-style", "")
   const wasInert = el.hasAttribute("inert")

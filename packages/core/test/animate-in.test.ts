@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { expect, test, vi } from "vitest"
-import { animateEntering, animateIn } from "../src/foundation/motion/presence"
+import {
+  animateEntering,
+  animateIn,
+  animateOut,
+} from "../src/foundation/motion/presence"
 
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))
 
@@ -89,5 +93,51 @@ test("an enter lets a transition inside ease back from where its exit left it", 
   const stop = animateIn(el)
   await nextFrame()
   expect(back.finish).not.toHaveBeenCalled()
+  stop()
+})
+
+test("an enter that exits in the same task jumps to its start before the exit", () => {
+  const el = document.createElement("span")
+  const enter = transition(el)
+  let startingStyle: boolean | undefined
+  vi.mocked(enter.finish).mockImplementation(() => {
+    startingStyle = el.hasAttribute("data-starting-style")
+  })
+  el.getAnimations = () =>
+    el.hasAttribute("data-starting-style") ? [enter] : []
+  const stopEnter = animateIn(el)
+  const stopExit = animateOut(el, () => {})
+  expect(enter.finish).toHaveBeenCalledOnce()
+  expect(startingStyle).toBe(true)
+  stopExit()
+  stopEnter()
+})
+
+test("a transition that starts inside an entering element after its call plays", async () => {
+  const el = document.createElement("div")
+  const item = el.appendChild(document.createElement("div"))
+  const enter = transition(el)
+  const highlight = transition(item, "background-color")
+  el.getAnimations = () =>
+    item.hasAttribute("data-highlighted") ? [enter, highlight] : [enter]
+  const stop = animateEntering(el)
+  item.setAttribute("data-highlighted", "")
+  await nextFrame()
+  expect(enter.finish).toHaveBeenCalledOnce()
+  expect(highlight.finish).not.toHaveBeenCalled()
+  stop()
+})
+
+test("a transition that can't finish leaves the others to finish", async () => {
+  const el = document.createElement("span")
+  const stuck = transition(el, "width")
+  const enter = transition(el)
+  vi.mocked(stuck.finish).mockImplementation(() => {
+    throw new DOMException("", "InvalidStateError")
+  })
+  el.getAnimations = () => [stuck, enter]
+  const stop = animateEntering(el)
+  await nextFrame()
+  expect(enter.finish).toHaveBeenCalledOnce()
   stop()
 })
