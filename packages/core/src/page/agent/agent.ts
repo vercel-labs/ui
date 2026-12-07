@@ -950,6 +950,11 @@ function malformed(input: unknown) {
   }
 }
 
+// One with no name and nothing to do, like an unlabelled scroll area, gives an
+// agent nothing to use. A disabled one stays, since it takes actions once enabled.
+const isUsable = (component: AgentComponent) =>
+  !!component.label || component.actions.length > 0 || !!component.disabled
+
 function errorText(parts: Bound[], error: unknown) {
   const part = parts.find((part) => part.el.id === error)
   return (part && textOf(part.el)) || error
@@ -1668,6 +1673,7 @@ function createAgent(
               .map((found) =>
                 describe(found.entry, found.instance, found.parts)
               )
+              .filter(isUsable)
           )
         : [],
       gone: named(
@@ -2078,20 +2084,23 @@ function createAgent(
             place,
           ])
           noted?.push(
-            ...brought.map(({ entry, instance, parts }) => {
-              const component = {
-                ...describe(entry, instance, parts),
-                offPage: true,
-                section: (entry.sections?.length ? entry.sections : path).join(
-                  " > "
-                ),
-              }
-              const row = rowElementOf(parts)
-              if (row) {
-                rowAt.set(component, row)
-              }
-              return component
-            })
+            ...brought
+              .map(({ entry, instance, parts }) => {
+                const component = {
+                  ...describe(entry, instance, parts),
+                  offPage: true,
+                  section: (entry.sections?.length
+                    ? entry.sections
+                    : path
+                  ).join(" > "),
+                }
+                const row = rowElementOf(parts)
+                if (row) {
+                  rowAt.set(component, row)
+                }
+                return component
+              })
+              .filter(isUsable)
           )
           if (look()) {
             ways.push([place])
@@ -3734,7 +3743,7 @@ function createAgent(
     const found: AgentComponent[] = []
     for (const { entry, instance, parts } of live()) {
       const component = describe(entry, instance, parts)
-      if (!ofKind(component)) {
+      if (!ofKind(component) || !isUsable(component)) {
         continue
       }
       if (named(component)) {
@@ -3858,7 +3867,8 @@ function createAgent(
     })
   const agent = {
     /**
-     * Every component on the page, as an agent sees it, then the ones that
+     * Every component on the page, as an agent sees it, but one with no name
+     * and no actions, like an unlabelled scroll area, then the ones that
      * left it with `offPage: true` and the state they had, like a closed
      * tab's fields. A long page stops after 100, open popups kept since
      * they're in front of the person, and ends with `{ ref: "more",
@@ -3872,6 +3882,7 @@ function createAgent(
       const shown = found
         .filter((item) => !echoesTrigger(item, found))
         .map(({ entry, instance, parts }) => describe(entry, instance, parts))
+        .filter(isUsable)
       const all = apart([...shown, ...leftPage()])
       const closed = places()
         .filter((place) => !place.paged)

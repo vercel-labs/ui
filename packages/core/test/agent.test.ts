@@ -4374,6 +4374,34 @@ describe("a primitive's agent key", () => {
     ).not.toContain("separator")
   })
 
+  test("a component with no name and no actions is left out of snapshot and query, and one with actions stays", async () => {
+    const agent = createAgent()
+    const reading = progress({ id: "unnamed", value: 2, max: 4 })
+    const bar = document.body.appendChild(document.createElement("div"))
+    const section = collapsible({ id: "orders", defaultOpen: true })
+    const root = document.body.appendChild(document.createElement("div"))
+    const panel = root.appendChild(
+      Object.assign(document.createElement("div"), {
+        textContent: "Details",
+        getAnimations: () => [],
+      })
+    )
+    cleanups.push(
+      bind(reading.part("root"), bar),
+      () => reading.destroy(),
+      bind(section.part("root"), root),
+      bind(section.part("panel"), panel),
+      () => section.destroy()
+    )
+    const listed = agent
+      .snapshot()
+      .filter((component) => !component.offPage)
+      .map((component) => component.component)
+    expect(listed).not.toContain("progress")
+    expect(listed).toContain("collapsible")
+    expect(await agent.query({ kind: "progress" })).toEqual([])
+  })
+
   test("a toast region is listed only while it holds a toast", () => {
     const agent = createAgent()
     const toast = createToaster({ overlays: createOverlays() })
