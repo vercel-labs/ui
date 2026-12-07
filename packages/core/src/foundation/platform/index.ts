@@ -28,6 +28,7 @@ export {
   openedSince,
   persistentLayers,
   pushLayer,
+  raiseWhenBusy,
 } from "./layers"
 export { layoutBox, layoutOrigin, layoutSize } from "./layout"
 export {
