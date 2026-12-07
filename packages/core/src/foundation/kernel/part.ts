@@ -353,12 +353,11 @@ function attrs(part: Part, props = part.props, state = part.store.get()) {
   if (own) {
     const known = slotFlags.get(definition)
     if (known === undefined) {
-      slotFlags.set(
-        definition,
-        ("hidden" in own ? canHide : 0) | ("id" in own ? canMakeId : 0)
-      )
+      slotFlags.set(definition, flagsIn(own))
     } else if (!(known & canMakeId) && "id" in own) {
       slotFlags.set(definition, known | canMakeId)
+    } else if (!(known & writesButtonType) && isButtonType(own.type)) {
+      slotFlags.set(definition, known | writesButtonType)
     }
   }
   // A slot renders an author's id as it is, so any other id is one it made.
@@ -379,7 +378,11 @@ function attrs(part: Part, props = part.props, state = part.store.get()) {
   if (declared !== undefined) {
     result.role = role as Attrs[string]
   }
-  if (part.el && isButtonType(result.type) && !takesButtonType(part.el)) {
+  if (
+    part.el?.localName &&
+    isButtonType(result.type) &&
+    !takesButtonType(part.el)
+  ) {
     result.type = undefined
   }
   return aliased(part as PartRecord, result)
@@ -686,6 +689,12 @@ function onProps(part: Part, listener: () => void) {
 // not, so one read per slot says whether its parts can hide or make an id.
 const canHide = 1
 const canMakeId = 2
+const writesButtonType = 4
+
+const flagsIn = (own: Attrs) =>
+  ("hidden" in own ? canHide : 0) |
+  ("id" in own ? canMakeId : 0) |
+  (isButtonType(own.type) ? writesButtonType : 0)
 
 // A button-like part writes `type="button"` until its element binds, which is
 // all a server sees. A link or a `<div>` takes no such type, and a custom
@@ -696,6 +705,22 @@ const takesButtonType = (el: HTMLElement) =>
   el.localName === "button" ||
   el.localName === "input" ||
   el.localName.includes("-")
+
+// Binding settles the type for the element bound now. One rendered while the
+// part still held a link, like a close swapped for a <button>, gets it back.
+function settleButtonType(part: Part, el: HTMLElement) {
+  if (!takesButtonType(el)) {
+    const own = (el as { type?: unknown }).type
+    if (own === undefined || isButtonType(own)) {
+      el.removeAttribute("type")
+    }
+  } else if (!el.hasAttribute("type")) {
+    const type = attrs(part).type
+    if (type) {
+      el.setAttribute("type", String(type))
+    }
+  }
+}
 const slotFlags = new WeakMap<object, number>()
 const attachedSets = new WeakMap<readonly string[], Set<string>>()
 
@@ -713,9 +738,7 @@ function flagsOf(part: Part) {
   let flags = slotFlags.get(definition)
   if (flags === undefined) {
     const own = definition.attrs?.(part.store.get(), view(part, part.props))
-    flags = own
-      ? ("hidden" in own ? canHide : 0) | ("id" in own ? canMakeId : 0)
-      : 0
+    flags = own ? flagsIn(own) : 0
     slotFlags.set(definition, flags)
   }
   return flags
@@ -750,12 +773,12 @@ function bind(part: Part, el: HTMLElement, host: Host = { by: "core" }) {
   }
   const binding = {}
   part.el = el
-  if (isButtonType(el.getAttribute("type")) && !takesButtonType(el)) {
-    el.removeAttribute("type")
-  }
   kept.binding = binding
   const cleanups = [lease(kept)]
   const flags = flagsOf(part)
+  if (flags & writesButtonType && el.localName) {
+    settleButtonType(part, el)
+  }
   if (flags & canHide) {
     enforceHidden(el.ownerDocument)
   }

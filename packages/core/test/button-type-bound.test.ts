@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test } from "vitest"
 import { popover } from "../src/components/popover/popover"
+import { applyAttrs } from "../src/foundation/kernel/live"
+import { attrs, bind } from "../src/foundation/kernel/part"
 import { mount } from "../src/testing/mount"
 
 const mounts: { unmount: () => void }[] = []
@@ -35,4 +37,32 @@ test("a trigger bound to a button or a custom element keeps its type, so it does
   mounts.splice(0).forEach((mounted) => mounted.unmount())
   const custom = await trigger("md-filled-button")
   expect(custom.getAttribute("type")).toBe("button")
+})
+
+test("a trigger swapped from a link to a button in a form gets its type back, so it doesn't submit", () => {
+  const instance = popover({ id: "p" })
+  const part = instance.part("trigger")
+  const form = document.createElement("form")
+  document.body.append(form)
+  const link = document.createElement("a")
+  form.append(link)
+  applyAttrs(link, attrs(part))
+  const unbindLink = bind(part, link)
+  expect(link.hasAttribute("type")).toBe(false)
+  // A framework renders the new element while the part still holds the link.
+  const button = document.createElement("button")
+  applyAttrs(button, attrs(part))
+  link.replaceWith(button)
+  unbindLink()
+  const unbindButton = bind(part, button)
+  expect(button.getAttribute("type")).toBe("button")
+  let submitted = false
+  form.addEventListener("submit", (event) => {
+    submitted = true
+    event.preventDefault()
+  })
+  button.click()
+  expect(submitted).toBe(false)
+  unbindButton()
+  form.remove()
 })
