@@ -470,6 +470,34 @@ describe("createReorder with the keyboard", () => {
     }
   })
 
+  test("an item dropped while its controlled value is on the way is put down, and picking it up again lasts past the wait", async () => {
+    const { instance, els, press } = render({
+      value: ["a", "b", "c", "d"],
+      onValueChange: () => {},
+    })
+    const order = () => instance.api.reorder.order(instance.get())
+    await tick()
+    vi.useFakeTimers()
+    try {
+      els.get("a")!.focus()
+      press(" ")
+      press("ArrowDown")
+      press(" ")
+      await vi.advanceTimersByTimeAsync(500)
+      els.get("a")!.focus()
+      press("ArrowDown")
+      press("Escape")
+      expect(order()).toEqual(["b", "a", "c", "d"])
+      els.get("a")!.focus()
+      press(" ")
+      expect(instance.get().moving?.key).toBe("a")
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(instance.get().moving?.key).toBe("a")
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   test("a controlled list whose new value also drops an item lets go of the dropped one", async () => {
     let instance!: ReturnType<typeof render>["instance"]
     const onValueChange = (value: string[]) =>

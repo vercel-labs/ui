@@ -350,6 +350,8 @@ function createSpans<State extends object, S extends Span = Span>(
     return true
   }
 
+  // A dropped draft waits for its spans without being held, and keys and
+  // drags treat its span as let go.
   let held = false
   let moved = false
 
@@ -424,7 +426,7 @@ function createSpans<State extends object, S extends Span = Span>(
       threshold: dragThreshold,
       cancelOnEscape: true,
       onStart: () => {
-        if (draft()) {
+        if (held) {
           return false
         }
         dragging = true
@@ -647,7 +649,7 @@ function createSpans<State extends object, S extends Span = Span>(
       if (
         !span ||
         event.defaultPrevented ||
-        draft() ||
+        held ||
         event.altKey ||
         event.ctrlKey ||
         event.metaKey

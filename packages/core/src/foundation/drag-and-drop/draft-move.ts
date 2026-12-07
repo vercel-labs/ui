@@ -85,10 +85,12 @@ function createDraftMove<
   step?: (commit: () => void) => void
   onDestroy: (cleanup: () => void) => void
 }) {
-  const draft = () => store.get()[draftKey] as Draft | null
+  const stored = () => store.get()[draftKey] as Draft | null
   const value = () => store.get()[valueKey] as Value
-  // A dropped draft waits for its value without being held.
+  // A dropped draft waits for its value without being held, and keys and
+  // drags treat its item as put down.
   let held = false
+  const draft = () => (held ? stored() : null)
   let moved = false
   // Read when the item is picked up, since a drag can render it as a new element before it ends.
   let grabbedAt: number | undefined
@@ -183,7 +185,7 @@ function createDraftMove<
         writeDraft(null)
       } else {
         settleDraft(store, value, before, () => {
-          if (draft()?.key === current.key) {
+          if (stored() === current) {
             writeDraft(null)
           }
         })
