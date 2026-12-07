@@ -198,9 +198,7 @@ function writeOpen(el: HTMLElement, open: boolean) {
  * a timeout from the computed durations has passed. Unmount the element in
  * `done`: after an animation it keeps `data-ending-style` until then, and
  * loses it and `inert` two frames later if it stays mounted. Returns a
- * cleanup that stops it. React renders a controlled change before `bind`
- * hears it, so a part that exits on one also renders `data-ending-style` in
- * its `attrs` while it exits, which lands it with the state that starts it.
+ * cleanup that stops it.
  * @stable
  */
 function animateOut(el: HTMLElement, done: () => void) {
