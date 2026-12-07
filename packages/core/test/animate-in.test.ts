@@ -105,12 +105,24 @@ test("an enter that exits in the same task jumps to its start before the exit", 
   })
   el.getAnimations = () =>
     el.hasAttribute("data-starting-style") ? [enter] : []
-  const stopEnter = animateIn(el)
+  const stopEnter = animateEntering(el)
   const stopExit = animateOut(el, () => {})
   expect(enter.finish).toHaveBeenCalledOnce()
   expect(startingStyle).toBe(true)
   stopExit()
   stopEnter()
+})
+
+test("an element already showing jumps to its start at the call, before anything inside changes", () => {
+  const el = document.createElement("div")
+  const item = el.appendChild(document.createElement("div"))
+  const enter = transition(item)
+  el.getAnimations = () =>
+    el.hasAttribute("data-starting-style") ? [enter] : []
+  const stop = animateIn(el)
+  expect(enter.finish).toHaveBeenCalledOnce()
+  item.setAttribute("data-highlighted", "")
+  stop()
 })
 
 test("a transition that starts inside an entering element after its call plays", async () => {
