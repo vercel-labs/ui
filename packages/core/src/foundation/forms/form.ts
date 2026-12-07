@@ -11,6 +11,7 @@
 import { takeEarlyText } from "../kernel/early-text"
 import { documentOrder } from "../kernel/order"
 import { trusted } from "../kernel/trusted"
+import { visuallyHiddenStyle } from "../platform/style"
 import {
   afterReset,
   pageDocument,
@@ -318,13 +319,8 @@ function fieldsetDisabled(el: Element) {
   return false
 }
 
-// Pinned outside its containing block's start: at its static position, an
-// unpositioned scroll area doesn't clip it and the scroller around grows. 1px,
-// since WebKit has refused focus to an empty form control, and autofill may skip it.
-const visuallyHiddenStyle =
-  "position:absolute;top:0;inset-inline-start:0;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap"
-
-// Focusing it, like on an invalid submit, focuses the control, which scrolls to it.
+// 1px, since WebKit has refused focus to an empty form control, and autofill
+// may skip it. Focusing it, like on an invalid submit, focuses the control.
 const hiddenInputStyle = `${visuallyHiddenStyle};opacity:0;pointer-events:none`
 
 type Association = {
@@ -377,7 +373,11 @@ function watchDocumentReset(input: HTMLInputElement, run: () => void) {
 // it (like on an invalid submit), and ancestor fieldsets disabling it.
 function associate(
   input: HTMLInputElement,
-  options: Association & { focus: () => void; write: () => void }
+  options: Association & {
+    focus: () => void
+    write: () => void
+    subscribe: (listener: () => void) => () => void
+  }
 ) {
   const unwatchReset = watchDocumentReset(input, () => {
     options.reset()
@@ -387,10 +387,32 @@ function associate(
   const onFocus = () => options.focus()
   input.addEventListener("focus", onFocus)
 
+  // Browsers point the validation message at the invalid input itself, so it
+  // goes back to its static position, next to the control, until it's written.
+  const written = () => `${input.checked} ${input.value}`
+  let unpinned: (() => void) | undefined
+  const onInvalid = () => {
+    if (unpinned) {
+      return
+    }
+    const held = written()
+    input.style.inset = "auto"
+    unpinned = options.subscribe(() => {
+      if (written() !== held) {
+        unpinned?.()
+        unpinned = undefined
+        input.style.inset = "0"
+      }
+    })
+  }
+  input.addEventListener("invalid", onInvalid)
+
   const unwatchFieldsets = watchFieldsets(input, options.disabled)
   return () => {
     unwatchReset()
+    unpinned?.()
     input.removeEventListener("focus", onFocus)
+    input.removeEventListener("invalid", onInvalid)
     unwatchFieldsets()
   }
 }
@@ -760,7 +782,6 @@ export {
   takeTypedText,
   validityChanged,
   valueMissingMessage,
-  visuallyHiddenStyle,
   watchFieldsets,
   watchFormDisabled,
 }

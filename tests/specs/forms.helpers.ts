@@ -43,9 +43,12 @@ async function formData(page: Page) {
 // Moves the fixture to the end of a scroll area inside a positioned scroller,
 // and returns how far that outer scroller overflows. The scroll area isn't
 // positioned, so it doesn't clip absolutely positioned boxes inside it.
-function overflowAroundScrollArea(page: Page) {
-  return page.evaluate(() => {
+function overflowAroundScrollArea(page: Page, dir?: "rtl") {
+  return page.evaluate((dir) => {
     const root = document.getElementById("root")!
+    if (dir) {
+      root.dir = dir
+    }
     const scroller = document.createElement("div")
     scroller.style.cssText = "position:relative;height:320px;overflow:auto"
     const area = document.createElement("div")
@@ -58,8 +61,11 @@ function overflowAroundScrollArea(page: Page) {
     scroller.append(area)
     area.append(content)
     content.append(spacer, root)
-    return scroller.scrollHeight - scroller.clientHeight
-  })
+    return {
+      x: scroller.scrollWidth - scroller.clientWidth,
+      y: scroller.scrollHeight - scroller.clientHeight,
+    }
+  }, dir)
 }
 
 // Error parts have no role. They're found by the class every implementation

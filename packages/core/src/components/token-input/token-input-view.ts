@@ -7,7 +7,7 @@
 // space on both sides of every host, without which Firefox can't place the
 // caret between two tokens or after a final one; and a trailing <br> when the
 // text ends in a new line or a token. Offsets skip the zero-width spaces.
-import { visuallyHiddenStyle } from "../../foundation/forms/form"
+import { visuallyHiddenStyle } from "../../foundation/platform/style"
 import type { TextRange, Token } from "../../foundation/text/text-editor"
 import { isToken, type TokenInputValue } from "./token-input-model"
 

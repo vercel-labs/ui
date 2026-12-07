@@ -176,3 +176,23 @@ describe("tab stop", () => {
     expect(attrs(custom.part("root")).tabindex).toBe("0")
   })
 })
+
+describe("hidden input", () => {
+  test("an invalid one goes back next to the control, for the validation message, until it's written", () => {
+    const options = { id: "c", required: true }
+    const instance = checkbox(options)
+    const input = document.body.appendChild(document.createElement("input"))
+    input.style.cssText = attrs(instance.part("input")).style!
+    const unbind = bind(instance.part("input"), input)
+    expect(input.style.inset).toBe("0px")
+    input.dispatchEvent(new Event("invalid"))
+    expect(input.style.inset).toBe("auto")
+    instance.setOptions({ ...options, name: "terms" })
+    expect(input.style.inset).toBe("auto")
+    instance.api.toggle()
+    expect(input.checked).toBe(true)
+    expect(input.style.inset).toBe("0px")
+    unbind?.()
+    document.body.replaceChildren()
+  })
+})

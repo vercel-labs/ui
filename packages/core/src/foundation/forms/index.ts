@@ -45,7 +45,6 @@ export {
   submitImplicitly,
   takeTypedText,
   valueMissingMessage,
-  visuallyHiddenStyle,
   watchFieldsets,
   watchFormDisabled,
 } from "./form"

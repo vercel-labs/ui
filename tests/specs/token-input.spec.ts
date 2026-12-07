@@ -65,7 +65,7 @@ test.describe("value", () => {
   }) => {
     await open("token-input", { value: startValue })
     await expect(chips(page)).toHaveText(["a.ts ×"])
-    expect(await overflowAroundScrollArea(page)).toBe(0)
+    expect(await overflowAroundScrollArea(page)).toEqual({ x: 0, y: 0 })
   })
 
   test("tokens and their remove parts mark a read-only or disabled input", async ({

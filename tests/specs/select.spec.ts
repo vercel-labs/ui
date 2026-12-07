@@ -462,7 +462,7 @@ test.describe("forms", () => {
     open,
   }) => {
     await open("select", { required: "" })
-    expect(await overflowAroundScrollArea(page)).toBe(0)
+    expect(await overflowAroundScrollArea(page)).toEqual({ x: 0, y: 0 })
   })
 
   test("a disabled select can't be opened", async ({ page, open }) => {
