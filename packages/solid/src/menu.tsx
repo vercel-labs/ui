@@ -388,9 +388,6 @@ function MenuItem(
     "destructive",
     "onSelect"
   )
-  if (untrack(() => isStatic(props, "shortcut") && !props.shortcut)) {
-    return usePart(menu, "item", item, rest, "div")
-  }
   const apple = menuMeta.get(menu)?.apple ?? (() => false)
   const withShortcut = merge(rest, {
     get children() {
