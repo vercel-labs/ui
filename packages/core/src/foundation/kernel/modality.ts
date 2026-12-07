@@ -247,7 +247,7 @@ function moveFocus(el: HTMLElement) {
 // The modality a popup starts in, from how it opened. Anything but a pointer,
 // like a key or a screen reader's virtual click, counts as the keyboard.
 const modalityOf = (opener: string) =>
-  opener === "pointer" || opener === "touch"
+  opener === "pointer" || opener === "touch" || opener === "hover"
     ? ("pointer" as const)
     : ("keyboard" as const)
 
@@ -309,6 +309,25 @@ function trackModality(
   }
 }
 
+// For a list that stays in the page, like Command's: it starts from how the
+// user works now, and again each time focus comes in from outside, like a Tab.
+function trackInlineModality(el: HTMLElement) {
+  install()
+  const now = () => (modality === "keyboard" ? "keyboard" : "pointer")
+  let stop = trackModality(el, now())
+  const onFocus = (event: FocusEvent) => {
+    if (!el.contains(event.relatedTarget as Node | null)) {
+      stop()
+      stop = trackModality(el, now())
+    }
+  }
+  el.addEventListener("focusin", onFocus)
+  return () => {
+    el.removeEventListener("focusin", onFocus)
+    stop()
+  }
+}
+
 export {
   focusedBefore,
   isFocusFromKeyboard,
@@ -316,6 +335,7 @@ export {
   moveFocus,
   restoreFocus,
   sourceOf,
+  trackInlineModality,
   trackInput,
   trackModality,
 }

@@ -35,7 +35,11 @@ import {
 } from "../../foundation/kernel/action"
 import { createOrder } from "../../foundation/kernel/order"
 import { createSafeArea } from "../../foundation/popups/safe-area"
-import { sourceOf } from "../../foundation/kernel/modality"
+import {
+  modalityOf,
+  sourceOf,
+  trackModality,
+} from "../../foundation/kernel/modality"
 import { createTypeahead } from "../../foundation/text/typeahead"
 import {
   createDetails,
@@ -438,6 +442,7 @@ function menuApiBody(
   // Counts closes, so an item's Promise that settles after the menu closed
   // doesn't close it again once it's reopened.
   let session = 0
+  let openedBy: PopupOpener = "imperative"
   // NaN until the pointer first moves, so the first move always counts.
   let pointerX = NaN
   let pointerY = NaN
@@ -553,6 +558,12 @@ function menuApiBody(
           )
           store.set({ highlighted: null })
         },
+        onShow() {
+          const el = element("content")
+          if (el) {
+            return trackModality(el, modalityOf(openedBy))
+          }
+        },
         // A submenu closes one level and focuses the item that opened it.
         onEscape: parent
           ? (event) => {
@@ -576,7 +587,8 @@ function menuApiBody(
           }
           pendingFocus = (request.focus as Focus | undefined) ?? "first"
           openedByHover = request.reason === "trigger-hover"
-          open(request.by ?? openerOf(event))
+          openedBy = request.by ?? openerOf(event)
+          open(openedBy)
         },
         // Another trigger takes the menu over where it's pressed, so an open
         // again only moves focus.
