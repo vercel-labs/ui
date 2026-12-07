@@ -120,7 +120,7 @@ const fan = definePrimitive({
     }
   },
   slots: (slot) => ({
-    root: slot<{}, { speed: number }>({
+    root: slot<object, { speed: number }>({
       state: (state) => ({ speed: state.speed }),
       attrs: () => ({ style: css({ position: "relative" }) }),
     }),

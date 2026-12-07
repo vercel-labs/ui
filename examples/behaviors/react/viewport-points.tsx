@@ -70,7 +70,7 @@ const dots = definePrimitive({
     }
   },
   slots: (slot) => ({
-    root: slot<{}, { dots: Point[] }>({
+    root: slot<object, { dots: Point[] }>({
       state: (state) => ({ dots: state.dots }),
       attrs: () => ({
         tabindex: "0",

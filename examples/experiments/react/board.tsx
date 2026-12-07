@@ -210,7 +210,7 @@ const board = /* @__PURE__ */ definePrimitive({
     return api
   },
   slots: (slot) => ({
-    root: slot<{}, BoardRootState>({
+    root: slot<object, BoardRootState>({
       state: (state) => ({
         selected: state.selected.length,
         dragging: !!state.moving,

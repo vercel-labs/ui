@@ -177,7 +177,7 @@ const match = definePrimitive({
     }
   },
   slots: (slot) => ({
-    root: slot<{}, { pairs: Pair[]; checked: boolean }>({
+    root: slot<object, { pairs: Pair[]; checked: boolean }>({
       state: (state) => ({ pairs: state.pairs, checked: state.checked }),
     }),
     board: slot({

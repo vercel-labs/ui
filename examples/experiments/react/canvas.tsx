@@ -302,7 +302,7 @@ const canvas = /* @__PURE__ */ definePrimitive({
     return api
   },
   slots: (slot) => ({
-    root: slot<{}, CanvasRootState>({
+    root: slot<object, CanvasRootState>({
       state: (state) => ({ edges: state.edges }),
       attrs: () => ({
         style: css({

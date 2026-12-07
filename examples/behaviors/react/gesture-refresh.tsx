@@ -129,7 +129,7 @@ const activity = definePrimitive({
     }
   },
   slots: (slot) => ({
-    root: slot<{}, { items: string[] }>({
+    root: slot<object, { items: string[] }>({
       state: (state) => ({ items: state.items }),
     }),
     scroll: slot({

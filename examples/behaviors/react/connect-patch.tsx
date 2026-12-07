@@ -93,7 +93,7 @@ const bay = definePrimitive({
     }
   },
   slots: (slot) => ({
-    root: slot<{}, { cables: Cable[] }>({
+    root: slot<object, { cables: Cable[] }>({
       state: (state) => ({ cables: state.cables }),
       attrs: () => ({ style: css({ position: "relative" }) }),
     }),

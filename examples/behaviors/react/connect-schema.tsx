@@ -218,7 +218,7 @@ const schema = definePrimitive({
     }
   },
   slots: (slot) => ({
-    root: slot<{}, { relations: Relation[] }>({
+    root: slot<object, { relations: Relation[] }>({
       state: (state) => ({ relations: state.relations }),
       attrs: () => ({ role: "group" }),
     }),

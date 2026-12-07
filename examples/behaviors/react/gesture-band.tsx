@@ -100,7 +100,7 @@ const inbox = definePrimitive({
     }
   },
   slots: (slot) => ({
-    root: slot<{}, { refreshing: boolean }>({
+    root: slot<object, { refreshing: boolean }>({
       state: (state) => ({ refreshing: state.refreshing }),
     }),
     list: slot({

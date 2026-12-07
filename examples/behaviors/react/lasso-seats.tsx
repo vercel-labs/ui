@@ -71,7 +71,7 @@ const seats = definePrimitive({
     }
   },
   slots: (slot) => ({
-    root: slot<{}, { selected: string[] }>({
+    root: slot<object, { selected: string[] }>({
       state: (state) => ({ selected: state.selected }),
       attrs: () => ({ role: "group" }),
     }),

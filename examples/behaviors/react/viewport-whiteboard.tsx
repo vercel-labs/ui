@@ -78,7 +78,7 @@ const whiteboard = definePrimitive({
     }
   },
   slots: (slot) => ({
-    root: slot<{}, { notes: string[] }>({
+    root: slot<object, { notes: string[] }>({
       state: (state) => ({ notes: Object.keys(state.notes) }),
     }),
     frame: slot({

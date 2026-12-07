@@ -200,7 +200,7 @@ const automation = definePrimitive({
     }
   },
   slots: (slot) => ({
-    root: slot<{}, { wires: Wire[] }>({
+    root: slot<object, { wires: Wire[] }>({
       state: (state) => ({ wires: state.wires }),
       attrs: () => ({ role: "group", style: "position:relative" }),
     }),

@@ -90,7 +90,7 @@ const flow = definePrimitive({
     }
   },
   slots: (slot) => ({
-    root: slot<{}, { edges: FlowEdge[] }>({
+    root: slot<object, { edges: FlowEdge[] }>({
       state: (state) => ({ edges: state.edges }),
       attrs: () => ({ style: css({ position: "relative" }) }),
     }),
