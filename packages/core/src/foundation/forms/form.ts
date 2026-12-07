@@ -388,7 +388,8 @@ function associate(
   input.addEventListener("focus", onFocus)
 
   // Browsers point the validation message at the invalid input itself, so it
-  // goes back to its static position, next to the control, until it's written.
+  // goes back to its static position, next to the control, until it's written
+  // or valid, like an unchecked radio once another in its group is checked.
   const written = () => `${input.checked} ${input.value}`
   let unpinned: (() => void) | undefined
   const onInvalid = () => {
@@ -398,7 +399,7 @@ function associate(
     const held = written()
     input.style.inset = "auto"
     unpinned = options.subscribe(() => {
-      if (written() !== held) {
+      if (written() !== held || input.validity.valid) {
         unpinned?.()
         unpinned = undefined
         input.style.inset = "0"
