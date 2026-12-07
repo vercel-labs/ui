@@ -154,3 +154,10 @@ test("a wheel's scroll that ends while the wheel still turns, as in Safari, rest
   vi.advanceTimersByTime(120)
   expect(seen.dismissed).toBe(1)
 })
+
+test("a sideways wheel isn't a gesture that can scroll the sheet closed", () => {
+  const { host, seen } = setup()
+  host.dispatchEvent(new WheelEvent("wheel", { deltaX: 40 }))
+  scrollClosed(host)
+  expect(seen.dismissed).toBe(0)
+})

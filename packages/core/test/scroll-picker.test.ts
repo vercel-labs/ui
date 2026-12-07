@@ -203,6 +203,27 @@ describe("bindScrollPicker", () => {
     unbind()
   })
 
+  test("a wheel across a vertical picker, or a Shift+wheel off macOS, leaves its own scroll to land", async () => {
+    vi.useFakeTimers()
+    const list = render()
+    const options = [...list.querySelectorAll<HTMLElement>('[role="option"]')]
+    layOut(list)
+    list.scrollTo = (({ top, behavior }: ScrollToOptions) => {
+      if (behavior !== "smooth") {
+        list.scrollTop = top!
+      }
+    }) as typeof list.scrollTo
+    const unbind = bindScrollPicker(list)
+    options[1].setAttribute("aria-selected", "false")
+    options[2].setAttribute("aria-selected", "true")
+    await Promise.resolve()
+    list.dispatchEvent(new WheelEvent("wheel", { deltaX: 40 }))
+    list.dispatchEvent(new WheelEvent("wheel", { deltaY: 40, shiftKey: true }))
+    vi.advanceTimersByTime(120)
+    expect(list.scrollTop).toBe(72)
+    unbind()
+  })
+
   test("a scrollend while a wheel still turns it, as in Safari, settles once the wheel stops", () => {
     vi.useFakeTimers()
     const list = render()
