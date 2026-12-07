@@ -1,4 +1,4 @@
-// One set of keyboard shortcuts with one key listener, scoped to the open layers.
+// One set of keyboard shortcuts with one key listener per document, scoped to the open layers.
 import { dev, warn } from "#dev"
 import {
   activeLayers,
@@ -40,7 +40,8 @@ type ShortcutOptions = {
    * runs only while the popup is open, and keeps running while a modal is open above the page. An
    * element on the page makes it a page shortcut, which a modal pauses. An element in a persistent
    * layer, like a toast region, keeps it running over every modal. A closed popup's content that
-   * stays in the page, hidden, keeps it from running.
+   * stays in the page, hidden, keeps it from running. The shortcut hears key presses in that
+   * element's document, like an iframe's, as it is when the shortcut is registered.
    * @defaultValue undefined, a page shortcut
    */
   layer?: Element | (() => Element | null | undefined)
@@ -101,7 +102,7 @@ const claimants = new WeakMap<object, (event: KeyboardEvent) => boolean>()
 // A shortcut hears the keys of its layer element's document, like a trigger's
 // in an iframe, whose keys never reach the page's document.
 const documentOf = (layer: ShortcutOptions["layer"]) =>
-  (typeof layer === "object" && layer?.ownerDocument) || document
+  (typeof layer === "function" ? layer() : layer)?.ownerDocument ?? document
 
 const keysOf = (entry: Entry) =>
   (typeof entry.keys === "function" ? entry.keys() : entry.keys) || undefined
@@ -114,8 +115,10 @@ function normalize(keys: string) {
 }
 
 /**
- * Creates a set of keyboard shortcuts with one key listener. The page has
- * one, the shared `shortcuts`, which components and apps register into.
+ * Creates a set of keyboard shortcuts with one key listener per document,
+ * which starts with that document's first registration and stops after its
+ * last. The page has one set, the shared `shortcuts`, which components and
+ * apps register into.
  */
 function createShortcuts() {
   const entries: Entry[] = []

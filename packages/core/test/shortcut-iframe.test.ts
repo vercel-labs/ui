@@ -72,3 +72,28 @@ test("in an iframe, Escape closes a popup opened there before a shortcut that li
   expect(shortcut).toHaveBeenCalledOnce()
   shortcuts.destroy()
 })
+
+test("an iframe's key listener stays while one of its shortcuts is left, and goes with the last", () => {
+  const frame = document.body.appendChild(document.createElement("iframe"))
+  const doc = frame.contentDocument!
+  const trigger = doc.body.appendChild(doc.createElement("button"))
+  const add = vi.spyOn(doc, "addEventListener")
+  const remove = vi.spyOn(doc, "removeEventListener")
+  const shortcuts = createShortcuts()
+  const first = vi.fn()
+  const second = vi.fn()
+  const offFirst = shortcuts.register("k", first, { layer: trigger })
+  const offSecond = shortcuts.register("j", second, { layer: () => trigger })
+  expect(add.mock.calls.filter(([type]) => type === "keydown")).toHaveLength(1)
+  offFirst()
+  expect(remove).not.toHaveBeenCalled()
+  press(trigger, "j")
+  expect(second).toHaveBeenCalledOnce()
+  offSecond()
+  expect(remove.mock.calls.filter(([type]) => type === "keydown")).toHaveLength(
+    1
+  )
+  press(trigger, "j")
+  expect(second).toHaveBeenCalledOnce()
+  shortcuts.destroy()
+})
