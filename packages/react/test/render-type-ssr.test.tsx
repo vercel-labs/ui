@@ -1,0 +1,35 @@
+// @vitest-environment node
+import { renderToString } from "react-dom/server"
+import { expect, test } from "vitest"
+import { Button } from "../src/button"
+import { Popover, PopoverContent, PopoverTrigger } from "../src/popover"
+
+test("a button rendered as a link has no type on the server", () => {
+  const html = renderToString(<Button render={<a href="/docs" />}>Docs</Button>)
+  expect(html).toContain('<a href="/docs"')
+  expect(html).not.toContain("type=")
+})
+
+test("a trigger rendered as a link has no type on the server", () => {
+  const html = renderToString(
+    <Popover>
+      <PopoverTrigger render={<a href="#profile" />}>Profile</PopoverTrigger>
+      <PopoverContent>Edit profile</PopoverContent>
+    </Popover>
+  )
+  expect(html).toContain('<a href="#profile"')
+  expect(html).not.toContain("type=")
+})
+
+test("a button element keeps its type, and an element keeps the type it sets", () => {
+  const html = renderToString(
+    <>
+      <Button render={<button />}>Save</Button>
+      <Button render={<a href="/feed.xml" type="application/rss+xml" />}>
+        Feed
+      </Button>
+    </>
+  )
+  expect(html).toContain('type="button"')
+  expect(html).toContain('type="application/rss+xml"')
+})
