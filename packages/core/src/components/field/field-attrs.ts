@@ -166,7 +166,11 @@ function bindFoundControl(
       {
         id: control.id,
         describedBy,
-        label: control.getAttribute("aria-label") ?? undefined,
+        // A thumb's `aria-label` tells a range's thumbs apart, so a single
+        // thumb still takes the field's label.
+        label: control.matches('[data-slot="slider-thumb-input"]')
+          ? undefined
+          : (control.getAttribute("aria-label") ?? undefined),
       },
       fieldControlId(api.id)
     )
