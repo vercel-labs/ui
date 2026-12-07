@@ -66,7 +66,10 @@ test("setValue with a number as text still sets that number on a list that doesn
   expect(instance.get().value).toBe(2)
 })
 
-test("text that is one item's value and another item's label is refused", async () => {
+const warning =
+  /^"2" is the value of "Website", which this step chose, and the label of the item with value 3\.$/
+
+test("text that is one item's value and another item's label takes the value, with a warning", async () => {
   const instance = mountSelect([
     { value: "2", label: "Website" },
     { value: "3", label: "2" },
@@ -74,13 +77,12 @@ test("text that is one item's value and another item's label is refused", async 
   const outcome = await createAgent().act({
     steps: [{ ref: "Project", action: "setValue", args: ["2"] }],
   })
-  expect(outcome.error?.message).toMatch(
-    /^"2" names 2 items in Project \(c\d+\): 2 by its value and 3 by its label\. Use "Website" or 3\.$/
-  )
-  expect(instance.get().value).toBe(null)
+  expect(outcome.ok).toBe(true)
+  expect(outcome.steps[0].warning).toMatch(warning)
+  expect(instance.get().value).toBe("2")
 })
 
-test("a number as text that is one item's value and another item's label is refused too", async () => {
+test("a number as text that is one item's value and another item's label takes the value, with a warning", async () => {
   const instance = mountSelect([
     { value: 2, label: "Website" },
     { value: 3, label: "2" },
@@ -88,8 +90,43 @@ test("a number as text that is one item's value and another item's label is refu
   const outcome = await createAgent().act({
     steps: [{ ref: "Project", action: "setValue", args: ["2"] }],
   })
-  expect(outcome.error?.message).toMatch(/^"2" names 2 items in Project/)
-  expect(instance.get().value).toBe(null)
+  expect(outcome.ok).toBe(true)
+  expect(outcome.steps[0].warning).toMatch(warning)
+  expect(instance.get().value).toBe(2)
+})
+
+test("a number the agent sends is a value, with no warning", async () => {
+  const instance = mountSelect([
+    { value: "2", label: "Website" },
+    { value: "3", label: "2" },
+  ])
+  const outcome = await createAgent().act({
+    steps: [{ ref: "Project", action: "setValue", args: [2] }],
+  })
+  expect(outcome.ok).toBe(true)
+  expect(outcome.steps[0].warning).toBeUndefined()
+  expect(instance.get().value).toBe("2")
+})
+
+test("each value in a list that is another item's label takes the value, with a warning", async () => {
+  const instance = select({
+    id: "projects",
+    multiple: true,
+    items: [
+      { value: "2", label: "Website" },
+      { value: "3", label: "2" },
+    ],
+    defaultValue: [],
+  })
+  const el = document.body.appendChild(document.createElement("button"))
+  el.setAttribute("aria-label", "Projects")
+  cleanups.push(bind(instance.part("trigger"), el), () => instance.destroy())
+  const outcome = await createAgent().act({
+    steps: [{ ref: "Projects", action: "setValue", args: [["2"]] }],
+  })
+  expect(outcome.ok).toBe(true)
+  expect(outcome.steps[0].warning).toMatch(warning)
+  expect(instance.get().value).toEqual(["2"])
 })
 
 test("a number as text whose item has it as its label too stays a number", async () => {

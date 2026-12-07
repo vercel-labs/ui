@@ -2443,8 +2443,26 @@ function createAgent(
     }
     const { actions, disabled, items } = describe(entry, instance, parts)
     // Whether the first argument is already an item's value, like the tab a
-    // label named or the command highlighted, so no label lookup applies.
+    // label named, the command highlighted or a number the agent sent.
     let isItemValue = false
+    // Text that is one item's value and another item's label takes the value,
+    // and the step says so.
+    const warnings: string[] = []
+    const warnIfLabel = (
+      text: unknown,
+      chosen: { value: string; label: string },
+      items: { value: string; label: string }[] | undefined
+    ) => {
+      const other = items?.find(
+        (item) =>
+          item.value !== chosen.value && fold(item.label) === fold(String(text))
+      )
+      if (other) {
+        warnings.push(
+          `"${text}" is the value of ${JSON.stringify(chosen.label)}, which this step chose, and the label of the item with value ${other.value}.`
+        )
+      }
+    }
     // A step that names a section or tab and no value means that one, like
     // { ref: "Email", action: "open" }, and so does a press with its label.
     if (entry.agent?.reveals) {
@@ -2629,6 +2647,7 @@ function createAgent(
         !numbered(entry, instance)
       ) {
         args = [String(args[0]), ...args.slice(1)]
+        isItemValue = true
       }
       // A person types only text into a field, and no more than its `maxLength`.
       if (action === "setValue" && textFields.has(entry.component)) {
@@ -2657,14 +2676,20 @@ function createAgent(
           .trim()
           .replace(/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?/i, "")
         // A list whose values are numbers, like a select of project ids, leaves
-        // other text to the label lookup below. On any list, so does text that
-        // labels an item other than the number's.
-        const text = fold(args[0])
+        // other text to the label lookup below. On any list, so does an item's
+        // label when no item has the number as its value.
+        const valued = items?.find((item) => item.value === String(number))
+        const labelled = items?.some(
+          (item) =>
+            fold(item.label) === fold(String(args[0])) &&
+            item.value !== String(number)
+        )
         const byLabel =
           (opens && (Number.isNaN(number) || rest.trim())) ||
-          items?.some(
-            (item) => fold(item.label) === text && item.value !== String(number)
-          )
+          (labelled && !valued)
+        if (!byLabel && valued) {
+          warnIfLabel(args[0], valued, items)
+        }
         if (!byLabel && (Number.isNaN(number) || /^[\s,.']*\d/.test(rest))) {
           throw new Error(`${entry.component} ${entry.ref} takes a number.`)
         }
@@ -2818,13 +2843,8 @@ function createAgent(
               ? data
               : unnamed(entry, renderedItems(bound(instance)))
         const keyed = items.find((item) => item.value === args[0])
-        const labelled = items.find(
-          (item) => item !== keyed && fold(item.label) === label
-        )
-        if (keyed && labelled && !isItemValue && action !== "setQuery") {
-          throw new Error(
-            `"${args[0]}" names 2 items in ${entry.label ?? entry.component} (${entry.ref}): ${keyed.value} by its value and ${labelled.value} by its label. Use "${keyed.label}" or ${labelled.value}.`
-          )
+        if (keyed && !isItemValue && action !== "setQuery") {
+          warnIfLabel(args[0], keyed, items)
         }
         if (keyed && action === "setValue") {
           args = [own(keyed), ...args.slice(1)]
@@ -2909,6 +2929,7 @@ function createAgent(
           }
           const keyed = items.find((item) => item.value === value)
           if (keyed) {
+            warnIfLabel(value, keyed, items)
             return own(keyed)
           }
           const found = items.filter((item) => fold(item.label) === fold(value))
@@ -3418,9 +3439,14 @@ function createAgent(
         return {
           ref: entry.ref,
           result: `${entry.label ?? entry.component} (${entry.ref}) is already ${held}, so nothing changed.`,
+          warning: warnings.join(" ") || undefined,
         }
       }
-      return { ref: entry.ref, result: result ?? null }
+      return {
+        ref: entry.ref,
+        result: result ?? null,
+        warning: warnings.join(" ") || undefined,
+      }
     }
     const pressed = press.opened
       ? `${press.pressed}, after opening ${entry.ref}`
@@ -3543,6 +3569,7 @@ function createAgent(
       step: number
       ref: string
       result?: unknown
+      warning?: string
       changes?: AgentChange[]
       gone?: string[]
     }[] = []
@@ -3567,7 +3594,7 @@ function createAgent(
       try {
         const prior = capture()
         let found: ReturnType<typeof capture> | undefined
-        const { ref, result } = await perform(
+        const { ref, result, warning } = await perform(
           step.ref,
           step.action,
           step.args ?? [],
@@ -3580,6 +3607,7 @@ function createAgent(
           step: index,
           ref,
           ...(result !== null && result !== true && { result }),
+          ...(warning && { warning }),
           ...(changes.length && { changes }),
           ...(gone.length && { gone }),
         })
