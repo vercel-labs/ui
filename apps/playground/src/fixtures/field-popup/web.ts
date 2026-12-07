@@ -5,8 +5,6 @@ async function mount(root: HTMLElement) {
   await Promise.all([
     import("@ui-sdk/web/field"),
     import("@ui-sdk/web/combobox"),
-    import("@ui-sdk/web/command"),
-    import("@ui-sdk/web/popover"),
   ])
   const { presentation } = presentationOption()
   root.innerHTML = `
@@ -27,24 +25,6 @@ async function mount(root: HTMLElement) {
           </ui-combobox-content>
         </ui-combobox>
         <ui-field-description>${f.project.description}</ui-field-description>
-      </ui-field>
-      <ui-field>
-        <ui-field-label>${f.assignee.label}</ui-field-label>
-        <ui-popover>
-          <ui-popover-trigger><button>${f.assignee.trigger}</button></ui-popover-trigger>
-          <ui-popover-content class="popup">
-            <ui-command>
-              <ui-command-input><input class="input" aria-label="${f.assignee.search}" /></ui-command-input>
-              <ui-command-list>${f.assignee.items
-                .map(
-                  (item) =>
-                    `<ui-command-item class="item" value="${item.value}">${item.label}</ui-command-item>`
-                )
-                .join("")}</ui-command-list>
-            </ui-command>
-          </ui-popover-content>
-        </ui-popover>
-        <ui-field-description>${f.assignee.description}</ui-field-description>
       </ui-field>
     </div>`
   if (presentation) {

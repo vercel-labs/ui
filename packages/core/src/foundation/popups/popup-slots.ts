@@ -4,7 +4,6 @@
 // the api `createPopup` returns, so they take no preset of their own.
 import { dev } from "#dev"
 import { checkName } from "#name-check"
-import { closeToFields } from "../forms/field-root"
 import { flagWhileBound, later, settleFlag } from "../kernel/bound-keys"
 import { openAttrs } from "../kernel/attrs"
 import { onProps } from "../kernel/part"
@@ -309,15 +308,7 @@ function popupContent<State extends PopupState, Api extends PopupApi>(
       finalFocus: "string",
       keepMounted: "boolean",
     },
-    // A field around the trigger doesn't reach into the popup: an input there is its own.
-    connect(el) {
-      const unregister = registerPopupElement(el)
-      const release = closeToFields(el)
-      return () => {
-        unregister()
-        release()
-      }
-    },
+    connect: registerPopupElement,
     role: (state, { api }) => api.internal.role,
     roles: ["dialog", "alertdialog", "menu", "tooltip"],
     // Only Tab: a menu built on these parts brings its own arrow keys.
@@ -360,11 +351,9 @@ function popupContent<State extends PopupState, Api extends PopupApi>(
       const observer = new MutationObserver(name)
       observer.observe(el, { attributeFilter: ["aria-label"] })
       const unbind = bindPopupContent(el, part.api.internal, part.key, part)
-      const release = closeToFields(el)
       return () => {
         observer.disconnect()
         unbind?.()
-        release()
       }
     },
   })

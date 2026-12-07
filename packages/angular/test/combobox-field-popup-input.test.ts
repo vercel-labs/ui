@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { Component } from "@angular/core"
-import { expect, test } from "vitest"
+import { expect, test, vi } from "vitest"
 import {
   Combobox,
   ComboboxContent,
@@ -73,7 +73,9 @@ class InlineInput {}
 
 async function parts(component: typeof PopupInput | typeof InlineInput) {
   const { host, settle } = await mount(component)
-  await new Promise((resolve) => setTimeout(resolve, 20))
+  await vi.waitFor(() =>
+    expect(host.querySelector('[data-slot="combobox-item"]')).not.toBeNull()
+  )
   await settle()
   return {
     input: host.querySelector('input[role="combobox"]')!,

@@ -6,14 +6,7 @@ import {
   ComboboxList,
   ComboboxTrigger,
 } from "@ui-sdk/react/combobox"
-import {
-  Command,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@ui-sdk/react/command"
 import { Field, FieldDescription, FieldLabel } from "@ui-sdk/react/field"
-import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover"
 import * as React from "react"
 import { createRoot } from "react-dom/client"
 import { fieldPopupFixture as f } from "tests/fixtures/field.ts"
@@ -43,29 +36,6 @@ function Fixture() {
           </ComboboxContent>
         </Combobox>
         <FieldDescription>{f.project.description}</FieldDescription>
-      </Field>
-      <Field>
-        <FieldLabel>{f.assignee.label}</FieldLabel>
-        <Popover>
-          <PopoverTrigger>{f.assignee.trigger}</PopoverTrigger>
-          <PopoverContent className="popup">
-            <Command>
-              <CommandInput className="input" aria-label={f.assignee.search} />
-              <CommandList>
-                {f.assignee.items.map((item) => (
-                  <CommandItem
-                    key={item.value}
-                    className="item"
-                    value={item.value}
-                  >
-                    {item.label}
-                  </CommandItem>
-                ))}
-              </CommandList>
-            </Command>
-          </PopoverContent>
-        </Popover>
-        <FieldDescription>{f.assignee.description}</FieldDescription>
       </Field>
     </div>
   )

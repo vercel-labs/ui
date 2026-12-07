@@ -3,6 +3,7 @@ import { dev } from "#dev"
 import { announcePending, isPromise } from "../../foundation/kernel/action"
 import { elements } from "../../foundation/kernel/elements"
 import { isRTL } from "../../foundation/platform/env"
+import { placeOf } from "../../foundation/platform/platform"
 import type {
   ComboboxArrowState,
   ComboboxChipProps,
@@ -327,8 +328,16 @@ const comboboxSlots = (slot: SlotFactory<ComboboxState, ComboboxApi>) => ({
         inline = bound && !el.closest('[data-slot="combobox-content"]')
         if (inline) {
           draft.inlineInput = true
+        }
+        if (!bound) {
+          return
+        }
+        // A web component's input a sheet moved into the header before it bound
+        // left its place behind, which says where it was authored.
+        const authored = placeOf(el)?.parentElement ?? el
+        if (!authored.closest('[data-slot="combobox-content"]')) {
           besideTrigger.add(store)
-        } else if (bound && !el.closest('[data-slot="combobox-header"]')) {
+        } else if (!authored.closest('[data-slot="combobox-header"]')) {
           besideTrigger.delete(store)
         }
       })

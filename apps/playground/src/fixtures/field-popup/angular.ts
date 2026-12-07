@@ -7,18 +7,7 @@ import {
   ComboboxList,
   ComboboxTrigger,
 } from "@ui-sdk/angular/combobox"
-import {
-  Command,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@ui-sdk/angular/command"
 import { Field, FieldDescription, FieldLabel } from "@ui-sdk/angular/field"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@ui-sdk/angular/popover"
 import { fieldPopupFixture } from "../../../../../tests/fixtures/field"
 import { presentationOption } from "../../../../../tests/fixtures/presentation"
 import { mountAngular } from "../../angular-mount"
@@ -31,16 +20,9 @@ import { mountAngular } from "../../angular-mount"
     ComboboxItem,
     ComboboxList,
     ComboboxTrigger,
-    Command,
-    CommandInput,
-    CommandItem,
-    CommandList,
     Field,
     FieldDescription,
     FieldLabel,
-    Popover,
-    PopoverContent,
-    PopoverTrigger,
   ],
   template: `
     <div class="fixture">
@@ -63,29 +45,6 @@ import { mountAngular } from "../../angular-mount"
           </div>
         </ng-container>
         <p uiFieldDescription>{{ f.project.description }}</p>
-      </div>
-      <div uiField>
-        <label uiFieldLabel>{{ f.assignee.label }}</label>
-        <ng-container uiPopover>
-          <button uiPopoverTrigger>{{ f.assignee.trigger }}</button>
-          <div *uiPopoverContent class="popup">
-            <div uiCommand>
-              <input
-                uiCommandInput
-                class="input"
-                [attr.aria-label]="f.assignee.search"
-              />
-              <div uiCommandList>
-                @for (item of f.assignee.items; track item.value) {
-                  <div uiCommandItem class="item" [value]="item.value">
-                    {{ item.label }}
-                  </div>
-                }
-              </div>
-            </div>
-          </div>
-        </ng-container>
-        <p uiFieldDescription>{{ f.assignee.description }}</p>
       </div>
     </div>
   `,
