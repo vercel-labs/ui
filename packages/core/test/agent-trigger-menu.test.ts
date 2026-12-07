@@ -72,3 +72,79 @@ test("choose while the menu is kept closed over a match chooses nothing", () => 
   expect(field.value).toBe("/")
   expect(onSelect).not.toHaveBeenCalled()
 })
+
+async function chooseModel() {
+  const onSelect = vi.fn()
+  const instance = triggerMenu({
+    id: "commands",
+    triggers: [
+      {
+        char: "/",
+        boundary: "start",
+        items: [
+          {
+            value: "model",
+            label: "model",
+            arguments: [
+              {
+                name: "name",
+                required: true,
+                items: [
+                  { value: "wipe", label: "wipe" },
+                  { value: "fast", label: "fast" },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    onSelect,
+  })
+  const field = document.body.appendChild(document.createElement("textarea"))
+  field.setAttribute("aria-label", "Message")
+  cleanups.push(bind(instance.part("input"), field), () => instance.destroy())
+  const agent = createAgent()
+  const outcome = await agent.act({
+    steps: [
+      { ref: "Message", action: "open" },
+      { ref: "Message", action: "choose", args: ["model"] },
+    ],
+  })
+  expect(outcome.ok).toBe(true)
+  for (const value of ["wipe", "fast"]) {
+    const el = document.body.appendChild(document.createElement("div"))
+    if (value === "wipe") {
+      el.setAttribute("data-agent-confirm", "Erases the workspace.")
+    }
+    cleanups.push(bind(instance.part("item", { value }), el))
+  }
+  instance.api.internal.listbox.highlight("wipe")
+  return { agent, field, onSelect, instance }
+}
+
+test("choose commits the argument it names, not the highlighted one", async () => {
+  const { agent, field, onSelect, instance } = await chooseModel()
+  expect(instance.get().highlighted).toBe("wipe")
+  const outcome = await agent.act({
+    steps: [{ ref: "Message", action: "choose", args: ["fast"] }],
+  })
+  expect(outcome.ok).toBe(true)
+  expect(field.value).toBe("/model fast ")
+  expect(onSelect).toHaveBeenCalledTimes(1)
+  expect(onSelect).toHaveBeenCalledWith(
+    "model",
+    expect.objectContaining({ arguments: { name: "fast" } })
+  )
+})
+
+test("choosing a marked argument needs a person", async () => {
+  const { agent, onSelect } = await chooseModel()
+  const outcome = await agent.act({
+    steps: [{ ref: "Message", action: "choose", args: ["wipe"] }],
+  })
+  expect(outcome.error?.message).toMatch(
+    /^Needs a person: "Erases the workspace\."/
+  )
+  expect(onSelect).not.toHaveBeenCalled()
+})
