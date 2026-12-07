@@ -109,7 +109,7 @@ describe("choosing", () => {
     api.internal.choose("invite")
     api.internal.listbox.highlight("alice")
     api.internal.choose("alan")
-    expect(editor.text).toBe("/invite Alan ")
+    expect(editor.text).toBe("/invite alan ")
     expect(onSelect).toHaveBeenCalledTimes(1)
     expect(onSelect).toHaveBeenCalledWith(
       "invite",
