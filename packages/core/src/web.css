@@ -16,7 +16,7 @@
       oklch(0.552 0.224 25.5),
       oklch(0.712 0.181 22.8)
     );
-    --ui-ring: light-dark(oklch(0.913 0 0), oklch(0.333 0 0));
+    --ui-ring: light-dark(oklch(0.55 0 0), oklch(0.62 0 0));
     --ui-ring-border: light-dark(oklch(0.55 0 0), oklch(0.62 0 0));
     --ui-overlay: light-dark(oklch(1 0 0 / 0.7), oklch(0 0 0 / 0.7));
     --ui-shadow:
@@ -1031,6 +1031,12 @@
 
     &[data-highlighted] {
       background: var(--ui-muted);
+    }
+
+    /* The fill alone is too faint to show the current item. An open submenu's trigger stays highlighted, so it goes without. */
+    &[data-highlighted]:not([data-open]) {
+      outline: 2px solid var(--ui-ring);
+      outline-offset: -2px;
     }
 
     &[data-disabled] {
