@@ -2652,8 +2652,12 @@ function createAgent(
           .trim()
           .replace(/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?/i, "")
         // A list whose values are numbers, like a select of project ids, leaves
-        // other text to the label lookup below.
-        const byLabel = opens && (Number.isNaN(number) || rest.trim())
+        // other text, and text an item's label is, to the label lookup below.
+        const byLabel =
+          (opens || !!items?.length) &&
+          (Number.isNaN(number) ||
+            rest.trim() ||
+            items?.some((item) => fold(item.label) === fold(args[0] as string)))
         if (!byLabel && (Number.isNaN(number) || /^[\s,.']*\d/.test(rest))) {
           throw new Error(`${entry.component} ${entry.ref} takes a number.`)
         }
@@ -2807,6 +2811,14 @@ function createAgent(
               ? data
               : unnamed(entry, renderedItems(bound(instance)))
         const keyed = items.find((item) => item.value === args[0])
+        const labelled = items.find(
+          (item) => item !== keyed && fold(item.label) === label
+        )
+        if (keyed && labelled) {
+          throw new Error(
+            `"${args[0]}" names 2 items in ${entry.label ?? entry.component} (${entry.ref}): ${keyed.value} by its value and ${labelled.value} by its label. Use "${keyed.label}" or ${labelled.value}.`
+          )
+        }
         if (keyed && action === "setValue") {
           args = [own(keyed), ...args.slice(1)]
         } else if (!keyed) {
