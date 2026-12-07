@@ -15,6 +15,7 @@ import {
   Suspense,
   type App,
 } from "vue"
+import { definePrimitive } from "@ui-sdk/core"
 import { createAgent } from "@ui-sdk/core/agent"
 import { Command, CommandGroup, CommandItem, CommandList } from "../src/command"
 import {
@@ -24,6 +25,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "../src/dialog"
+import { createParts } from "../src/primitive"
 import { Tabs, TabsList, TabsTab } from "../src/tabs"
 
 Element.prototype.getAnimations ??= () => []
@@ -279,4 +281,38 @@ test("a trigger given another controller opens that controller's dialog and lets
   await wait()
   expect(second.isOpen()).toBe(true)
   expect(first.isOpen()).toBe(false)
+})
+
+const binds: string[] = []
+const probe = definePrimitive({
+  name: "probe",
+  options: {},
+  state: () => ({}),
+  api: () => ({}),
+  slots: (slot) => ({
+    root: slot({
+      bind: (el) => void binds.push(`root ${el.isConnected}`),
+    }),
+    item: slot({
+      bind: (el) => void binds.push(`item ${el.isConnected}`),
+    }),
+  }),
+})
+const Probe = createParts(probe, { root: "div", item: "span" })
+
+test("every part binds once its element is in the page", async () => {
+  binds.length = 0
+  const shown = ref(false)
+  mount(() => [
+    h(Probe.Root, null, () => h(Probe.Item, null, () => "Item")),
+    shown.value
+      ? h("section", [
+          h(Probe.Root, null, () => h(Probe.Item, null, () => "Item")),
+        ])
+      : null,
+  ])
+  expect(binds.toSorted()).toEqual(["item true", "root true"])
+  shown.value = true
+  await nextTick()
+  expect(binds.slice(2).toSorted()).toEqual(["item true", "root true"])
 })

@@ -4,6 +4,7 @@ import {
   getCurrentScope,
   onActivated,
   onDeactivated,
+  queuePostFlushCb,
   shallowRef,
   watch,
   type ComponentInternalInstance,
@@ -170,8 +171,12 @@ function useBindings() {
       // the effects Vue holds back until the branch shows.
       if (suspense?.pendingBranch) {
         suspense.effects.push(() => bound.get(ref) === el && ref(el))
-      } else {
+      } else if (el.isConnected) {
         ref(el)
+      } else {
+        // Vue calls refs before it inserts the new subtree, so a part below
+        // its first element binds once Vue's flush has put it in the page.
+        queuePostFlushCb(() => !isReleased && bound.get(ref) === el && ref(el))
       }
     }
     own.set(ref, wrapped)
