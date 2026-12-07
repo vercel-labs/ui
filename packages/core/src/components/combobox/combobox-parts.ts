@@ -135,6 +135,7 @@ const unreadByItems = {
   listed: [],
   labeled: [],
   inlineInput: [],
+  inputBesideTrigger: [],
   multiple: [],
   maxSelected: [],
   disabled: [],
@@ -211,13 +212,6 @@ const listContent = /* @__PURE__ */ listContentPart<
   ComboboxState,
   ComboboxApi
 >()
-
-// Comboboxes whose input sits beside the trigger. A sheet moves it into the
-// content's header while it's open, and it stays the field's control there,
-// unlike an input authored in the content, which a sheet moves there too.
-const besideTrigger = /* @__PURE__ */ new WeakSet<object>()
-// `besideTrigger` isn't state, so the input tells the trigger when it changes.
-const triggerSyncs = /* @__PURE__ */ new WeakMap<object, () => void>()
 
 const both = (one: () => void, other: () => void) => () => {
   one()
@@ -339,17 +333,20 @@ const comboboxSlots = (slot: SlotFactory<ComboboxState, ComboboxApi>) => ({
         // left its place behind, which says where it was authored.
         const authored = placeOf(el)?.parentElement ?? el
         if (!authored.closest('[data-slot="combobox-content"]')) {
-          besideTrigger.add(store)
+          draft.inputBesideTrigger = true
         } else if (!authored.closest('[data-slot="combobox-header"]')) {
-          besideTrigger.delete(store)
+          draft.inputBesideTrigger = false
         }
-        triggerSyncs.get(store)?.()
       })
       const offInline = () => {
         bound = false
         later(store, (draft) => {
           if (inline) {
             draft.inlineInput = false
+          }
+          // A framework moving the input into a sheet's header binds it again there.
+          if (!api.internal.inputElement()) {
+            draft.inputBesideTrigger = false
           }
         })
       }
@@ -393,7 +390,7 @@ const comboboxSlots = (slot: SlotFactory<ComboboxState, ComboboxApi>) => ({
         closeToFields(
           el,
           (control) =>
-            besideTrigger.has(part.store) &&
+            part.store.get().inputBesideTrigger &&
             !!control.closest('[data-slot="combobox-header"]')
         )
       ),
@@ -510,8 +507,7 @@ const comboboxTrigger = /* @__PURE__ */ (() => ({
       bind(el, { store }) {
         bindPageLocale(el, (pageLocale) => store.set({ pageLocale }))
         // A field around the combobox takes the trigger as its control unless the
-        // input was authored beside it, even while a sheet holds the input in its
-        // header. The input says so a microtask after binding.
+        // input sits beside it, which the input says a microtask after binding.
         let bound = true
         let settled = false
         let release: (() => void) | undefined = closeToFields(el)
@@ -519,7 +515,7 @@ const comboboxTrigger = /* @__PURE__ */ (() => ({
           if (!bound) {
             return
           }
-          if (store.get().inlineInput || besideTrigger.has(store)) {
+          if (store.get().inputBesideTrigger) {
             release ??= closeToFields(el)
           } else if (settled) {
             release?.()
@@ -531,14 +527,10 @@ const comboboxTrigger = /* @__PURE__ */ (() => ({
           sync()
         })
         const off = store.subscribe(sync)
-        triggerSyncs.set(store, sync)
         return () => {
           bound = false
           off()
           release?.()
-          if (triggerSyncs.get(store) === sync) {
-            triggerSyncs.delete(store)
-          }
         }
       },
       press({ api, store }, event) {

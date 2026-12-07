@@ -27,12 +27,18 @@ afterEach(async () => {
   document.body.replaceChildren()
 })
 
-function Project({ inPopup }: { inPopup: boolean }) {
+function Project({
+  inPopup,
+  triggerLabel = "Project: Studio library",
+}: {
+  inPopup: boolean
+  triggerLabel?: string
+}) {
   return (
     <Field>
       <FieldLabel>Project</FieldLabel>
       <Combobox defaultOpen>
-        <ComboboxTrigger aria-label="Project: Studio library">
+        <ComboboxTrigger aria-label={triggerLabel}>
           Studio library
         </ComboboxTrigger>
         {!inPopup && <ComboboxInput />}
@@ -48,10 +54,12 @@ function Project({ inPopup }: { inPopup: boolean }) {
   )
 }
 
-async function mount(inPopup: boolean) {
+async function mount(inPopup: boolean, triggerLabel?: string) {
   const container = document.body.appendChild(document.createElement("div"))
   root = createRoot(container)
-  await React.act(async () => root!.render(<Project inPopup={inPopup} />))
+  await React.act(async () =>
+    root!.render(<Project inPopup={inPopup} triggerLabel={triggerLabel} />)
+  )
   await React.act(async () => new Promise((resolve) => setTimeout(resolve, 10)))
   return container
 }
@@ -89,16 +97,33 @@ test("an input beside the trigger is the Field's control", async () => {
   expect(label.getAttribute("for")).toBe(input.id)
 })
 
+function nameOf(el: Element) {
+  const ids = el.getAttribute("aria-labelledby")
+  return ids
+    ? ids
+        .split(" ")
+        .map((id) => document.getElementById(id)?.textContent)
+        .join(" ")
+    : el.getAttribute("aria-label")
+}
+
 test("the trigger is the Field's control when the input is in the popup", async () => {
-  const container = await mount(true)
+  const container = await mount(true, "")
   const trigger = container.querySelector('[data-slot="combobox-trigger"]')!
-  const label = container.querySelector('[data-slot="field-label"]')!
   const description = container.querySelector(
     '[data-slot="field-description"]'
   )!
-  expect(trigger.getAttribute("aria-labelledby")?.split(" ")).toContain(
-    label.id
-  )
+  expect(nameOf(trigger)).toBe("Project Studio library")
+  expect(trigger.getAttribute("aria-describedby")).toBe(description.id)
+})
+
+test("the trigger's own aria-label names it in place of the Field's label", async () => {
+  const container = await mount(true)
+  const trigger = container.querySelector('[data-slot="combobox-trigger"]')!
+  const description = container.querySelector(
+    '[data-slot="field-description"]'
+  )!
+  expect(nameOf(trigger)).toBe("Project: Studio library")
   expect(trigger.getAttribute("aria-describedby")).toBe(description.id)
 })
 

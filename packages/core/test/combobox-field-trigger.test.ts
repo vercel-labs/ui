@@ -76,6 +76,9 @@ test("a field takes the trigger as its control when the input is in the popup", 
   expect(trigger.getAttribute("aria-describedby")).toBe(description.id)
   expect(trigger.getAttribute("aria-invalid")).toBe("true")
   await view.click(label)
+  expect(document.activeElement).toBe(trigger)
+  expect(view.state.open).toBe(false)
+  await view.click(trigger)
   expect(view.state.open).toBe(true)
   const input = view.part("input")!
   expect(input.hasAttribute("aria-labelledby")).toBe(false)
@@ -85,6 +88,16 @@ test("a field takes the trigger as its control when the input is in the popup", 
   expect(trigger.getAttribute("aria-labelledby")?.split(" ")).toContain(
     label.id
   )
+})
+
+test("the trigger's own aria-label names it in place of the field's label", async () => {
+  const { view, description } = await project(
+    `<trigger aria-label="Project: Studio library">Studio library</trigger><content><input aria-label="Search projects" />${items}</content>`
+  )
+  const trigger = view.part("trigger")!
+  expect(trigger.getAttribute("aria-label")).toBe("Project: Studio library")
+  expect(trigger.hasAttribute("aria-labelledby")).toBe(false)
+  expect(trigger.getAttribute("aria-describedby")).toBe(description.id)
 })
 
 test("a field takes the input, not the trigger, when the input sits beside it", async () => {

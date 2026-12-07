@@ -21,12 +21,16 @@ afterEach(() => document.body.replaceChildren())
 const inline = `<ui-combobox-input><input /></ui-combobox-input>`
 const search = `<ui-combobox-input><input aria-label="Search projects" /></ui-combobox-input>`
 
-function project(inPopup: boolean, open: boolean) {
+function project(
+  inPopup: boolean,
+  open: boolean,
+  triggerLabel = "Project: Studio library"
+) {
   document.body.innerHTML = `
     <ui-field>
       <ui-field-label>Project</ui-field-label>
       <ui-combobox${open ? " default-open" : ""}>
-        <ui-combobox-trigger><button aria-label="Project: Studio library">Studio library</button></ui-combobox-trigger>
+        <ui-combobox-trigger><button${triggerLabel ? ` aria-label="${triggerLabel}"` : ""}>Studio library</button></ui-combobox-trigger>
         ${inPopup ? "" : inline}
         <ui-combobox-content>
           ${inPopup ? search : ""}
@@ -105,21 +109,37 @@ test("a search input in the popup keeps its own name while a sheet holds it in t
   )
 })
 
+function nameOf(el: Element) {
+  const ids = el.getAttribute("aria-labelledby")
+  return ids
+    ? ids
+        .split(" ")
+        .map((id) => document.getElementById(id)?.textContent)
+        .join(" ")
+    : el.getAttribute("aria-label")
+}
+
 test.each([
   ["open", true],
   ["closed", false],
 ])(
   "the trigger is the field's control when the input is in a %s popup",
   async (_, open) => {
-    const { label, description } = project(true, open)
+    const { description } = project(true, open, "")
     await wait()
     const trigger = document.querySelector("button")!
-    expect(trigger.getAttribute("aria-labelledby")?.split(" ")).toContain(
-      label.id
-    )
+    expect(nameOf(trigger)).toBe("Project Studio library")
     expect(trigger.getAttribute("aria-describedby")).toBe(description.id)
   }
 )
+
+test("the trigger's own aria-label names it in place of the field's label", async () => {
+  const { description } = project(true, false)
+  await wait()
+  const trigger = document.querySelector("button")!
+  expect(nameOf(trigger)).toBe("Project: Studio library")
+  expect(trigger.getAttribute("aria-describedby")).toBe(description.id)
+})
 
 test("the trigger isn't the field's control beside an input", async () => {
   project(false, true)
