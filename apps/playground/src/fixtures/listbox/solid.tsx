@@ -74,19 +74,14 @@ function Items(props: {
 // A root that comes through a wrapper spreading omit() beside a prop of its
 // own, with ?wrapped-root.
 function WrappedListbox(props: ListboxProps<string>) {
-  return (
-    <Listbox<string>
-      {...omit(props, "onValueChange")}
-      onValueChange={(value, details) => props.onValueChange?.(value, details)}
-    />
-  )
+  return <Listbox<string> {...omit(props, "class")} class="listbox" />
 }
 
 function WrappedRoot() {
   return (
     <div class="fixture">
       <button>Before</button>
-      <WrappedListbox class="listbox" aria-label={f.label} name={f.name}>
+      <WrappedListbox aria-label={f.label} name={f.name}>
         <Items grouped={false} long={false} list={f.items} />
       </WrappedListbox>
       <button>After</button>
