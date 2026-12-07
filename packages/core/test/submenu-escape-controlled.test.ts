@@ -9,7 +9,7 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-function openTree() {
+function openTree(subOptions: Record<string, unknown> = { open: true }) {
   const reasons: string[] = []
   const root = mount(
     menu,
@@ -20,7 +20,7 @@ function openTree() {
     menu,
     {
       parent: root.api,
-      open: true,
+      ...subOptions,
       onOpenChange: (open: boolean, details: { reason: string }) => {
         reasons.push(`${open} ${details.reason}`)
       },
@@ -50,4 +50,13 @@ test("Escape inside a controlled submenu that stays open lets the next Escape cl
   expect(root.state.open).toBe(true)
   await root.keys("Escape")
   expect(root.state.open).toBe(false)
+})
+
+test("Escape on a menu whose submenu refuses to be dismissed keeps asking the submenu, and both stay open", async () => {
+  const { root, sub } = openTree({ defaultOpen: true, dismissible: false })
+  sub.part("trigger")!.focus()
+  await root.keys("Escape")
+  await root.keys("Escape")
+  expect(sub.state.open).toBe(true)
+  expect(root.state.open).toBe(true)
 })

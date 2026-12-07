@@ -439,8 +439,8 @@ function menuApiBody(
   // Counts closes, so an item's Promise that settles after the menu closed
   // doesn't close it again once it's reopened.
   let session = 0
-  // Asked to close by Escape since it last opened or closed. A controlled
-  // submenu that stays open then lets its parent take the next Escape.
+  // Accepted a close by Escape and stayed open, like a controlled submenu,
+  // since it last opened or closed. Its parent then takes the next Escape.
   let escapeAsked = false
   // NaN until the pointer first moves, so the first move always counts.
   let pointerX = NaN
@@ -629,8 +629,10 @@ function menuApiBody(
   const { show } = control
 
   function hide(request: Close = {}) {
-    escapeAsked ||= request.reason === "escape-key"
-    return control.hide(request)
+    const accepted = control.hide(request)
+    escapeAsked ||=
+      accepted && request.reason === "escape-key" && store.get().open
+    return accepted
   }
 
   // check-code: allow return-type recursive, so TypeScript cannot infer it.
