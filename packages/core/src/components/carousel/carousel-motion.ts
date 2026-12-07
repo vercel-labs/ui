@@ -356,7 +356,11 @@ function createCarouselMotion(options: CarouselMotionOptions) {
 
   // A wheel along the axis catches a spring like a finger does.
   function onWheel(event: WheelEvent) {
-    if (!(options.axis().vertical ? event.deltaY : event.deltaX)) {
+    // Off macOS, Chromium sends a Shift+wheel's sideways scroll as `deltaY`.
+    const shifted = event.shiftKey && !event.deltaX
+    const sideways = shifted ? event.deltaY : event.deltaX
+    const down = shifted ? 0 : event.deltaY
+    if (!(options.axis().vertical ? down : sideways)) {
       return
     }
     wheelAt = performance.now()

@@ -17,7 +17,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-function setup() {
+function setup(vertical = false) {
   vi.useFakeTimers()
   const viewport = document.createElement("div")
   document.body.append(viewport)
@@ -26,7 +26,7 @@ function setup() {
   const motion = createCarouselMotion({
     viewport,
     content: () => undefined,
-    axis: () => ({ vertical: false, rtl: false }),
+    axis: () => ({ vertical, rtl: false }),
     positions: () => [0, 500, 1000],
     maxScroll: () => 1000,
     viewportSize: () => 500,
@@ -51,7 +51,7 @@ function springHalfway(
 ) {
   motion.moveTo(1)
   vi.advanceTimersByTime(50)
-  return viewport.scrollLeft
+  return viewport.scrollLeft + viewport.scrollTop
 }
 
 test("a sideways wheel catches a spring where it is", () => {
@@ -69,6 +69,27 @@ test("a wheel down the page over a sideways carousel leaves its spring running",
   viewport.dispatchEvent(new WheelEvent("wheel", { deltaY: 40 }))
   vi.advanceTimersByTime(50)
   expect(viewport.scrollLeft).toBeGreaterThan(before)
+})
+
+test("a Shift+wheel sent as deltaY catches a sideways carousel's spring", () => {
+  const { viewport, motion } = setup()
+  const caught = springHalfway(viewport, motion)
+  viewport.dispatchEvent(
+    new WheelEvent("wheel", { deltaY: 40, shiftKey: true })
+  )
+  vi.advanceTimersByTime(50)
+  expect(viewport.scrollLeft).toBe(caught)
+})
+
+test("a Shift+wheel sent as deltaY leaves a vertical carousel's spring running", () => {
+  const { viewport, motion } = setup(true)
+  const before = springHalfway(viewport, motion)
+  expect(before).toBeGreaterThan(0)
+  viewport.dispatchEvent(
+    new WheelEvent("wheel", { deltaY: 40, shiftKey: true })
+  )
+  vi.advanceTimersByTime(50)
+  expect(viewport.scrollTop).toBeGreaterThan(before)
 })
 
 test("a scroll that ends while wheel events still come rests once they stop", () => {
