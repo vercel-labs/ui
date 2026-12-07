@@ -1,8 +1,17 @@
+// @vitest-environment jsdom
 import { readFileSync } from "node:fs"
 import { expect, test } from "vitest"
-import { edgeRule, rangeInputRule } from "../src/components/slider/slider-edge"
-import { inputRule } from "../src/components/otp-input/otp-input-style"
-import { hiddenInputRule } from "../src/foundation/forms/form"
+import { checkbox } from "../src/components/checkbox/checkbox"
+import { checkboxGroup } from "../src/components/checkbox/checkbox-group"
+import { fileInput } from "../src/components/file-input/file-input"
+import { radioGroup } from "../src/components/radio/radio"
+import { select } from "../src/components/select/select"
+import { tokenInput } from "../src/components/token-input/token-input"
+import { attrs } from "../src/foundation/kernel/part"
+import { edgeRule } from "../src/components/slider/slider-edge"
+import { rangeInputRule } from "../src/components/slider/slider-style"
+import { otpInputRule } from "../src/components/otp-input/otp-input-style"
+import { hiddenInputRule, hiddenInputStyle } from "../src/foundation/forms/form"
 import { mirrorRule } from "../src/foundation/lists/item-icon"
 import { hiddenRule } from "../src/foundation/platform/style"
 
@@ -35,8 +44,31 @@ test("layer.css holds the rules ui-sdk adds before markup hydrates", () => {
     edgeRule,
     hiddenInputRule,
     rangeInputRule,
-    inputRule,
+    otpInputRule,
   ]) {
     expect(css).toContain(inner(rule))
+  }
+})
+
+test("every native input its inline style hides matches the layer.css rule", () => {
+  const selector = inner(hiddenInputRule).replace(/\{.*$/, "")
+  const inputs = [
+    ["input", checkboxGroup({ id: "g" }).part("group-input")],
+    ["input", fileInput({ id: "f" }).part("input")],
+    ["input", radioGroup({ id: "r" }).part("input", { value: "a" })],
+    ["textarea", tokenInput({ id: "t" }).part("form-input")],
+    ["input", checkbox({ id: "c" }).part("input")],
+    ["textarea", select({ id: "s" }).part("form-input")],
+  ] as const
+  for (const [tag, part] of inputs) {
+    const own = attrs(part)
+    expect(own.style).toBe(hiddenInputStyle)
+    const el = document.createElement(tag)
+    for (const [name, value] of Object.entries(own)) {
+      if (value !== undefined && name !== "style") {
+        el.setAttribute(name, String(value))
+      }
+    }
+    expect(el.matches(selector)).toBe(true)
   }
 })

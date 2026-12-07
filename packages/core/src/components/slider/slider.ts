@@ -27,7 +27,8 @@ import {
   valuesOf,
   type State,
 } from "./slider-api"
-import { edgeRule, rangeInputStyle } from "./slider-edge"
+import { edgeRule } from "./slider-edge"
+import { rangeInputStyle } from "./slider-style"
 import type { SliderGeneric } from "./slider-generic"
 import { boundsBetween, percentOf } from "./slider-values"
 import { selects } from "../../foundation/kernel/selects"
