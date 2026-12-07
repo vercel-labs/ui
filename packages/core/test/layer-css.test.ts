@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs"
+import path from "node:path"
 import { expect, test } from "vitest"
 import { checkbox } from "../src/components/checkbox/checkbox"
 import { checkboxGroup } from "../src/components/checkbox/checkbox-group"
@@ -15,6 +16,8 @@ import { hiddenInputRule, hiddenInputStyle } from "../src/foundation/forms/form"
 import { mirrorRule } from "../src/foundation/lists/item-icon"
 import { hiddenRule } from "../src/foundation/platform/style"
 
+const layerCss = path.resolve(import.meta.dirname, "../src/layer.css")
+
 const compact = (css: string) =>
   css
     .replace(/\/\*[\s\S]*?\*\//g, "")
@@ -28,16 +31,12 @@ const inner = (css: string) =>
   compact(css).replace(/^@layer ui-sdk\{(.*)\}$/, "$1")
 
 test("layer.css declares the layer before any rule", () => {
-  const css = compact(
-    readFileSync(new URL("../src/layer.css", import.meta.url), "utf8")
-  )
+  const css = compact(readFileSync(layerCss, "utf8"))
   expect(css.startsWith("@layer ui-sdk;")).toBe(true)
 })
 
 test("layer.css holds the rules ui-sdk adds before markup hydrates", () => {
-  const css = compact(
-    readFileSync(new URL("../src/layer.css", import.meta.url), "utf8")
-  )
+  const css = compact(readFileSync(layerCss, "utf8"))
   for (const rule of [
     hiddenRule,
     mirrorRule,
