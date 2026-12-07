@@ -6,6 +6,7 @@ import { Calendar, CalendarNext, CalendarPrevious } from "../src/calendar"
 import { Combobox, ComboboxInput, ComboboxLabel } from "../src/combobox"
 import { Field, FieldLabel } from "../src/field"
 import { Input } from "../src/input"
+import { Rating } from "../src/rating"
 
 function attribute(html: string, opening: string, name: string) {
   const tag = html.match(new RegExp(`${opening}[^>]*>`))?.[0] ?? ""
@@ -67,4 +68,16 @@ test("a control in a field is named by the label passed to it over the field's l
     "Email for a sign-in link"
   )
   expect(attribute(html, "<input", "aria-labelledby")).toBeUndefined()
+})
+
+test("a read-only rating in a field is named by the label passed to it over the field's label", () => {
+  const html = renderToString(() => (
+    <Field>
+      <FieldLabel>Guest score</FieldLabel>
+      <Rating value={4} readOnly aria-label="Rated by guests" />
+    </Field>
+  ))
+  const rating = html.match(/<[^>]*role="img"[^>]*>/)![0]
+  expect(rating).toContain('aria-label="Rated by guests"')
+  expect(rating).not.toContain("aria-labelledby")
 })

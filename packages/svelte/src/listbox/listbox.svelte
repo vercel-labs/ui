@@ -14,7 +14,7 @@ An always-visible list to choose one option from, or several with `multiple`.
     type ListboxValueChangeReason,
   } from "@ui-sdk/core/listbox"
   import { sameShape } from "../bindable.svelte"
-  import { useFieldControl } from "../field/context"
+  import { useJoinField } from "../field/context"
   import Part from "../part.svelte"
   import { provideInstance } from "../instance"
   import { readOnlyOf } from "../text-control"
@@ -99,7 +99,7 @@ An always-visible list to choose one option from, or several with `multiple`.
   } = $props()
 
   const id = $props.id()
-  const field = useFieldControl()
+  const field = useJoinField()
   const listbox = usePrimitive(listboxPrimitive, () => ({
     id,
     get value() {

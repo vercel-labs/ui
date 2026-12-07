@@ -14,7 +14,7 @@ names, its segments, and the hidden input the value submits with.
   } from "@ui-sdk/core/date-input"
   import { untrack, type Component } from "svelte"
   import { sameShape } from "../bindable.svelte"
-  import { useFieldControl } from "../field/context"
+  import { useJoinField } from "../field/context"
   import { provideInstance } from "../instance"
   import Part from "../part.svelte"
   import { readOnlyOf } from "../text-control"
@@ -55,7 +55,7 @@ names, its segments, and the hidden input the value submits with.
     } = $props()
 
   const id = $props.id()
-  const field = useFieldControl()
+  const field = useJoinField()
   const own = untrack(() => primitive)
   const handle = usePrimitive(own, () => ({
     id,

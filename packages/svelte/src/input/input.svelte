@@ -11,7 +11,7 @@ A native <input>, wired to the Field it's in.
     type InputValueChangeReason,
   } from "@ui-sdk/core/input"
   import { sameShape } from "../bindable.svelte"
-  import { useFieldControl } from "../field/context"
+  import { useJoinField } from "../field/context"
   import NativeInput from "../native-input.svelte"
   import {
     controlProps,
@@ -36,7 +36,7 @@ A native <input>, wired to the Field it's in.
   }: TextPartProps<"input", InputState> & TextControlProps = $props()
 
   const id = $props.id()
-  const field = useFieldControl()
+  const field = useJoinField()
   const input = usePrimitive(inputPrimitive, () => ({
     id,
     get value() {

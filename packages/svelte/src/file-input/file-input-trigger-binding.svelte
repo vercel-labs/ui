@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { FileInputState } from "@ui-sdk/core/file-input"
-  import { useFieldControl } from "../field/context"
+  import { useJoinField } from "../field/context"
   import Part from "../part.svelte"
   import {
     useHandlePart,
@@ -17,7 +17,7 @@
   }: PartProps<"button", FileInputState> & { owner: FileInputContext } =
     $props()
 
-  const field = useFieldControl()
+  const field = useJoinField()
   const trigger = useHandlePart(() => owner, "trigger")
   const control = field?.control(
     () => rest.id,

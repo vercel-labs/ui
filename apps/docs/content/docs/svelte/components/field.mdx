@@ -238,7 +238,7 @@ State is read lazily. A part re-renders for a change only if its render function
 
 - `name()`: the field's `name`, for a control that doesn't set its own.
 - `disabled()`: whether the field is disabled.
-- `control(id, describedBy, label)`: call it once in the script, with getters of the control's own `id`, `aria-describedby` and `aria-label`. Your description comes first, then the field's, and your `aria-label`, unless it's blank, names the control in place of the field's label. It returns a function that merges the field's attributes into the control's props: the `id`, `aria-labelledby`, `aria-describedby`, `aria-invalid`, `disabled` and the field's data attributes, and the attachment that tells the field which element is its control. The control keeps its own `data-slot`.
+- `control(id, describedBy)`: call it once in the script, with getters of the control's own `id` and `aria-describedby`. Your description comes first, then the field's. It returns a function that merges the field's attributes into the control's props: the `id`, `aria-labelledby`, `aria-describedby`, `aria-invalid`, `disabled` and the field's data attributes, and the attachment that tells the field which element is its control. The control keeps its own `data-slot`.
 
 Spread the merged props in the markup, so the control updates when the field changes, like when its label or errors appear.
 

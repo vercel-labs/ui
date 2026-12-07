@@ -53,14 +53,9 @@ function controlProps() {
   return () => props
 }
 
-/**
- * Controls inside a field take its name and disabled state, and its ids and
- * validity through `joined`, which goes to the `usePart` of the element the
- * label names. Undefined outside a field. Call it in a field initializer.
- * `props` replaces the id, description and `aria-label` read from the element.
- * @experimental
- */
-function useFieldControl(
+// `useFieldControl` for this package's controls, whose `props` also give the
+// control's own `aria-label`, which names it in place of the field's label.
+function useJoinField(
   props: () => {
     id?: string
     describedBy?: string
@@ -86,6 +81,17 @@ function useFieldControl(
   }
 }
 
+/**
+ * Controls inside a field take its name and disabled state, and its ids and
+ * validity through `joined`, which goes to the `usePart` of the element the
+ * label names. Undefined outside a field. Call it in a field initializer.
+ * `props` replaces the id and description read from the element.
+ * @experimental
+ */
+function useFieldControl(props?: () => { id?: string; describedBy?: string }) {
+  return useJoinField(props)
+}
+
 export {
   controlProps,
   FieldContext,
@@ -93,4 +99,5 @@ export {
   type FieldScope,
   FieldSetContext,
   useFieldControl,
+  useJoinField,
 }

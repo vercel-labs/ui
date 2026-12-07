@@ -8,6 +8,7 @@ import { Calendar, CalendarNext, CalendarPrevious } from "../src/calendar"
 import { Combobox, ComboboxInput, ComboboxLabel } from "../src/combobox"
 import { Field, FieldLabel } from "../src/field"
 import { Input } from "../src/input"
+import { Rating } from "../src/rating"
 
 const render = (view: () => VNodeChild) =>
   renderToString(createSSRApp(() => view()))
@@ -59,4 +60,16 @@ test("a control in a field is named by the label passed to it over the field's l
     "Email for a sign-in link"
   )
   expect(attribute(html, "<input", "aria-labelledby")).toBeUndefined()
+})
+
+test("a read-only rating in a field is named by the label passed to it over the field's label", async () => {
+  const html = await render(() =>
+    h(Field, null, () => [
+      h(FieldLabel, null, () => "Guest score"),
+      h(Rating, { value: 4, readOnly: true, "aria-label": "Rated by guests" }),
+    ])
+  )
+  const rating = html.match(/<[^>]*role="img"[^>]*>/)![0]
+  expect(rating).toContain('aria-label="Rated by guests"')
+  expect(rating).not.toContain("aria-labelledby")
 })

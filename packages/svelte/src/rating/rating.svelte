@@ -13,7 +13,7 @@ preview while a pointer moves over them. Its content renders once per star.
     type RatingValueChangeReason,
   } from "@ui-sdk/core/rating"
   import { sameShape } from "../bindable.svelte"
-  import { useFieldControl } from "../field/context"
+  import { useJoinField } from "../field/context"
   import { provideInstance } from "../instance"
   import Part from "../part.svelte"
   import { readOnlyOf } from "../text-control"
@@ -80,7 +80,7 @@ preview while a pointer moves over them. Its content renders once per star.
   } = $props()
 
   const id = $props.id()
-  const field = useFieldControl()
+  const field = useJoinField()
   const control = usePrimitive(rating, () => ({
     id,
     get value() {
