@@ -71,7 +71,7 @@ type VirtualizerOptions = {
 }
 
 // A smooth `scrollToIndex` stops aiming at its row once someone scrolls or
-// the scroll ends.
+// the scroll ends. Capturing lets a row's own key handler start one.
 const aimEnds = ["pointerdown", "keydown", "wheel", "scrollend"] as const
 
 /**
@@ -421,7 +421,7 @@ function createVirtualizer(options: VirtualizerOptions) {
       el.addEventListener("keydown", done)
       const endAim = () => (aimed = undefined)
       for (const type of aimEnds) {
-        el.addEventListener(type, endAim, { passive: true })
+        el.addEventListener(type, endAim, { capture: true, passive: true })
       }
       const onScroll = () => {
         read()
@@ -439,7 +439,7 @@ function createVirtualizer(options: VirtualizerOptions) {
         el.removeEventListener("pointerdown", done)
         el.removeEventListener("keydown", done)
         for (const type of aimEnds) {
-          el.removeEventListener(type, endAim)
+          el.removeEventListener(type, endAim, { capture: true })
         }
         box?.disconnect()
         connected = false
@@ -529,7 +529,8 @@ function createVirtualizer(options: VirtualizerOptions) {
       const smooth =
         behavior === "smooth" ||
         (behavior !== "instant" &&
-          getComputedStyle(scroller).scrollBehavior === "smooth")
+          scroller.ownerDocument.defaultView?.getComputedStyle(scroller)
+            .scrollBehavior === "smooth")
       scroller.scrollTo({
         [options.horizontal ? "left" : "top"]: target,
         behavior,

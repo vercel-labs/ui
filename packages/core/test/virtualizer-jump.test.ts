@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test } from "vitest"
+import { afterEach, expect, test, vi } from "vitest"
 import { createVirtualizer } from "../src/index"
 
 let cleanups: (() => void)[] = []
@@ -10,26 +10,34 @@ afterEach(() => {
 })
 
 // A 720px scroller whose scroll position can be set, as jsdom has no layout.
-function scroller(contentHeight: () => number) {
+function scroller(contentSize: () => number, horizontal = false) {
   const el = document.createElement("div")
-  let top = 0
+  let at = 0
+  const [client, scrollSize, position] = horizontal
+    ? ["clientWidth", "scrollWidth", "scrollLeft"]
+    : ["clientHeight", "scrollHeight", "scrollTop"]
   Object.defineProperties(el, {
-    clientHeight: { get: () => 720 },
-    clientWidth: { get: () => 300 },
-    scrollHeight: { get: () => Math.max(720, contentHeight()) },
-    scrollTop: {
-      get: () => top,
+    [client]: { get: () => 720 },
+    [scrollSize]: { get: () => Math.max(720, contentSize()) },
+    [position]: {
+      get: () => at,
       set: (value: number) => {
-        top = Math.max(0, Math.min(value, contentHeight() - 720))
+        at = Math.max(0, Math.min(value, contentSize() - 720))
       },
     },
   })
   // A smooth scroll only notes where it's headed, and the test moves it.
   el.scrollTo = ((options: ScrollToOptions) => {
-    if (options.behavior === "smooth") {
-      el.dataset.smoothTo = String(options.top)
+    const to = (horizontal ? options.left : options.top) ?? at
+    const view = el.ownerDocument.defaultView!
+    if (
+      options.behavior === "smooth" ||
+      (options.behavior !== "instant" &&
+        view.getComputedStyle(el).scrollBehavior === "smooth")
+    ) {
+      el.dataset.smoothTo = String(to)
     } else {
-      el.scrollTop = options.top ?? top
+      Object.assign(el, { [position]: to })
     }
   }) as typeof el.scrollTo
   document.body.append(el)
@@ -69,7 +77,7 @@ function renderRows(
   let next = rows.items().find(({ key }) => !rendered.has(key))
   while (next) {
     const row = document.createElement("div")
-    row.getBoundingClientRect = () => ({ height: 100, width: 300 }) as DOMRect
+    row.getBoundingClientRect = () => ({ height: 100, width: 100 }) as DOMRect
     rendered.add(next.key)
     cleanups.push(rows.measure(next.index, row))
     next = rows.items().find(({ key }) => !rendered.has(key))
@@ -191,4 +199,85 @@ test("a scrollToIndex that can't go past the end leaves a later jump a jump", ()
   scrollTo(el, 2500)
   renderRows(rows, rendered)
   expect(el.scrollTop).toBe(2500)
+})
+
+test("a smooth scrollToIndex from a row's own key handler keeps its row at the top", () => {
+  const rows = createVirtualizer({ count: () => 1000, estimate: () => 64 })
+  const el = scroller(() => rows.size())
+  cleanups.push(rows.connect(el))
+  const rendered = new Set<string>()
+  renderRows(rows, rendered)
+  const row = el.appendChild(document.createElement("div"))
+  row.addEventListener("keydown", () =>
+    rows.scrollToIndex(500, { align: "start", behavior: "smooth" })
+  )
+  row.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }))
+  const target = Number(el.dataset.smoothTo)
+  scrollTo(el, target / 2)
+  scrollTo(el, target)
+  renderRows(rows, rendered)
+  expect(topOf(rows, 500)).toBe(el.scrollTop)
+})
+
+test("a scrollToIndex the scroller's scroll-behavior makes smooth keeps its row at the top", () => {
+  const rows = createVirtualizer({ count: () => 1000, estimate: () => 64 })
+  const el = scroller(() => rows.size())
+  const view = el.ownerDocument.defaultView!
+  const computed = view.getComputedStyle.bind(view)
+  const spy = vi
+    .spyOn(view, "getComputedStyle")
+    .mockImplementation((target) =>
+      target === el
+        ? ({ scrollBehavior: "smooth" } as CSSStyleDeclaration)
+        : computed(target)
+    )
+  cleanups.push(() => spy.mockRestore())
+  cleanups.push(rows.connect(el))
+  const rendered = new Set<string>()
+  renderRows(rows, rendered)
+  rows.scrollToIndex(500, { align: "start" })
+  const target = Number(el.dataset.smoothTo)
+  expect(target).toBeGreaterThan(0)
+  scrollTo(el, target / 2)
+  scrollTo(el, target)
+  renderRows(rows, rendered)
+  expect(topOf(rows, 500)).toBe(el.scrollTop)
+})
+
+test("a smooth scrollToIndex whose scroll ends short of its row leaves a later jump a jump", () => {
+  const rows = createVirtualizer({ count: () => 1000, estimate: () => 64 })
+  const el = scroller(() => rows.size())
+  cleanups.push(rows.connect(el))
+  const rendered = new Set<string>()
+  renderRows(rows, rendered)
+  rows.scrollToIndex(500, { align: "start", behavior: "smooth" })
+  scrollTo(el, Number(el.dataset.smoothTo) / 2)
+  el.dispatchEvent(new Event("scrollend"))
+  scrollTo(el, 2500)
+  renderRows(rows, rendered)
+  expect(el.scrollTop).toBe(2500)
+})
+
+test("a horizontal scrollToIndex that can't go past the end leaves a later jump a jump", () => {
+  const rows = createVirtualizer({
+    count: () => 1000,
+    estimate: () => 64,
+    horizontal: true,
+  })
+  const el = scroller(() => rows.size(), true)
+  cleanups.push(rows.connect(el))
+  const rendered = new Set<string>()
+  const scrollLeft = (left: number) => {
+    el.scrollLeft = left
+    el.dispatchEvent(new Event("scroll"))
+    renderRows(rows, rendered)
+  }
+  while (el.scrollLeft < rows.size() - 720) {
+    scrollLeft(rows.size() - 720)
+  }
+  const end = el.scrollLeft
+  rows.scrollToIndex(999, { align: "start" })
+  expect(el.scrollLeft).toBe(end)
+  scrollLeft(2500)
+  expect(el.scrollLeft).toBe(2500)
 })
