@@ -225,6 +225,46 @@ test("a number as text warns on a long list whose items its snapshot leaves out"
   expect(instance.get().value).toBe(2)
 })
 
+test("a number as text on a closed list whose options render while it's open asks once, about the number", async () => {
+  const options = [
+    [1, "Website"],
+    [2, "Mobile app"],
+  ] as const
+  const content = document.body.appendChild(document.createElement("div"))
+  const unbinds: (() => void)[] = []
+  const instance: ReturnType<typeof select> = select({
+    id: "project",
+    defaultValue: 1,
+    onOpenChange: (open) => {
+      unbinds.splice(0).forEach((unbind) => unbind())
+      content.replaceChildren()
+      for (const [value, label] of open ? options : []) {
+        const item = content.appendChild(document.createElement("div"))
+        item.textContent = label
+        unbinds.push(bind(instance.part("item", { value }), item))
+      }
+    },
+  })
+  const trigger = document.body.appendChild(document.createElement("button"))
+  trigger.setAttribute("aria-label", "Project")
+  cleanups.push(bind(instance.part("trigger"), trigger), () => {
+    unbinds.forEach((unbind) => unbind())
+    instance.destroy()
+  })
+  const asked: unknown[] = []
+  const outcome = await createAgent({
+    allow: (step) => {
+      asked.push(step.args)
+      return true
+    },
+  }).act({
+    steps: [{ ref: "Project", action: "setValue", args: ["2"] }],
+  })
+  expect(outcome.ok, outcome.error?.message).toBe(true)
+  expect(asked).toEqual([[2]])
+  expect(instance.get()).toMatchObject({ value: 2, open: false })
+})
+
 test("a step still running keeps its warning", async () => {
   vi.useFakeTimers()
   const instance = mountStepper(

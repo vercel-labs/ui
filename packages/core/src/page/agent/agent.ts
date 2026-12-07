@@ -2679,24 +2679,23 @@ function createAgent(
         const text = args[0].trim()
         // Grouped digits, like "1,499.5", would read as their first group.
         const rest = text.replace(/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?/i, "")
+        const plain = !Number.isNaN(number) && !rest.trim()
         // A list of number values, like a select of project ids, leaves other
         // text, or an item's label when no item has that exact text as its
         // value, to the label lookup below. A popup around a number isn't opened.
         const items = await listItems(
           entry,
           instance,
-          entry.agent?.closed ? askToOpen : undefined,
+          entry.agent?.closed && !plain ? askToOpen : undefined,
           seeOpen
         )
         const valued = items.find((item) => item.value === text)
         const labelled = items.some(
           (item) => fold(item.label) === fold(text) && item.value !== text
         )
-        const byLabel =
-          (opens && (Number.isNaN(number) || rest.trim())) ||
-          (labelled && !valued)
+        const byLabel = (opens && !plain) || (labelled && !valued)
         if (!byLabel && valued) {
-          warnIfLabel(args[0], valued, items)
+          warnIfLabel(text, valued, items)
         }
         if (!byLabel && (Number.isNaN(number) || /^[\s,.']*\d/.test(rest))) {
           throw new Error(`${entry.component} ${entry.ref} takes a number.`)
