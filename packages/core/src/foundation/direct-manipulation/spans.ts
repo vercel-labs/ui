@@ -356,15 +356,20 @@ function createSpans<State extends object, S extends Span = Span>(
   let held = false
   let moved = false
   let settling: SpansDraft<S> | null = null
+  let stale: S[] | undefined
   let stopSettling: (() => void) | undefined
   context.onDestroy(() => stopSettling?.())
-  const latest = () => settling?.spans ?? value()
+  // What shows until the owner answers: the dropped draft over the spans from before it.
+  const onScreen = (now: S[]) =>
+    settling && now === stale ? settling.spans : now
+  const latest = () => onScreen(value())
 
   // Keeps the draft until a controlled value's new spans arrive.
   function settle(current: SpansDraft<S>, before: S[]) {
     stopSettling?.()
     const resting = { id: current.id, spans: current.spans }
     settling = resting
+    stale = before
     setDraft(resting)
     stopSettling = settleDraft(store, value, before, () => {
       settling = null
@@ -379,7 +384,7 @@ function createSpans<State extends object, S extends Span = Span>(
   // or would overlap one the owner put there.
   deriveState(context, [options.draft], (state) => {
     const current = state[options.draft] as SpansDraft<S> | null
-    const now = state[options.key] as S[]
+    const now = onScreen(state[options.key] as S[])
     if (!current || !held) {
       return
     }

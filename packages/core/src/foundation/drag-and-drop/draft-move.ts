@@ -94,9 +94,13 @@ function createDraftMove<
   // drags leave it alone, and the next move starts from what it shows.
   let held = false
   let settling: Draft | null = null
+  let stale: Value | undefined
   let stopSettling: (() => void) | undefined
   const draft = () => (held ? stored() : null)
-  const latest = () => (settling ? shown(settling) : value())
+  // What shows until the owner answers: the dropped draft over the value from before it.
+  const onScreen = (now: Value) =>
+    settling && now === stale ? shown(settling) : now
+  const latest = () => onScreen(value())
   let moved = false
   // Read when the item is picked up, since a drag can render it as a new element before it ends.
   let grabbedAt: number | undefined
@@ -166,7 +170,7 @@ function createDraftMove<
     if (!current || !held) {
       return
     }
-    const next = rebase(current, state[valueKey] as Value, moved)
+    const next = rebase(current, onScreen(state[valueKey] as Value), moved)
     if (next && same(shown(next), shown(current))) {
       return
     }
@@ -208,6 +212,7 @@ function createDraftMove<
     stopSettling?.()
     const resting = putDown(current)
     settling = resting
+    stale = before
     writeDraft(resting)
     stopSettling = settleDraft(store, value, before, () => {
       settling = null
