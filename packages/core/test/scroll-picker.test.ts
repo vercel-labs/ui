@@ -183,6 +183,26 @@ describe("bindScrollPicker", () => {
     unbind()
   })
 
+  test("a middle-button press during the picker's own scroll leaves the list where the hand has it", async () => {
+    vi.useFakeTimers()
+    const list = render()
+    const options = [...list.querySelectorAll<HTMLElement>('[role="option"]')]
+    layOut(list)
+    list.scrollTo = (({ top, behavior }: ScrollToOptions) => {
+      if (behavior !== "smooth") {
+        list.scrollTop = top!
+      }
+    }) as typeof list.scrollTo
+    const unbind = bindScrollPicker(list)
+    options[1].setAttribute("aria-selected", "false")
+    options[2].setAttribute("aria-selected", "true")
+    await Promise.resolve()
+    list.dispatchEvent(new MouseEvent("pointerdown", { button: 1 }))
+    vi.advanceTimersByTime(120)
+    expect(list.scrollTop).toBe(36)
+    unbind()
+  })
+
   test("a scrollend while a wheel still turns it, as in Safari, settles once the wheel stops", () => {
     vi.useFakeTimers()
     const list = render()

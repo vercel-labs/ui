@@ -381,9 +381,10 @@ function bindScrollPicker(
     target = null
   }
 
-  function onWheel() {
-    wheelRest.wheel()
-    interrupt()
+  function onWheel(event: WheelEvent) {
+    if (wheelRest.wheel(event, vertical)) {
+      interrupt()
+    }
   }
 
   function onTouchStart() {
@@ -401,6 +402,8 @@ function bindScrollPicker(
   }
 
   function onPointerDown(event: PointerEvent) {
+    // A scrollbar or a middle button takes over the scroll too.
+    interrupt()
     if (event.pointerType === "touch" || event.button !== 0 || drag) {
       return
     }
@@ -411,7 +414,6 @@ function bindScrollPicker(
     ) {
       return
     }
-    interrupt()
     drag = {
       id: event.pointerId,
       from: along(event),
