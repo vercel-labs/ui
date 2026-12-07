@@ -4,9 +4,13 @@
 import { withSource } from "./details"
 import { trusted } from "./trusted"
 
+const isField = (el: Element) =>
+  ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) ||
+  !!(el as HTMLElement).isContentEditable
+
 const pressesItself = (el: Element, key: string) =>
-  ["BUTTON", "INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) ||
-  (el as HTMLElement).isContentEditable ||
+  el.tagName === "BUTTON" ||
+  isField(el) ||
   (el.matches("a[href]") &&
     (key === "Enter" || el.getAttribute("role") !== "button"))
 
@@ -48,4 +52,4 @@ function buttonKeyup(event: KeyboardEvent, el: Element) {
   }
 }
 
-export { buttonKeydown, buttonKeyup }
+export { buttonKeydown, buttonKeyup, isField }

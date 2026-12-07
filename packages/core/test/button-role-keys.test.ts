@@ -7,6 +7,7 @@ import { datePicker } from "../src/components/date-picker/date-picker"
 import { popover } from "../src/components/popover/popover"
 import { navigationMenu } from "../src/components/navigation-menu/navigation-menu"
 import { attrs, bind } from "../src/foundation/kernel/part"
+import { bindButtonElement } from "../src/foundation/platform/button"
 import { definePrimitive } from "../src/foundation/kernel/primitive"
 
 const pressed: string[] = []
@@ -279,4 +280,29 @@ test("a date picker trigger rendered as a div is a focusable button that opens o
   key(el, "keydown", "Enter")
   expect(picker.api.isOpen()).toBe(true)
   picker.destroy()
+})
+
+test("a trigger rendered as an anchor without an href gets a tab stop, though browsers report one", () => {
+  const anchor = document.body.appendChild(document.createElement("a"))
+  Object.defineProperty(anchor, "tabIndex", { value: 0 })
+  bindButtonElement(anchor)
+  expect(anchor.getAttribute("role")).toBe("button")
+  expect(anchor.getAttribute("tabindex")).toBe("0")
+})
+
+test("a trigger rendered as a field keeps its own role and keys", () => {
+  for (const tag of ["input", "textarea", "select"]) {
+    const field = document.body.appendChild(document.createElement(tag))
+    bindButtonElement(field)
+    expect(field.hasAttribute("role")).toBe(false)
+    expect(field.hasAttribute("tabindex")).toBe(false)
+  }
+})
+
+test("a disabled popover trigger says so to assistive tech when it isn't a native button", () => {
+  const instance = popover({ id: "p" })
+  const own = attrs(instance.part("trigger", { disabled: true }))
+  expect(own["aria-disabled"]).toBe("true")
+  expect(own.disabled).toBe("")
+  instance.destroy()
 })

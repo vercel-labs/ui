@@ -277,6 +277,7 @@ const datePickerSlots = (slot: SlotFactory<State, DatePickerApi>) => ({
       // English by default, like Calendar's Previous and Next. Pass `aria-label` in another language.
       "aria-label": triggerLabel(state),
       disabled: isDisabled(state) ? "" : undefined,
+      "aria-disabled": isDisabled(state) ? "true" : undefined,
       "data-disabled": isDisabled(state) ? "" : undefined,
     }),
     on: {

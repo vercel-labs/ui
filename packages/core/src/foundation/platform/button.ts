@@ -1,6 +1,7 @@
 // What Button and Toggle share: a part that acts like a button whatever it's
 // rendered as. A native button keeps its own behavior, a link stays a link,
 // and anything else becomes a button.
+import { isField } from "../kernel/button-keys"
 
 /** What a button-like part is rendered as, `unknown` until it binds. */
 type ButtonElement = "button" | "link" | "other" | "unknown"
@@ -26,18 +27,23 @@ function buttonRole<State>(
   }
 }
 
-// A trigger rendered as something other than a native button, like a `<div>`,
-// becomes a button with a tab stop, so the kernel presses it on Enter and
-// Space. A link stays a link unless `links`, like a disclosure's, which toggles.
+// A trigger rendered as something other than a native button or field, like a
+// `<div>`, becomes a button with a tab stop, so the kernel presses it on Enter
+// and Space. A link stays a link unless `links`, like a disclosure's, which toggles.
 function bindButtonElement(el: HTMLElement, { links = false } = {}) {
   const element = buttonElement(el)
-  if (element === "button" || (element === "link" && !links)) {
+  if (element === "button" || isField(el) || (element === "link" && !links)) {
     return
   }
   if (!el.hasAttribute("role")) {
     el.setAttribute("role", "button")
   }
-  if (element === "other" && !el.hasAttribute("tabindex") && el.tabIndex < 0) {
+  // Browsers report 0 for every `<a>`, but one without an href can't take focus.
+  if (
+    element === "other" &&
+    !el.hasAttribute("tabindex") &&
+    (el.tabIndex < 0 || el.localName === "a")
+  ) {
     el.setAttribute("tabindex", "0")
   }
 }
