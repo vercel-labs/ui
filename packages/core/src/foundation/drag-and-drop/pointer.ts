@@ -201,18 +201,7 @@ function bindDrag(
     end(pending.event, true)
   }
 
-  // Reported as the browser taking the pointer, since the release went unheard.
-  const onBlur = () =>
-    end(
-      new view.PointerEvent("pointercancel", {
-        pointerId,
-        pointerType: down.pointerType,
-        isPrimary: down.isPrimary,
-        clientX: lastX,
-        clientY: lastY,
-      }),
-      true
-    )
+  const onBlur = () => end(lostPointer(view, pending.event), true)
 
   const listeners: [string, (event: PointerEvent) => void][] = [
     ["pointermove", onMove],
@@ -254,6 +243,18 @@ function bindDrag(
   }
 
   return stop
+}
+
+// A release the page never heard, like after the window lost focus, reported
+// as the browser taking the pointer where it last was.
+function lostPointer(view: Window & typeof globalThis, last: PointerEvent) {
+  return new view.PointerEvent("pointercancel", {
+    pointerId: last.pointerId,
+    pointerType: last.pointerType,
+    isPrimary: last.isPrimary,
+    clientX: last.clientX,
+    clientY: last.clientY,
+  })
 }
 
 // The presses a drag follows, so a gesture around one, like a sheet's swipe, leaves it alone.
@@ -495,6 +496,7 @@ export {
   dragThreshold,
   isDrag,
   isDragPress,
+  lostPointer,
   type PointerSample,
   repeatWhileHeld,
   swallowNextClick,

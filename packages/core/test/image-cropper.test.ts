@@ -471,9 +471,10 @@ describe("image cropper", () => {
       })
     const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
     for (const mode of ["box", "frame"] as const) {
+      const onCropChange = vi.fn()
       const onCropCommit = vi.fn()
       const defaultCrop = { x: 100, y: 100, width: 100, height: 100 }
-      const cropper = make({ mode, defaultCrop, onCropCommit })
+      const cropper = make({ mode, defaultCrop, onCropChange, onCropCommit })
       const viewport = document.body.appendChild(document.createElement("div"))
       Object.defineProperties(viewport, {
         clientWidth: { value: 400 },
@@ -500,6 +501,10 @@ describe("image cropper", () => {
       expect(cropper.api.getCrop()).not.toEqual(before)
       window.dispatchEvent(new FocusEvent("blur"))
       expect(cropper.api.getCrop()).toEqual(before)
+      const [, details] = onCropChange.mock.lastCall!
+      expect(details.event).toBeInstanceOf(PointerEvent)
+      expect(details.event.type).toBe("pointercancel")
+      expect(details.event.clientX).toBe(170)
       expect(onCropCommit).not.toHaveBeenCalled()
       viewport.dispatchEvent(pointer("pointermove", 220))
       await frame()

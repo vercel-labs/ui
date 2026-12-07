@@ -4,6 +4,7 @@
 import {
   createDragSession,
   dragThreshold,
+  lostPointer,
 } from "../../foundation/drag-and-drop/pointer"
 import type { ResizeHandle } from "../../foundation/direct-manipulation/resize"
 import type { ImageCrop } from "../../foundation/image/crop"
@@ -516,7 +517,8 @@ function imageCropperApiBody(
         el.addEventListener("pointerup", up)
         el.addEventListener("pointercancel", cancel)
         doc.addEventListener("keydown", cancel)
-        view.addEventListener("blur", cancel)
+        const blur = () => cancel(lostPointer(view, last))
+        view.addEventListener("blur", blur)
         stop = () => {
           pointers.clear()
           gesture = null
@@ -524,7 +526,7 @@ function imageCropperApiBody(
           el.removeEventListener("pointerup", up)
           el.removeEventListener("pointercancel", cancel)
           doc.removeEventListener("keydown", cancel)
-          view.removeEventListener("blur", cancel)
+          view.removeEventListener("blur", blur)
           stop = undefined
           endPan = undefined
         }
