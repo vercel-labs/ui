@@ -1,0 +1,38 @@
+// @vitest-environment jsdom
+import { afterEach, expect, test } from "vitest"
+import { popover } from "../src/components/popover/popover"
+import { mount } from "../src/testing/mount"
+
+const mounts: { unmount: () => void }[] = []
+afterEach(() => mounts.splice(0).forEach((mounted) => mounted.unmount()))
+
+async function trigger(as: string) {
+  const view = mount(
+    popover,
+    {},
+    `<form><trigger as="${as}">Share</trigger><content>Send a link.</content></form>`
+  )
+  mounts.push(view)
+  await view.settle()
+  return document.querySelector<HTMLElement>('[data-slot="popover-trigger"]')!
+}
+
+test("a trigger bound to a link has no type", async () => {
+  const link = await trigger("a")
+  expect(link.hasAttribute("type")).toBe(false)
+})
+
+test("a trigger bound to a button or a custom element keeps its type, so it doesn't submit the form", async () => {
+  const button = await trigger("button")
+  expect(button.getAttribute("type")).toBe("button")
+  let submitted = false
+  button.closest("form")!.addEventListener("submit", (event) => {
+    submitted = true
+    event.preventDefault()
+  })
+  button.click()
+  expect(submitted).toBe(false)
+  mounts.splice(0).forEach((mounted) => mounted.unmount())
+  const custom = await trigger("md-filled-button")
+  expect(custom.getAttribute("type")).toBe("button")
+})

@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { createElement } from "react"
 import { renderToString } from "react-dom/server"
 import { expect, test } from "vitest"
 import { Button } from "../src/button"
@@ -44,4 +45,16 @@ test("a wrapper's own type that isn't a button's stays on its render element", (
     )
   )
   expect(html).toContain('type="application/ld+json"')
+})
+
+test("a trigger rendered as a custom element keeps its type, which may submit a form without it", () => {
+  const html = renderToString(
+    <Popover>
+      <PopoverTrigger render={createElement("md-filled-button")}>
+        Profile
+      </PopoverTrigger>
+      <PopoverContent>Edit profile</PopoverContent>
+    </Popover>
+  )
+  expect(html).toMatch(/<md-filled-button[^>]* type="button"/)
 })

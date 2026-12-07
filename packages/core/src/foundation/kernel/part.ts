@@ -379,6 +379,9 @@ function attrs(part: Part, props = part.props, state = part.store.get()) {
   if (declared !== undefined) {
     result.role = role as Attrs[string]
   }
+  if (part.el && isButtonType(result.type) && !takesButtonType(part.el)) {
+    result.type = undefined
+  }
   return aliased(part as PartRecord, result)
 }
 
@@ -683,6 +686,16 @@ function onProps(part: Part, listener: () => void) {
 // not, so one read per slot says whether its parts can hide or make an id.
 const canHide = 1
 const canMakeId = 2
+
+// A button-like part writes `type="button"` until its element binds, which is
+// all a server sees. A link or a `<div>` takes no such type, and a custom
+// element may submit a form by default without one.
+const isButtonType = (type: unknown) =>
+  type === "button" || type === "submit" || type === "reset"
+const takesButtonType = (el: HTMLElement) =>
+  el.localName === "button" ||
+  el.localName === "input" ||
+  el.localName.includes("-")
 const slotFlags = new WeakMap<object, number>()
 const attachedSets = new WeakMap<readonly string[], Set<string>>()
 
@@ -737,6 +750,9 @@ function bind(part: Part, el: HTMLElement, host: Host = { by: "core" }) {
   }
   const binding = {}
   part.el = el
+  if (isButtonType(el.getAttribute("type")) && !takesButtonType(el)) {
+    el.removeAttribute("type")
+  }
   kept.binding = binding
   const cleanups = [lease(kept)]
   const flags = flagsOf(part)

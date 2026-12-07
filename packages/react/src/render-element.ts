@@ -175,12 +175,14 @@ function renderElement<State>(
   const element = resolveLazy(render)
   if (element) {
     // A button-like part writes `type="button"` until its element binds, as on
-    // the server, but the element's tag already says whether it's a button.
+    // the server, but the element's tag already says whether it takes one, like
+    // core's check once it binds. A custom element keeps it.
     if (
       buttonTypes.has(props.type) &&
       typeof element.type === "string" &&
       element.type !== "button" &&
-      element.type !== "input"
+      element.type !== "input" &&
+      !element.type.includes("-")
     ) {
       props = { ...props, type: undefined }
     }
