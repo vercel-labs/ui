@@ -48,14 +48,16 @@ test("a trigger swapped from a link to a button in a form gets its type back, so
   const link = document.createElement("a")
   form.append(link)
   applyAttrs(link, attrs(part))
-  const unbindLink = bind(part, link)
+  // A framework renders the elements and binds them, as React or Vue does.
+  const framework = { by: "framework", attaches: "all" } as const
+  const unbindLink = bind(part, link, framework)
   expect(link.hasAttribute("type")).toBe(false)
   // A framework renders the new element while the part still holds the link.
   const button = document.createElement("button")
   applyAttrs(button, attrs(part))
   link.replaceWith(button)
   unbindLink()
-  const unbindButton = bind(part, button)
+  const unbindButton = bind(part, button, framework)
   expect(button.getAttribute("type")).toBe("button")
   let submitted = false
   form.addEventListener("submit", (event) => {
