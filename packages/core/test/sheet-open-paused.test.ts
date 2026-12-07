@@ -1,17 +1,19 @@
 // @vitest-environment jsdom
 // WebKit keeps drawing an animation from the first start time it's given, so
 // an open waiting for its first frame is paused, never timed ahead.
-import { afterEach, describe, expect, test } from "vitest"
+import { afterEach, describe, expect, test, vi } from "vitest"
 import { sheetPhysics } from "../src/foundation/motion/physics"
 import type {
   SheetDriver,
   SheetDriverOptions,
 } from "../src/foundation/popups/sheet-driver"
+import { createSheetEffects } from "../src/foundation/popups/sheet-effects"
 import { createPointerDriver } from "../src/foundation/popups/sheet-pointer"
 import { createScrollSnapDriver } from "../src/foundation/popups/sheet-scroll-snap"
 
 const startTimes: { value: number | null; writtenAt: number }[] = []
 let pauses = 0
+let fullExtent = 400
 Element.prototype.animate = function () {
   let startTime: number | null = null
   return {
@@ -49,6 +51,8 @@ afterEach(() => {
   startTimes.length = 0
   frames.length = 0
   pauses = 0
+  fullExtent = 400
+  vi.unstubAllGlobals()
 })
 
 function open(create: (options: SheetDriverOptions) => SheetDriver) {
@@ -61,7 +65,7 @@ function open(create: (options: SheetDriverOptions) => SheetDriver) {
     host,
     side: () => "bottom",
     config: () => ({
-      snapPoints: [{ id: "full", extent: 400 }],
+      snapPoints: [{ id: "full", extent: fullExtent }],
       dimension: 1000,
       dismissible: true,
       expandOnScroll: true,
@@ -106,4 +110,36 @@ describe.each([
       )
     ).toBe(true)
   })
+})
+
+test("a relayout of a scroll-snap sheet while its open waits is started by the first frame", () => {
+  open(createScrollSnapDriver)
+  fullExtent = 300
+  driver!.relayout(false)
+  expect(startTimes).toEqual([])
+  runFrame()
+  const frameTime = runFrame()
+  expect(startTimes.map(({ value }) => value)).toEqual([frameTime])
+})
+
+test("the sheet's effects hold an open paused and start it with the sheet's first frame", () => {
+  vi.stubGlobal("CSS", { supports: () => true })
+  const sheet = document.body.appendChild(document.createElement("div"))
+  const backdrop = document.body.appendChild(document.createElement("div"))
+  const effects = createSheetEffects({
+    sheet,
+    backdrop: () => backdrop,
+    outlets: () => [],
+    ancestors: () => [],
+  })
+  effects.play({
+    type: "settle",
+    extentAt: (elapsed) => Math.min(1, elapsed / 300),
+    startTime: performance.now() + 1000,
+    duration: 300,
+  })
+  expect(pauses).toBeGreaterThan(0)
+  expect(startTimes).toEqual([])
+  effects.sync(performance.now())
+  expect(startTimes.length).toBe(pauses)
 })
