@@ -269,16 +269,13 @@ function trackModality(
     }
   }
   write(initial)
-  const onKey = (event: KeyboardEvent) => {
-    if (
-      event.metaKey ||
-      event.ctrlKey ||
-      /^(Meta|Control|Alt|Shift)$/.test(event.key)
-    ) {
+  const onKey = (event: Event) => {
+    const { metaKey, ctrlKey, key } = event as KeyboardEvent
+    if (metaKey || ctrlKey || /^(Meta|Control|Alt|Shift)$/.test(key)) {
       return
     }
     const path = event.composedPath()
-    if (path.includes(el) || keys().some((key) => key && path.includes(key))) {
+    if (path.includes(el) || keys().some((own) => own && path.includes(own))) {
       write("keyboard")
     }
   }
@@ -291,12 +288,14 @@ function trackModality(
       write("pointer")
     }
   }
-  const doc = el.ownerDocument
-  doc.addEventListener("keydown", onKey, true)
+  // A document listener sees a closed shadow root only as its host, so the
+  // root the popup is in listens too.
+  const roots = new Set<Node>([el.getRootNode(), el.ownerDocument])
+  roots.forEach((root) => root.addEventListener("keydown", onKey, true))
   el.addEventListener("pointerdown", onDown, true)
   el.addEventListener("pointermove", onMove, true)
   return () => {
-    doc.removeEventListener("keydown", onKey, true)
+    roots.forEach((root) => root.removeEventListener("keydown", onKey, true))
     el.removeEventListener("pointerdown", onDown, true)
     el.removeEventListener("pointermove", onMove, true)
     el.removeAttribute("data-modality")

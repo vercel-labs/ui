@@ -6,7 +6,11 @@ import { command } from "../src/components/command/command"
 import { listbox } from "../src/components/listbox/listbox-root"
 import { menu } from "../src/components/menu/menu"
 import { triggerMenu } from "../src/components/trigger-menu/trigger-menu"
-import { modalityOf, sourceOf } from "../src/foundation/kernel/modality"
+import {
+  modalityOf,
+  sourceOf,
+  trackModality,
+} from "../src/foundation/kernel/modality"
 import { bind } from "../src/foundation/kernel/part"
 import { mount } from "../src/testing/mount"
 import { fakeEditor } from "./fake-editor"
@@ -155,6 +159,29 @@ test("a listbox focused after a screen reader's press is keyboard", async () => 
   pressPage({ virtual: true })
   view.root.focus()
   expect(view.root.getAttribute("data-modality")).toBe("keyboard")
+})
+
+test("keys inside a closed shadow root count", () => {
+  const host = document.body.appendChild(document.createElement("div"))
+  const shadow = host.attachShadow({ mode: "closed" })
+  const input = shadow.appendChild(document.createElement("input"))
+  const content = shadow.appendChild(document.createElement("div"))
+  const item = content.appendChild(document.createElement("div"))
+  const stop = trackModality(content, "pointer", () => [input])
+  cleanups.push(stop)
+  const press = (el: Element) =>
+    el.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "ArrowDown",
+        bubbles: true,
+        composed: true,
+      })
+    )
+  press(input)
+  expect(content.getAttribute("data-modality")).toBe("keyboard")
+  content.setAttribute("data-modality", "pointer")
+  press(item)
+  expect(content.getAttribute("data-modality")).toBe("keyboard")
 })
 
 test("a trigger menu follows keys in its editor and the pointer on its list", async () => {
