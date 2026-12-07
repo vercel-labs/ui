@@ -8,6 +8,12 @@ import {
 } from "@ui-sdk/react/dialog"
 import { Input } from "@ui-sdk/react/input"
 import { Meter } from "@ui-sdk/react/meter"
+import {
+  Slider,
+  SliderControl,
+  SliderThumb,
+  SliderTrack,
+} from "@ui-sdk/react/slider"
 import * as React from "react"
 import { createRoot } from "react-dom/client"
 import { agentReachFixture } from "tests/fixtures/agent-reach.ts"
@@ -71,6 +77,20 @@ function Fixture() {
       >
         <span hidden>42</span>
       </Meter>
+      <Slider
+        aria-label={contents.inert}
+        defaultValue={20}
+        onValueChange={() => setAction(`${contents.inert} set`)}
+        style={{ display: "contents" }}
+      >
+        <div inert>
+          <SliderControl>
+            <SliderTrack className="slider-track">
+              <SliderThumb className="slider-thumb" />
+            </SliderTrack>
+          </SliderControl>
+        </div>
+      </Slider>
       <Dialog>
         <DialogTrigger>{dialog.trigger}</DialogTrigger>
         <DialogContent className="dialog">

@@ -90,6 +90,19 @@ test("an agent lists a component with display: contents when a child shows, and 
   expect(await listed(page, contents.hidden)).toBeNull()
 })
 
+test("an agent can't change a component with display: contents whose children are inert", async ({
+  page,
+  open,
+}) => {
+  await open("agent-reach", { agent: "" })
+  expect(await listed(page, contents.inert)).toEqual({
+    disabled: true,
+    actions: [],
+  })
+  expect(await step(page, contents.inert, "setValue", 80)).toBe(false)
+  expect(await lastAction(page)).toBe("")
+})
+
 test("the page behind an open modal dialog takes no step from an agent, and the dialog does", async ({
   page,
   open,
