@@ -2,4 +2,4 @@
 "@ui-sdk/solid": patch
 ---
 
-A server-rendered Select, Combobox, Listbox, Menu, Dialog or Tooltip hydrates when its root's props come through a wrapper that spreads `omit(props)` beside a prop of its own. The root now takes the same path on the server and the client whatever props it's given.
+A server-rendered Select, Combobox, Listbox, Menu, Dialog or Tooltip hydrates when its root's props, or a Dialog or Tooltip trigger's, come through a wrapper that spreads `omit(props)` beside a prop of its own. These parts now build the same tree on the server and the client whatever props they're given.

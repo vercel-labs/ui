@@ -47,6 +47,7 @@ import {
   noContainer,
   renderPopup,
   resolvePopupContainer,
+  rootContainer,
   sheetViewport,
   useControllerEntry,
   useControllerTarget,
@@ -56,7 +57,6 @@ import {
 import {
   createChildFlag,
   createParts,
-  mayHaveProp,
   providePrimitive,
   renderStatic,
   rootScope,
@@ -131,9 +131,8 @@ const Menu = /* @__PURE__ */ rootScope(function Menu(props: MenuProps) {
   )
   useControllerEntry(() => props.controller, menu)
   const [hasContent, setOwnContent] = createChildFlag()
-  const hasContainer = mayHaveProp(props, "container", true)
   menuMeta.set(menu, {
-    container: hasContainer ? () => props.container : noContainer,
+    container: rootContainer(props),
     apple: appleSignal(menu),
     setOwnContent,
   })

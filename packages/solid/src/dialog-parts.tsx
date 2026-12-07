@@ -30,6 +30,7 @@ import {
   useControllerEntry,
   useControllerTarget,
   usePopupContainer,
+  withTarget,
   type PopupContainer,
   type sheetViewport,
 } from "./popup"
@@ -130,55 +131,44 @@ function createDialogParts(
       payload: props.payload,
       shortcut: props.shortcut,
     })
-    if (
+    // Both branches render the same tree, so a wrapper's props, static on the
+    // server and not on the client, can't shift hydration keys.
+    const direct =
       nearest &&
       !mayHaveProp(props, "controller") &&
       !mayHaveProp(props, "shortcut")
-    ) {
-      return usePart(
-        nearest,
-        "trigger",
-        triggerProps(createUniqueId()),
-        rest,
-        "button"
-      )
-    }
     const dialog = useControllerTarget(() => props.controller, nearest)
+    const part = (dialog: DialogContextValue) =>
+      usePart(dialog, "trigger", triggerProps(createUniqueId()), rest, "button")
     return (
       <TriggerContext value={{ shortcut: () => props.shortcut, dialog }}>
-        <Show
-          when={dialog()}
-          keyed
-          // Until the dialog it names mounts, a trigger outside the dialog is a plain button.
-          fallback={renderStatic(
-            "button",
-            () => ({
-              attrs: {},
-              state: { open: false, disabled: !!props.disabled },
-            }),
-            merge(rest, {
-              type: "button",
-              get disabled() {
-                return props.disabled && !props.focusableWhenDisabled
-              },
-              get "aria-disabled"() {
-                return (
-                  (props.disabled && props.focusableWhenDisabled) || undefined
-                )
-              },
-            })
-          )}
-        >
-          {(dialog) =>
-            usePart(
+        {direct
+          ? part(nearest)
+          : withTarget(
               dialog,
-              "trigger",
-              triggerProps(createUniqueId()),
-              rest,
-              "button"
-            )
-          }
-        </Show>
+              part,
+              // Until the dialog it names mounts, a trigger outside the dialog is a plain button.
+              () =>
+                renderStatic(
+                  "button",
+                  () => ({
+                    attrs: {},
+                    state: { open: false, disabled: !!props.disabled },
+                  }),
+                  merge(rest, {
+                    type: "button",
+                    get disabled() {
+                      return props.disabled && !props.focusableWhenDisabled
+                    },
+                    get "aria-disabled"() {
+                      return (
+                        (props.disabled && props.focusableWhenDisabled) ||
+                        undefined
+                      )
+                    },
+                  })
+                )
+            )}
       </TriggerContext>
     )
   }

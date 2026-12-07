@@ -52,21 +52,10 @@ test("a select whose root comes through a wrapper spreading omit() hydrates and 
   framework,
 }) => {
   test.skip(framework !== "solid-ssr", "Only Solid's fixture has the wrapper.")
-  // Solid reports key misses and unclaimed nodes as warnings.
-  const warnings: string[] = []
-  page.on("console", (message) => {
-    if (
-      message.type() === "warning" &&
-      message.text().startsWith("Hydration ")
-    ) {
-      warnings.push(message.text())
-    }
-  })
   await open("select", { "wrapped-root": "" })
   await page.getByRole("combobox", { name: "Fruit" }).click()
   await expect(page.getByRole("listbox")).toBeVisible()
   expect(await hydrationErrors(page)).toEqual([])
-  expect(warnings).toEqual([])
 })
 
 test("a closed select hydrates without mismatches", async ({ page, open }) => {

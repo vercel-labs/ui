@@ -41,13 +41,13 @@ function resolvePopupContainer(
   )
 }
 
-// A root without a container still provides one under a root of its kind
-// that names one, so its content does not pick that one up.
+// A root's container. Under a root of its kind that names one, a root without
+// one still gives its own, so its content does not pick that one up.
 function rootContainer(
   props: { container?: PopupContainer },
-  context: Context<() => PopupContainer>
+  context?: Context<() => PopupContainer>
 ) {
-  const outer = useContext(context)
+  const outer = context ? useContext(context) : noContainer
   return mayHaveProp(props, "container", true) || outer !== noContainer
     ? () => props.container
     : outer
