@@ -2821,7 +2821,7 @@ function createAgent(
         label !== undefined || Array.isArray(args[0])
           ? dataOf(entry, instance, undefined, undefined, values)
           : undefined
-      // An item's own value where it's an object, which its key in a step stands for.
+      // An item's own value, like an object or a number, which its key in a step stands for.
       const own = (item: { value: string; label: string }) => {
         const listed = data?.find(
           (each) => each.value === item.value && each.label === item.label
@@ -2833,7 +2833,7 @@ function createAgent(
           listed && values.has(listed)
             ? values.get(listed)
             : (part?.props as { value?: unknown } | undefined)?.value
-        return value !== null && typeof value === "object" ? value : item.value
+        return value ?? item.value
       }
       if (label !== undefined) {
         const items =
