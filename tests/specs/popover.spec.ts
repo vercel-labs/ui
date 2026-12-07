@@ -298,6 +298,28 @@ test.describe("dismissal", () => {
     await expect(dialog(page)).toBeVisible()
   })
 
+  test("a press on empty space inside leaves focus where the browser put it", async ({
+    page,
+  }) => {
+    await openWithKeyboard(page)
+    await dialog(page).evaluate((el) => {
+      el.removeAttribute("tabindex")
+      el.addEventListener("mousedown", () =>
+        setTimeout(() =>
+          document.activeElement?.setAttribute("data-pressed-focus", "")
+        )
+      )
+    })
+    await page.getByRole("heading", { name: "Edit profile" }).click()
+    await page.evaluate(() => new Promise((done) => setTimeout(done, 50)))
+    expect(
+      await page.evaluate(() =>
+        document.activeElement?.hasAttribute("data-pressed-focus")
+      )
+    ).toBe(true)
+    await expect(dialog(page)).toBeVisible()
+  })
+
   test("an outside press reaches what it hits", async ({
     page,
     fixtureOptions,

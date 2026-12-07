@@ -151,6 +151,7 @@ async function dropFocus(
   await popup.evaluate((el, how) => {
     const button = document.createElement("button")
     button.textContent = "Leaves"
+    button.dataset.dropped = ""
     const host = document.createElement("div")
     if (how === "shadow" || how === "inert-host") {
       el.append(host)
@@ -173,9 +174,17 @@ async function dropFocus(
   }, how)
 }
 
-// Whether focus is in `popup`, on it or on an element inside it.
+// Whether focus moved off the button `dropFocus` added, to `popup` or an element inside it.
 async function holdsFocus(popup: Locator) {
-  return popup.evaluate((el) => el.contains(document.activeElement))
+  return popup.evaluate((el) => {
+    let active = document.activeElement
+    while (active?.shadowRoot?.activeElement) {
+      active = active.shadowRoot.activeElement
+    }
+    return (
+      !!active && !active.hasAttribute("data-dropped") && el.contains(active)
+    )
+  })
 }
 
 // Clips a list's popup to a few items, scrolling either the content or the list

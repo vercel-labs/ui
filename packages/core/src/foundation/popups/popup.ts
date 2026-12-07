@@ -598,6 +598,7 @@ function watchClose(close: (event: Event) => boolean) {
   }
 }
 
+const claimedFocus = new WeakSet<Event>()
 // Each shown layer's own elements, which a parent that turns modal later keeps out of its inert.
 const layerParts = new WeakMap<Layer, HTMLElement[]>()
 // Each shown layer's popup with what holds it, like a sheet's viewport.
@@ -1486,8 +1487,10 @@ function createPopupLayer<
       // disabled, hidden or made inert. A task later, so a list that recovers
       // focus to an item of its own goes first.
       let focused: Element | undefined
-      const recover = (from: Element) =>
-        setTimeout(() => {
+      let recovering: ReturnType<typeof setTimeout> | undefined
+      const recover = (from: Element) => {
+        clearTimeout(recovering)
+        recovering = setTimeout(() => {
           const active = activeElement(el.ownerDocument)
           if (
             store.get().open &&
@@ -1497,6 +1500,7 @@ function createPopupLayer<
             moveFocus(el)
           }
         })
+      }
       // Firefox and Safari fire no focusout for a focused element that's removed.
       const removal = new MutationObserver(() => {
         if (focused && !focused.isConnected) {
@@ -1521,15 +1525,34 @@ function createPopupLayer<
       if (current && composedContains(el, current)) {
         track(current)
       }
+      // A submenu renders inside its parent's content, so only the innermost
+      // popup takes a focus event, and the parent never pulls focus out of it.
+      const claim = (event: Event) => {
+        if (claimedFocus.has(event)) {
+          return false
+        }
+        claimedFocus.add(event)
+        return true
+      }
       cleanups.push(
-        on(el, "focusin", (event) => track(event.composedPath()[0] as Element)),
+        on(el, "focusin", (event) => {
+          if (claim(event)) {
+            track(event.composedPath()[0] as Element)
+          }
+        }),
         on(el, "focusout", (event) => {
+          if (!claim(event)) {
+            return
+          }
           focused = undefined
           if (!event.relatedTarget) {
             recover(event.composedPath()[0] as Element)
           }
         }),
-        () => removal.disconnect()
+        () => {
+          removal.disconnect()
+          clearTimeout(recovering)
+        }
       )
     }
     cleanups.push(guardFrames(el, () => tabMode() === "trap"))

@@ -16,6 +16,7 @@ import {
   composingEscape,
   dropFocus,
   emulateAndroidBack,
+  holdsFocus,
   moveIntoShadowRoot,
   openCloseWatchers,
   pressBack,
@@ -493,6 +494,17 @@ test.describe("submenu", () => {
       }
     )
   }
+
+  test("focus stays in the submenu when its focused element leaves the page", async ({
+    page,
+  }) => {
+    await page.keyboard.press("ArrowRight")
+    await expect(page.getByRole("menuitem", { name: "Email" })).toBeFocused()
+    const submenu = menuNamed(page, "Share")
+    await dropFocus(submenu, "remove")
+    await expect.poll(() => holdsFocus(submenu)).toBe(true)
+    await expect(submenu).toBeVisible()
+  })
 
   test("ArrowLeft closes the submenu and returns focus to its trigger", async ({
     page,
