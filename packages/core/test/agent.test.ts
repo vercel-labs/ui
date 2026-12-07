@@ -4374,10 +4374,15 @@ describe("a primitive's agent key", () => {
     ).not.toContain("separator")
   })
 
-  test("a component with no name and no actions is left out of snapshot and query, and one with actions stays", async () => {
+  test("an empty component, with no name, state or actions, is left out of snapshot and query", async () => {
     const agent = createAgent()
+    const frame = definePrimitive({
+      name: "frame",
+      state: (_options: {}) => ({}),
+      api: () => ({}),
+      slots: (slot) => ({ root: slot({ attrs: () => ({}) }) }),
+    })({ id: "frame" })
     const reading = progress({ id: "unnamed", value: 2, max: 4 })
-    const bar = document.body.appendChild(document.createElement("div"))
     const section = collapsible({ id: "orders", defaultOpen: true })
     const root = document.body.appendChild(document.createElement("div"))
     const panel = root.appendChild(
@@ -4387,7 +4392,15 @@ describe("a primitive's agent key", () => {
       })
     )
     cleanups.push(
-      bind(reading.part("root"), bar),
+      bind(
+        frame.part("root"),
+        document.body.appendChild(document.createElement("div"))
+      ),
+      () => frame.destroy(),
+      bind(
+        reading.part("root"),
+        document.body.appendChild(document.createElement("div"))
+      ),
       () => reading.destroy(),
       bind(section.part("root"), root),
       bind(section.part("panel"), panel),
@@ -4397,9 +4410,10 @@ describe("a primitive's agent key", () => {
       .snapshot()
       .filter((component) => !component.offPage)
       .map((component) => component.component)
-    expect(listed).not.toContain("progress")
+    expect(listed).not.toContain("frame")
+    expect(listed).toContain("progress")
     expect(listed).toContain("collapsible")
-    expect(await agent.query({ kind: "progress" })).toEqual([])
+    expect(await agent.query({ kind: "frame" })).toEqual([])
   })
 
   test("a toast region is listed only while it holds a toast", () => {
