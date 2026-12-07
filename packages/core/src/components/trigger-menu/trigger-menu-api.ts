@@ -739,15 +739,27 @@ function triggerMenuApiBody(
         : null
     },
     insert(content: string | TokenInsert) {
+      if (levels.caret() === null) {
+        editor()?.element?.focus()
+      }
       const at = levels.caret()
       if (at === null) {
-        return
+        return false
       }
       const level = levels.current()
       select.write({ start: level ? level.match.start : at, end: at }, content)
       if (level) {
         levels.end("item-press")
       }
+      return true
+    },
+    choose(value: string) {
+      const entry = levels.current() ? listbox.find(value) : undefined
+      if (!entry || listbox.disabled(entry)) {
+        return false
+      }
+      select.choose(value)
+      return true
     },
     focus: () => editor()?.element?.focus(),
     // Internal. Used by slots and adapters.
