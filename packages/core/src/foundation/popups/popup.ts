@@ -33,6 +33,7 @@ import {
   sourceOf,
   trackInput,
 } from "../kernel/modality"
+import { whenKept } from "../kernel/keep"
 import { isAfter } from "../kernel/order"
 import { isHandingOver } from "../kernel/primitive"
 import { isBrowser } from "../platform/env"
@@ -778,7 +779,7 @@ function createPopupLayer<
   function recordScroll() {
     stopWatching()
     scrolled = undefined
-    if (typeof document === "undefined" || bound || !behavior.movesFocus) {
+    if (!isBrowser || bound || !behavior.movesFocus) {
       return
     }
     const positions = new Map<Element, [number, number]>()
@@ -805,8 +806,14 @@ function createPopupLayer<
     watching = undefined
   }
 
+  // Mounted open, the page is read once the framework keeps the instance,
+  // since making it reads nothing. Most keep it before the content mounts.
   if (store.get().open) {
-    recordScroll()
+    whenKept(() => {
+      if (store.get().open && !scrolled) {
+        recordScroll()
+      }
+    })
   }
 
   let wasOpen = store.get().open

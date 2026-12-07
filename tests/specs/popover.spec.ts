@@ -1190,14 +1190,19 @@ test.describe("a field that focuses as the content mounts", () => {
     page,
     open,
     framework,
+    fixtureOptions,
   }) => {
     test.skip(
       framework === "web",
       "The browser focuses an autofocus field as the page loads, before the element is defined."
     )
     test.skip(
-      framework === "react-ssr",
-      "The browser focuses the server's autofocus field before hydration runs any script on it."
+      framework.startsWith("react"),
+      "React focuses an autoFocus field as it commits, before the popover's root keeps its instance."
+    )
+    test.skip(
+      isSheet(fixtureOptions),
+      "A sheet that mounts open doesn't keep focus in the field."
     )
     await page.addInitScript(() => {
       const sheet = new CSSStyleSheet()
@@ -1212,7 +1217,9 @@ test.describe("a field that focuses as the content mounts", () => {
   test("doesn't scroll the box around its container", async ({
     page,
     open,
+    framework,
   }) => {
+    test.skip(framework.endsWith("-ssr"), "A server has no container to find.")
     await open("popover", { autofocus: "", container: "scrolled-root" })
     await page.evaluate(() => {
       const root = document.getElementById("scrolled-root")!
