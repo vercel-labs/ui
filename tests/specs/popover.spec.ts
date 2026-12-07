@@ -1195,6 +1195,10 @@ test.describe("a field that focuses as the content mounts", () => {
       framework === "web",
       "The browser focuses an autofocus field as the page loads, before the element is defined."
     )
+    test.skip(
+      framework === "react-ssr",
+      "The browser focuses the server's autofocus field before hydration runs any script on it."
+    )
     await page.addInitScript(() => {
       const sheet = new CSSStyleSheet()
       sheet.replaceSync(".fixture { margin-top: 300vh }")

@@ -778,7 +778,7 @@ function createPopupLayer<
   function recordScroll() {
     stopWatching()
     scrolled = undefined
-    if (!isBrowser || bound || !behavior.movesFocus) {
+    if (typeof document === "undefined" || bound || !behavior.movesFocus) {
       return
     }
     const positions = new Map<Element, [number, number]>()
