@@ -251,6 +251,14 @@ test.describe("drops and pastes", () => {
     await expect(lastAction(page)).toHaveText("")
   })
 
+  test("a paste into a text field of a copied image with HTML and no text takes the image", async ({
+    page,
+  }) => {
+    const note = page.getByRole("textbox", { name: f.note.label })
+    expect(await paste(note, [png], "", '<img src="a.png">')).toBe(true)
+    await expect(lastAction(page)).toHaveText("attachments:paste:a.png|")
+  })
+
   test("a paste into a text field of a file with only its name as text takes the file", async ({
     page,
   }) => {

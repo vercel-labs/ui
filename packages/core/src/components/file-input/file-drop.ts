@@ -1,4 +1,5 @@
 import { setRelativePath } from "../../foundation/forms/files"
+import { isField } from "../../foundation/platform/field"
 
 // Drags that started in this document: text, links, images and draggable
 // elements. They can carry "Files" too, like an image in Chromium, but they're
@@ -47,34 +48,16 @@ function pastedFiles(event: ClipboardEvent) {
     .filter((file): file is File => !!file)
 }
 
-const notText = new Set([
-  "button",
-  "checkbox",
-  "color",
-  "file",
-  "hidden",
-  "image",
-  "radio",
-  "range",
-  "reset",
-  "submit",
-])
-
-const isTextField = (target: EventTarget | null) =>
-  target instanceof HTMLElement &&
-  (target.isContentEditable ||
-    target instanceof HTMLTextAreaElement ||
-    (target instanceof HTMLInputElement && !notText.has(target.type)))
-
 // Cells copied from a spreadsheet carry a picture of themselves beside their
 // text and HTML, so a paste into a text field is the text's. A file copied in
-// a file manager carries at most its name as text, and no HTML.
+// a file manager carries no HTML, and a copied image no text.
 function pastesText(event: ClipboardEvent) {
-  const types = event.clipboardData?.types ?? []
+  const data = event.clipboardData
   return (
-    isTextField(event.target) &&
-    types.includes("text/plain") &&
-    types.includes("text/html")
+    !!data &&
+    isField(event.target) &&
+    data.types.includes("text/html") &&
+    !!data.getData("text/plain").trim()
   )
 }
 
