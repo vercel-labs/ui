@@ -25,6 +25,7 @@ import {
   type SheetState,
 } from "../motion/machine"
 import { nearestIndex } from "../motion/projection"
+import { createWheelRest } from "../motion/wheel-rest"
 import { settleTime, solveSpring, springLinearEasing } from "../motion/spring"
 import { on } from "../kernel/events"
 import { isIOS } from "../platform/env"
@@ -34,6 +35,7 @@ import {
   openHold,
   sampleTranslate,
   setStyles,
+  startAt,
   toolbarBleed,
   type SheetDriver,
   type SheetDriverOptions,
@@ -64,6 +66,12 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
     startTime: number
   } | null = null
   let touching = false
+  let scrolledByGesture = false
+  // A finger or a wheel that may scroll the sheet's scroller next, like a
+  // flick whose first scroll event comes after the finger lifts.
+  let gesture = false
+  let gestureTimer = 0
+  const wheelRest = createWheelRest(restTimeout)
   // The browser's scroll ended before the page heard the finger lift.
   let restMissed = false
   let dragging = false
@@ -122,6 +130,8 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
     ),
     on(host, "touchend", onTouchEnd, { passive: true }),
     on(host, "touchcancel", onTouchEnd, { passive: true }),
+    on(host, "touchmove", onGesture, { passive: true }),
+    on(host, "wheel", onWheel, { passive: true }),
   ]
   // Only iOS draws the page under its toolbar, so elsewhere the sheet closes
   // at the screen's edge. A sheet touching the edge still counts as intersecting.
@@ -185,6 +195,9 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
     if (flip || closing) {
       return
     }
+    if (touching || gesture) {
+      scrolledByGesture = true
+    }
     if (caught && touching && Math.abs(host.scrollTop - caught.offsetTop) > 1) {
       releaseCatch()
     }
@@ -195,8 +208,24 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
       frame ||= view.requestAnimationFrame(followScroll)
     }
     view.clearTimeout(restTimer)
-    if (!supportsScrollEnd && !touching) {
+    if ((!supportsScrollEnd || wheelRest.held()) && !touching) {
       restTimer = view.setTimeout(onRest, restTimeout)
+    }
+  }
+
+  // A gesture that scrolled only a list inside the sheet stops counting once it
+  // ends, so a later scroll from code isn't taken for it.
+  function onWheel(event: WheelEvent) {
+    if (wheelRest.wheel(event, true)) {
+      onGesture()
+    }
+  }
+
+  function onGesture() {
+    gesture = true
+    view.clearTimeout(gestureTimer)
+    if (!touching) {
+      gestureTimer = view.setTimeout(() => (gesture = false), restTimeout)
     }
   }
 
@@ -207,6 +236,9 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
 
   function onTouchEnd() {
     touching = false
+    if (gesture) {
+      onGesture()
+    }
     setDragging(false)
     if (caught) {
       releaseCatch()
@@ -245,7 +277,24 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
     if (flip || closing) {
       return
     }
+    if (wheelRest.holds()) {
+      view.clearTimeout(restTimer)
+      restTimer = view.setTimeout(onRest, restTimeout)
+      return
+    }
     const config = options.config()
+    // A scroll from code, like `scrollIntoView`, never closes the sheet. One
+    // that reveals a focused field moves it to the nearest snap point.
+    const resting = config.snapPoints.find((point) => point.id === targetId)
+    if (
+      !scrolledByGesture &&
+      resting &&
+      scrollExtent() < config.snapPoints[0].extent - 1
+    ) {
+      return animateTo(resting.extent, scrollExtent(), performance.now(), () =>
+        settle(resting.id)
+      )
+    }
     // iOS momentum can stop a swipe a pixel or two short of closed, where the
     // sheet is below the screen but the visibility check still counts it as shown.
     if (
@@ -272,6 +321,7 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
     const entry = entries[entries.length - 1]
     if (
       entry.isIntersecting ||
+      !scrolledByGesture ||
       flip ||
       closing ||
       targetId === null ||
@@ -348,7 +398,7 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
         fill: "both",
       }
     )
-    animation.startTime = startTime
+    startAt(animation, startTime)
     flip = { animation, to: target, extentAt, startTime }
     options.onMotion({ type: "settle", extentAt, startTime, duration })
     animation.onfinish = () => {
@@ -380,6 +430,7 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
     const index = config.snapPoints.findIndex((point) => point.id === id)
     state = initialState(config.snapPoints[index].extent, index)
     targetId = id
+    scrolledByGesture = false
     host.style.pointerEvents = options.isInteractive(id) ? "none" : "auto"
     const atLargest = index === config.snapPoints.length - 1
     for (const [area, [value, priority]] of scrollAreas) {
@@ -529,6 +580,7 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
       stopFlip()
       releaseCatch()
       view.clearTimeout(restTimer)
+      view.clearTimeout(gestureTimer)
       if (frame) {
         view.cancelAnimationFrame(frame)
       }
