@@ -80,3 +80,30 @@ test("scrollToIndex keeps its row at the top as the rows above it measure", () =
   render()
   expect(topOf(rows, 500)).toBe(el.scrollTop)
 })
+
+test("a measured row above the fold that resizes after a jump moves the scroller, and the rows measured after it don't", () => {
+  const rows = createVirtualizer({ count: () => 1000, estimate: () => 64 })
+  const el = scroller(() => rows.size())
+  cleanups.push(rows.connect(el))
+  el.scrollTop = 2500
+  el.dispatchEvent(new Event("scroll"))
+  const above = rows.items()[0].index
+  let height = 100
+  const row = document.createElement("div")
+  row.getBoundingClientRect = () => ({ height, width: 300 }) as DOMRect
+  cleanups.push(rows.measure(above, row))
+  expect(el.scrollTop).toBe(2500)
+  height = 150
+  cleanups.push(rows.measure(above, row))
+  expect(el.scrollTop).toBe(2550)
+  const measured = new Set([above])
+  let next = rows.items().find(({ index }) => !measured.has(index))
+  while (next) {
+    const other = document.createElement("div")
+    other.getBoundingClientRect = () => ({ height: 100, width: 300 }) as DOMRect
+    measured.add(next.index)
+    cleanups.push(rows.measure(next.index, other))
+    next = rows.items().find(({ index }) => !measured.has(index))
+  }
+  expect(el.scrollTop).toBe(2550)
+})

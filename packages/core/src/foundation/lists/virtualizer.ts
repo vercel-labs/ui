@@ -337,6 +337,8 @@ function createVirtualizer(options: VirtualizerOptions) {
         scroller.scrollTop += change
       }
       read()
+      // Its own correction isn't a scroll, so a jump stays a jump.
+      scrolled = false
     }
     update()
   }
