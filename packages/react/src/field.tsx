@@ -206,7 +206,11 @@ function FieldControl({
     return outside("control", "input", { ...rest, name, render })
   }
   const [props, element] = ownDescription(rest, render)
-  const control = { id: props.id, describedBy: props["aria-describedby"] }
+  const control = {
+    id: props.id,
+    describedBy: props["aria-describedby"],
+    named: props["aria-label"] != null,
+  }
   const user = { ...props, render: element, name: name ?? field.name }
   return (
     <InField

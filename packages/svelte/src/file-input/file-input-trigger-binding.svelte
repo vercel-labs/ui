@@ -21,7 +21,8 @@
   const trigger = useHandlePart(() => owner, "trigger")
   const control = field?.control(
     () => rest.id,
-    () => rest["aria-describedby"]
+    () => rest["aria-describedby"],
+    () => rest["aria-label"] != null
   )
 </script>
 

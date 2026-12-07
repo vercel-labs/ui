@@ -137,7 +137,8 @@ An always-visible list to choose one option from, or several with `multiple`.
   const root = useHandlePart(listbox, "root")
   const control = field?.control(
     () => rest.id as string | undefined,
-    () => rest["aria-describedby"]
+    () => rest["aria-describedby"],
+    () => rest["aria-label"] != null
   )
   // The hidden inputs that take part in a form: one for the value, or one
   // more per value with `multiple`. The input's attributes change with the

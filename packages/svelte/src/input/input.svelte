@@ -65,7 +65,8 @@ A native <input>, wired to the Field it's in.
   )
   const control = field?.control(
     () => rest.id as string | undefined,
-    () => rest["aria-describedby"]
+    () => rest["aria-describedby"],
+    () => rest["aria-label"] != null
   )
   // A controlled value is the DOM property, which the spread writes on every
   // change. A default is the `value` attribute, which a form reset returns to,

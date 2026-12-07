@@ -112,7 +112,8 @@ The root: a group around the picker's parts, and the hidden input the form submi
   const input = useHandlePart(picker, "hidden-input")
   const fieldControl = field?.control(
     () => rest.id,
-    () => rest["aria-describedby"]
+    () => rest["aria-describedby"],
+    () => rest["aria-label"] != null
   )
 </script>
 

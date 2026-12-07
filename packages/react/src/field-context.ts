@@ -59,7 +59,11 @@ function useJoinField(field: FieldContextValue | null, own?: { id?: string }) {
       const merged = slotIn(
         field,
         "control",
-        { id: (own ?? props).id, describedBy: props["aria-describedby"] },
+        {
+          id: (own ?? props).id,
+          describedBy: props["aria-describedby"],
+          named: props["aria-label"] != null,
+        },
         {
           ...props,
           id: undefined,

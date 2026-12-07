@@ -82,7 +82,8 @@ A control that turns a setting on or off, with the hidden native input that take
   const input = useHandlePart(control, "input")
   const inField = field?.control(
     () => rest.id,
-    () => rest["aria-describedby"]
+    () => rest["aria-describedby"],
+    () => rest["aria-label"] != null
   )
 </script>
 

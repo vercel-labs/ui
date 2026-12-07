@@ -89,7 +89,8 @@ text. Its text is its content, so it takes no children.
   )
   const control = field?.control(
     () => rest.id as string | undefined,
-    () => rest["aria-describedby"]
+    () => rest["aria-describedby"],
+    () => rest["aria-label"] != null
   )
   const element = () => elementProps(states(), field, rest)
   const bound = wrapPart(root, control)

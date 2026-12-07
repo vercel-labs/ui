@@ -39,12 +39,17 @@ const merge = (own: Attrs, control: Attrs) => {
   return merged
 }
 
-// The author's own id and description on the control, which the field keeps.
+// The author's own id, description and label on the control, which the
+// field keeps.
 // Read from the template, since the element may hold what the server wrote.
 function controlProps() {
   const read = (name: string) =>
     inject(new HostAttributeToken(name), { optional: true }) ?? undefined
-  const props = { id: read("id"), describedBy: read("aria-describedby") }
+  const props = {
+    id: read("id"),
+    describedBy: read("aria-describedby"),
+    named: read("aria-label") !== undefined,
+  }
   return () => props
 }
 
@@ -52,11 +57,15 @@ function controlProps() {
  * Controls inside a field take its name and disabled state, and its ids and
  * validity through `joined`, which goes to the `usePart` of the element the
  * label names. Undefined outside a field. Call it in a field initializer.
- * `props` replaces the id and description read from the element.
+ * `props` replaces the id, description and `aria-label` read from the element.
  * @experimental
  */
 function useFieldControl(
-  props: () => { id?: string; describedBy?: string } = controlProps()
+  props: () => {
+    id?: string
+    describedBy?: string
+    named?: boolean
+  } = controlProps()
 ) {
   const context = inject(FieldContext, { optional: true })
   if (!context) {

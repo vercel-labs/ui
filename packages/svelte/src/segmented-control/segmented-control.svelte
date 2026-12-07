@@ -98,7 +98,8 @@ buttons, with an indicator that slides to the checked item.
   const root = useHandlePart(control, "root")
   const fieldControl = field?.control(
     () => rest.id,
-    () => rest["aria-describedby"]
+    () => rest["aria-describedby"],
+    () => rest["aria-label"] != null
   )
 </script>
 

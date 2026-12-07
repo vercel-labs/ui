@@ -103,7 +103,8 @@ and `aria-busy`, go to that input.
   })
   const fieldControl = field?.control(
     () => split.named.id as string | undefined,
-    () => rest["aria-describedby"]
+    () => rest["aria-describedby"],
+    () => rest["aria-label"] != null
   )
 </script>
 

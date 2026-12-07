@@ -5,6 +5,7 @@ import { afterEach, expect, test } from "vitest"
 import { Checkbox } from "../src/checkbox"
 import { Combobox, ComboboxInput, ComboboxLabel } from "../src/combobox"
 import { Field, FieldLabel } from "../src/field"
+import { Input } from "../src/input"
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "../src/menu"
 import { Popover, PopoverContent, PopoverTrigger } from "../src/popover"
 import { Select, SelectLabel, SelectTrigger, SelectValue } from "../src/select"
@@ -152,4 +153,20 @@ test("a checkbox rendered as an element that takes no focus is still a tab stop"
   expect(
     view.querySelector('[role="checkbox"]')!.getAttribute("tabindex")
   ).toBe("0")
+})
+
+test("a control in a field goes back to the field's label when the label passed to it is taken away", async () => {
+  const view = (label?: string) => (
+    <Field>
+      <FieldLabel>Email</FieldLabel>
+      <Input aria-label={label} />
+    </Field>
+  )
+  const container = await render(view("Email for a sign-in link"))
+  const input = container.querySelector("input")!
+  expect(input.hasAttribute("aria-labelledby")).toBe(false)
+  await React.act(async () => root!.render(view()))
+  expect(input.getAttribute("aria-labelledby")).toBe(
+    container.querySelector("label")!.id
+  )
 })

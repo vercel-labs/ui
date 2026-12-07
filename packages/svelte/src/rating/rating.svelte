@@ -112,7 +112,8 @@ preview while a pointer moves over them. Its content renders once per star.
   const root = useHandlePart(control, "root")
   const fieldControl = field?.control(
     () => rest.id,
-    () => rest["aria-describedby"]
+    () => rest["aria-describedby"],
+    () => rest["aria-label"] != null
   )
   const stars = $derived(Array.from({ length: max }, (_, at) => at + 1))
 </script>

@@ -79,11 +79,13 @@ function useFieldControl() {
     // stays ahead of the field's.
     control(
       id: () => string | null | undefined,
-      describedBy?: () => string | null | undefined
+      describedBy?: () => string | null | undefined,
+      named?: () => boolean
     ) {
       const part = useHandlePart(field, "control", () => ({
         id: id() ?? undefined,
         describedBy: describedBy?.() ?? undefined,
+        named: named?.(),
       }))
       // The field's label names the control over the control's own, like a ComboboxLabel's, but not over the author's.
       // check-code: allow return-type the spread drops SlotAttributes' index signatures, so callers would lose its attachments.

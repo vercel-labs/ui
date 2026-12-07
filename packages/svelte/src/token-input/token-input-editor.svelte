@@ -31,7 +31,8 @@ style it, and show the placeholder with `data-empty`.
   const editor = useHandlePart(input, "editor", () => ({ placeholder }))
   const control = field?.control(
     () => rest.id as string | undefined,
-    () => rest["aria-describedby"]
+    () => rest["aria-describedby"],
+    () => rest["aria-label"] != null
   )
   // The first value as markup, so a server render shows it. Svelte never
   // touches it again: the core owns the content once it binds, and takes

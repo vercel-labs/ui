@@ -36,7 +36,11 @@ function useFieldControl(own?: Record<string, unknown>) {
       const label = props["aria-labelledby"]
       const merged = field.slot(
         "control",
-        { id, describedBy: props["aria-describedby"] },
+        {
+          id,
+          describedBy: props["aria-describedby"],
+          named: props["aria-label"] != null,
+        },
         {
           ...props,
           id: undefined,

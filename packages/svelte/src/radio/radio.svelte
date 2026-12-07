@@ -32,7 +32,8 @@ A radio and the hidden native radio that takes part in the form.
   const input = useHandlePart(group, "input", item)
   const control = field?.control(
     () => rest.id,
-    () => rest["aria-describedby"]
+    () => rest["aria-describedby"],
+    () => rest["aria-label"] != null
   )
 </script>
 

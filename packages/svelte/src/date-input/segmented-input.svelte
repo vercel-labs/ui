@@ -93,7 +93,8 @@ names, its segments, and the hidden input the value submits with.
   const hidden = useHandlePart(handle, "hidden-input")
   const group = field?.control(
     () => rest.id as string | undefined,
-    () => rest["aria-describedby"] as string | undefined
+    () => rest["aria-describedby"] as string | undefined,
+    () => rest["aria-label"] != null
   )
 </script>
 

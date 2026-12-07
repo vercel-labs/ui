@@ -29,6 +29,7 @@ class OTPInputControl {
     const field = useFieldControl(() => ({
       id: root.moved["id"],
       describedBy: root.named()["aria-describedby"],
+      named: root.named()["aria-label"] != null,
     }))
     bindAttributes(
       el,

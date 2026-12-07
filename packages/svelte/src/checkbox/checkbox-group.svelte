@@ -95,7 +95,8 @@ each checkbox, sits in a field.
   const input = useHandlePart(group, "group-input")
   const control = field?.control(
     () => rest.id,
-    () => rest["aria-describedby"]
+    () => rest["aria-describedby"],
+    () => rest["aria-label"] != null
   )
 </script>
 

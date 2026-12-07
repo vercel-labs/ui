@@ -6,6 +6,8 @@ import { expect, test } from "vitest"
 import { createSSRApp, h, type VNodeChild } from "vue"
 import { Calendar, CalendarNext, CalendarPrevious } from "../src/calendar"
 import { Combobox, ComboboxInput, ComboboxLabel } from "../src/combobox"
+import { Field, FieldLabel } from "../src/field"
+import { Input } from "../src/input"
 
 const render = (view: () => VNodeChild) =>
   renderToString(createSSRApp(() => view()))
@@ -44,4 +46,17 @@ test("a combobox input takes the autocomplete and label passed to it, and keeps 
   expect(attribute(html, "<input", "autocomplete")).toBe("email")
   expect(attribute(html, "<input", "aria-label")).toBe("Work email")
   expect(attribute(html, "<input", "role")).toBe("combobox")
+})
+
+test("a control in a field is named by the label passed to it over the field's label", async () => {
+  const html = await render(() =>
+    h(Field, null, () => [
+      h(FieldLabel, null, () => "Email"),
+      h(Input, { "aria-label": "Email for a sign-in link" }),
+    ])
+  )
+  expect(attribute(html, "<input", "aria-label")).toBe(
+    "Email for a sign-in link"
+  )
+  expect(attribute(html, "<input", "aria-labelledby")).toBeUndefined()
 })
