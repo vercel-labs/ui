@@ -174,22 +174,8 @@ function renderPopupTitle(el: HTMLElement) {
   el.setAttribute("aria-level", "2")
 }
 
-// The trigger's own button or link, the first one `selector` matches. One in
-// a tooltip or hover card nested in the trigger, like a button in a table row
-// with a tooltip of its own, is that one's trigger.
-function hoverTarget(el: HTMLElement, selector: string) {
-  const nested = (target: HTMLElement) =>
-    el.contains(target.closest("ui-tooltip, ui-hover-card"))
-  return (
-    [...el.querySelectorAll<HTMLElement>(selector)].find(
-      (target) => !nested(target)
-    ) ?? (el.firstElementChild as HTMLElement)
-  )
-}
-
 export {
   closesOnOutsidePress,
-  hoverTarget,
   isSheetViewport,
   popupApi,
   popupKinds,

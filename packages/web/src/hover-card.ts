@@ -1,12 +1,6 @@
 import { hoverCard } from "@ui-sdk/core/hover-card"
-import { createParts } from "./define-element"
-import {
-  hoverTarget,
-  popupApi,
-  popupKinds,
-  popupPortal,
-  popupState,
-} from "./popup"
+import { createParts, wrappedDescendant } from "./define-element"
+import { popupApi, popupKinds, popupPortal, popupState } from "./popup"
 
 const owner = "ui-hover-card"
 
@@ -37,7 +31,7 @@ function defineHoverCardElements() {
     trigger: {
       tag: "ui-hover-card-trigger",
       display: "contents",
-      target: (el) => hoverTarget(el, "a[href], button"),
+      target: wrappedDescendant("a[href], button"),
     },
     content: { tag: "ui-hover-card-content", kinds: popupKinds },
     arrow: { tag: "ui-hover-card-arrow", display: "block" },

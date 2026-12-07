@@ -241,6 +241,30 @@ type Covered = {
 }
 let covered: Covered[] = []
 
+// The one a hover close or a takeover is closing, which passes on what it covered.
+let handingOn: PopupCore | undefined
+
+function hideHandingOn(
+  core: PopupCore,
+  close: Parameters<PopupCore["control"]["hide"]>[0]
+) {
+  handingOn = core
+  const hidden = core.control.hide(close)
+  handingOn = undefined
+  return hidden
+}
+
+// What it covered stays closed, and what those covered too.
+function release(core: PopupCore) {
+  const gone = new Set([core])
+  for (let index = covered.length - 1; index >= 0; index--) {
+    if (gone.has(covered[index].by)) {
+      gone.add(covered[index].core)
+      covered.splice(index, 1)
+    }
+  }
+}
+
 // `core`, opening on `target`, closes `other`.
 function takeOver(
   other: PopupCore,
@@ -252,7 +276,7 @@ function takeOver(
   const { trigger: key, payload } = other.store.get()
   const opener = other.popup.opener()
   const listed = hoverOpened.has(other)
-  if (!other.control.hide(close)) {
+  if (!hideHandingOn(other, close)) {
     return
   }
   if (
@@ -361,9 +385,8 @@ function hoverOpening(core: PopupCore, group?: ReturnType<typeof warmGroup>) {
   const { store, options, preset } = core
   core.onDestroy(() => {
     hoverOpened.delete(core)
-    covered = covered.filter(
-      (entry) => entry.core !== core && entry.by !== core
-    )
+    covered = covered.filter((entry) => entry.core !== core)
+    release(core)
   })
   const intent = createHoverIntent({
     trigger: core.triggerElement,
@@ -375,7 +398,9 @@ function hoverOpening(core: PopupCore, group?: ReturnType<typeof warmGroup>) {
       if (core.popup.element()?.contains(document.activeElement)) {
         return
       }
-      if (core.control.hide({ reason: "trigger-hover", event, focus: false })) {
+      if (
+        hideHandingOn(core, { reason: "trigger-hover", event, focus: false })
+      ) {
         uncover(core, event)
       }
     },
@@ -387,6 +412,15 @@ function hoverOpening(core: PopupCore, group?: ReturnType<typeof warmGroup>) {
 
   return {
     clear: intent.clear,
+    // Shown, it's no longer covered. Closed by Escape, a press or focus
+    // leaving, what it covered stays closed.
+    change(open: boolean) {
+      if (open) {
+        covered = covered.filter((entry) => entry.core !== core)
+      } else if (handingOn !== core) {
+        release(core)
+      }
+    },
     // The pointer entered a trigger, with its key, or the content, without one.
     enter(event: PointerEvent, key?: string, payload?: unknown) {
       if (!opens()) {

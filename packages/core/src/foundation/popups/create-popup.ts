@@ -457,6 +457,7 @@ function createPopup<
     onOpenChange(open, closed) {
       rules?.onOpenChange?.(open, closed)
       group?.change(open)
+      hover?.change(open)
       if (open) {
         presentation?.open()
         updateModal()

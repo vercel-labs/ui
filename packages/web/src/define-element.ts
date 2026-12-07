@@ -98,6 +98,34 @@ const wrappedChild = (selector: string) => (el: HTMLElement) =>
   (el.firstElementChild as HTMLElement | null)
 
 /**
+ * A `target` for a wrapper part around more than a button, like a tooltip's
+ * trigger around a table cell: its first element matching `selector` that
+ * no component inside it binds, else its first child.
+ */
+const wrappedDescendant = (selector: string) => (el: HTMLElement) => {
+  const owned = (target: HTMLElement) => {
+    for (
+      let node = target.parentElement;
+      node && node !== el;
+      node = node.parentElement
+    ) {
+      if (
+        rootTargets.has(node.localName) &&
+        boundElement(node, rootTargets.get(node.localName)) !== target
+      ) {
+        return true
+      }
+    }
+    return false
+  }
+  return (
+    [...el.querySelectorAll<HTMLElement>(selector)].find(
+      (target) => !owned(target)
+    ) ?? (el.firstElementChild as HTMLElement | null)
+  )
+}
+
+/**
  * A `target` for a wrapper part that binds a button: the one written inside
  * it, else a new one holding what the part held. `fill` fills a button that
  * would be empty, like with an arrow or an icon.
@@ -2422,6 +2450,11 @@ type RootOptions<P extends Primitive> = {
 
 // The root tags defined for each primitive, so the parts defined after them find their owner.
 const rootTags = new WeakMap<Primitive, string[]>()
+// Every root tag defined, with what its own slot binds.
+const rootTargets = new Map<
+  string,
+  ((el: HTMLElement) => HTMLElement | null) | undefined
+>()
 
 // A schema's props as an element reads them. Callbacks need no attribute,
 // since every `on*` prop fires an event. `id` is the element's own attribute,
@@ -2514,6 +2547,7 @@ function partElement<P extends Primitive>(
     rootTags.set(primitive, [
       ...new Set([...(rootTags.get(primitive) ?? []), tag]),
     ])
+    rootTargets.set(tag, options.target)
     // `debug` is every owner's own attribute.
     const { debug: _debug, ...optionSchema } = schema.options
     const props = elementProps(optionSchema, schema, kinds)
@@ -2737,4 +2771,5 @@ export {
   whenGone,
   wrappedButton,
   wrappedChild,
+  wrappedDescendant,
 }

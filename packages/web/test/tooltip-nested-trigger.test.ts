@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeAll, expect, test } from "vitest"
 import { defineHoverCardElements } from "../src/hover-card"
+import { definePopoverElements } from "../src/popover"
 import { defineTooltipElements } from "../src/tooltip"
 
 const wait = () => new Promise((resolve) => setTimeout(resolve, 10))
@@ -11,6 +12,7 @@ beforeAll(() => {
   ).getAnimations ??= () => []
   defineTooltipElements()
   defineHoverCardElements()
+  definePopoverElements()
 })
 
 test("a tooltip trigger around another tooltip's button describes its own element, not that button", async () => {
@@ -59,4 +61,27 @@ test("a hover card trigger around a tooltip's button opens from its own element"
   expect(document.querySelector("button")!.getAttribute("data-slot")).toBe(
     "tooltip-trigger"
   )
+})
+
+test("a tooltip trigger around a popover's trigger button describes its own element", async () => {
+  document.body.innerHTML = `
+    <ui-tooltip>
+      <ui-tooltip-trigger>
+        <span tabindex="0">Invoice 1042
+          <ui-popover>
+            <ui-popover-trigger><button>Share</button></ui-popover-trigger>
+            <ui-popover-content>Share this invoice</ui-popover-content>
+          </ui-popover>
+        </span>
+      </ui-tooltip-trigger>
+      <ui-tooltip-content>Paid on March 3</ui-tooltip-content>
+    </ui-tooltip>`
+  await wait()
+  const content = document.querySelector("ui-tooltip-content")!.id
+  expect(document.querySelector("span")!.getAttribute("aria-describedby")).toBe(
+    content
+  )
+  expect(
+    document.querySelector("button")!.getAttribute("aria-describedby")
+  ).toBeNull()
 })

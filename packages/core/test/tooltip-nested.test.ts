@@ -193,3 +193,59 @@ test("a covered tooltip disabled meanwhile stays closed when the pointer comes b
   expect(inner.state.open).toBe(false)
   expect(outer.state.open).toBe(false)
 })
+
+test("a covered tooltip keyboard focus opened shows again while its trigger keeps focus", async () => {
+  const { outer, inner, cell, check } = nested()
+  cell.tabIndex = 0
+  await outer.keys("Tab")
+  await wait(10)
+  expect(document.activeElement).toBe(cell)
+  expect(outer.state.open).toBe(true)
+  pointer(check, "pointerenter", cell)
+  await wait(10)
+  expect(inner.state.open).toBe(true)
+  expect(outer.state.open).toBe(false)
+  pointer(check, "pointerleave", cell)
+  await wait(10)
+  expect(inner.state.open).toBe(false)
+  expect(outer.state.open).toBe(true)
+})
+
+test("a covered tooltip that's gone stays closed when the pointer leaves the inner trigger", async () => {
+  const opened: boolean[] = []
+  const { outer, inner, cell, check } = nested(tooltip, {
+    onOpenChange: (open: boolean) => opened.push(open),
+  })
+  pointer(cell, "pointerenter", null)
+  await wait(10)
+  pointer(check, "pointerenter", cell)
+  await wait(10)
+  document.body.append(cell)
+  outer.unmount()
+  hovered(cell)
+  pointer(check, "pointerleave", cell)
+  await wait(10)
+  expect(inner.state.open).toBe(false)
+  expect(opened.filter(Boolean)).toHaveLength(1)
+})
+
+test("after Escape, the covered tooltip stays closed when the inner one opens and closes again", async () => {
+  const { outer, inner, cell, check } = nested()
+  pointer(cell, "pointerenter", null)
+  await wait(10)
+  pointer(check, "pointerenter", cell)
+  await wait(10)
+  check.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+  )
+  await wait(10)
+  hovered(cell)
+  pointer(check, "pointerleave", cell)
+  pointer(check, "pointerenter", cell)
+  await wait(10)
+  expect(inner.state.open).toBe(true)
+  pointer(check, "pointerleave", cell)
+  await wait(10)
+  expect(inner.state.open).toBe(false)
+  expect(outer.state.open).toBe(false)
+})
