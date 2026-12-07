@@ -30,6 +30,7 @@ export {
   openedSince,
   persistentLayers,
   pushLayer,
+  raiseWhenBusy,
 } from "./layers"
 export { layoutBox, layoutOrigin, layoutSize } from "./layout"
 export {
@@ -46,6 +47,7 @@ export {
   prefersReducedMotion,
   rendersInside,
   supportsTopLayer,
+  watchPortals,
 } from "./platform"
 export {
   type Anchor,
@@ -64,5 +66,6 @@ export {
   entering,
   registerUninherited,
   setStyle,
+  visuallyHiddenStyle,
   writeStyle,
 } from "./style"
