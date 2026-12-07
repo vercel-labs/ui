@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { expect, test, vi } from "vitest"
+import { checkbox, checkboxGroup } from "../src/components/checkbox/checkbox"
+import { bind } from "../src/foundation/kernel/part"
 import {
   animateEntering,
   animateIn,
@@ -60,6 +62,38 @@ test("elements that enter together read their transitions after the calls, all b
     "finish 2",
   ])
   stops.forEach((stop) => stop())
+})
+
+test("the indicators a parent checkbox checks read their transitions once, after the binds", async () => {
+  const group = checkboxGroup({ id: "g", allValues: ["a", "b", "c"] })
+  const children = ["a", "b", "c"].map((value) => {
+    const child = checkbox({ id: value, value, group: () => group.api })
+    bind(
+      child.part("root"),
+      document.body.appendChild(document.createElement("button"))
+    )
+    return child
+  })
+  const parent = checkbox({ id: "p", parent: true, group: () => group.api })
+  parent.api.toggle({ reason: "press" })
+  let reads = 0
+  const enters: Animation[] = []
+  const unbinds = children.map((child) => {
+    const el = document.body.appendChild(document.createElement("span"))
+    const enter = transition(el)
+    enters.push(enter)
+    el.getAnimations = () => {
+      reads++
+      return el.hasAttribute("data-starting-style") ? [enter] : []
+    }
+    return bind(child.part("indicator", {}), el)
+  })
+  expect(reads).toBe(0)
+  await nextFrame()
+  expect(reads).toBe(3)
+  enters.forEach((enter) => expect(enter.finish).toHaveBeenCalledOnce())
+  unbinds.forEach((unbind) => unbind?.())
+  document.body.replaceChildren()
 })
 
 test("an enter stopped in the same task finishes nothing", async () => {

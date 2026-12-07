@@ -1,4 +1,8 @@
-import { animateIn, animateOut } from "../../foundation/motion/presence"
+import {
+  animateEntering,
+  animateIn,
+  animateOut,
+} from "../../foundation/motion/presence"
 import { isDisabled } from "../../foundation/forms/form"
 import { createController } from "../../foundation/kernel/controller"
 import type {
@@ -214,7 +218,7 @@ const radioGroupPrimitive = /* @__PURE__ */ definePrimitive({
           let stop: (() => void) | undefined
           let shown = store.get().value === key
           if (shown && api.isChanged()) {
-            stop = animateIn(el)
+            stop = animateEntering(el)
           }
           const unsubscribe = subscribe(part, () => {
             const { value, exiting } = store.get()

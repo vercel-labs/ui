@@ -96,6 +96,8 @@ function changedAtNow() {
 function jumpToStart() {
   const changedAt = changedAtNow()
   watcher?.disconnect()
+  // A new one each batch, so it never keeps a window that's gone, like a removed iframe's.
+  watcher = undefined
   const started = [...starting].map(([el, since]) =>
     startedIn(el, since, changedAt)
   )

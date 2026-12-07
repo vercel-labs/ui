@@ -20,7 +20,11 @@ import type {
   ItemIconProps,
   ItemIconState,
 } from "../../foundation/lists/item-icon"
-import { animateIn, animateOut } from "../../foundation/motion/presence"
+import {
+  animateEntering,
+  animateIn,
+  animateOut,
+} from "../../foundation/motion/presence"
 import { createRovingFocus } from "../../foundation/focus/roving-focus"
 import { moveIndex, stepFor } from "../../foundation/focus/collection"
 import { bindTabStop } from "../../foundation/focus/tabbable"
@@ -877,7 +881,7 @@ const tabsPrimitive = /* @__PURE__ */ definePrimitive({
         let stop: (() => void) | undefined
         let selected = api.internal.shows(store.get(), key)
         if (selected && api.internal.isChanged()) {
-          stop = animateIn(el)
+          stop = animateEntering(el)
         }
         cleanups.push(
           subscribe(part, () => {

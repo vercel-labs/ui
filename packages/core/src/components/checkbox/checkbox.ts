@@ -1,4 +1,8 @@
-import { animateIn, animateOut } from "../../foundation/motion/presence"
+import {
+  animateEntering,
+  animateIn,
+  animateOut,
+} from "../../foundation/motion/presence"
 import type { CheckboxGroupApi, CheckedState } from "./checkbox-group"
 import { createController } from "../../foundation/kernel/controller"
 import { deriveFromOptions } from "../../foundation/kernel/derive"
@@ -347,7 +351,7 @@ const checkboxPrimitive = /* @__PURE__ */ definePrimitive({
           let stop: (() => void) | undefined
           let shown = store.get().checked !== false
           if (shown && api.isChanged()) {
-            stop = animateIn(el)
+            stop = animateEntering(el)
           }
           const unsubscribe = store.subscribe(() => {
             const { checked, exiting } = store.get()
