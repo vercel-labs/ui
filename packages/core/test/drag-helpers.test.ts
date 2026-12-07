@@ -111,6 +111,21 @@ describe("settleDraft", () => {
     expect(clear).toHaveBeenCalledTimes(1)
   })
 
+  test("returns a stop that ends the wait without clearing", () => {
+    vi.useFakeTimers()
+    try {
+      const { store, value, before } = setup()
+      const clear = vi.fn()
+      const stop = settleDraft(store, value, before, clear)
+      stop()
+      vi.advanceTimersByTime(1000)
+      store.set({ value: ["b", "a"] })
+      expect(clear).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   test("clears a second later when the parent keeps the old value, and only once", () => {
     vi.useFakeTimers()
     try {

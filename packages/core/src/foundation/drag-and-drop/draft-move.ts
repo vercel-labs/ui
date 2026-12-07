@@ -56,6 +56,7 @@ function createDraftMove<
   value: valueKey,
   shown,
   same,
+  putDown,
   rebase,
   commit,
   say,
@@ -71,6 +72,8 @@ function createDraftMove<
   shown: (draft: Draft) => Value
   // Whether two values are the same, so a drop that moved nothing commits nothing.
   same: (a: Value, b: Value) => boolean
+  // The dropped draft as it waits for its value, with no item marked as moving.
+  putDown: (draft: Draft) => Draft
   // The draft over a value the owner changed mid-move: picked up from it again,
   // put where the user moved it if they did, or null when the item is gone.
   rebase: (draft: Draft, value: Value, moved: boolean) => Draft | null
@@ -87,25 +90,32 @@ function createDraftMove<
 }) {
   const stored = () => store.get()[draftKey] as Draft | null
   const value = () => store.get()[valueKey] as Value
-  // A dropped draft waits for its value without being held, and keys and
-  // drags treat its item as put down.
+  // A dropped draft waits for its value put down: not held, so keys and
+  // drags leave it alone, and the next move starts from what it shows.
   let held = false
+  let settling: Draft | null = null
+  let stopSettling: (() => void) | undefined
   const draft = () => (held ? stored() : null)
+  const latest = () => (settling ? shown(settling) : value())
   let moved = false
   // Read when the item is picked up, since a drag can render it as a new element before it ends.
   let grabbedAt: number | undefined
   let stopWatchingFocus: (() => void) | undefined
-  onDestroy(() => stopWatchingFocus?.())
+  onDestroy(() => {
+    stopWatchingFocus?.()
+    stopSettling?.()
+  })
   const writeDraft = (next: Draft | null) => {
-    if (next && !draft()) {
+    const holding = !!next && next !== settling
+    if (holding && !draft()) {
       grabbedAt = focusIn(element(next.key))
     }
     // A move the app ended by removing the item leaves its watcher behind.
-    if (!next || !draft()) {
+    if (!holding || !draft()) {
       stopWatchingFocus?.()
     }
-    moved = !!next && !!draft()
-    held = !!next
+    moved = holding && !!draft()
+    held = holding
     store.set({ [draftKey]: next } as Partial<State>)
   }
   // A write inside another, like the draft a drop clears, runs in its step.
@@ -171,24 +181,20 @@ function createDraftMove<
     held = false
     stopWatchingFocus?.()
     const before = value()
-    const changed = !same(shown(current), before)
+    const changed = !same(shown(current), latest())
     inStep(() => {
       if (changed && !commit(current, { reason, event })) {
-        writeDraft(null)
-        say("cancel", current, value())
+        writeDraft(settling)
+        say("cancel", current, latest())
         return
       }
       say("drop", current, shown(current))
-      // Keeps the draft until a controlled value's new value arrives. That
-      // renders in the owner's own update, so it skips `step`.
       if (!changed) {
+        writeDraft(settling)
+      } else if (value() !== before) {
         writeDraft(null)
       } else {
-        settleDraft(store, value, before, () => {
-          if (stored() === current) {
-            writeDraft(null)
-          }
-        })
+        settle(current, before)
       }
     })
     if (!current.pointer) {
@@ -196,13 +202,28 @@ function createDraftMove<
     }
   }
 
+  // Keeps the draft until a controlled value's new value arrives. That
+  // renders in the owner's own update, so it skips `step`.
+  function settle(current: Draft, before: Value) {
+    stopSettling?.()
+    const resting = putDown(current)
+    settling = resting
+    writeDraft(resting)
+    stopSettling = settleDraft(store, value, before, () => {
+      settling = null
+      if (stored() === resting) {
+        writeDraft(null)
+      }
+    })
+  }
+
   function cancel(refocus = true) {
     const current = draft()
     if (!current) {
       return
     }
-    setDraft(null)
-    say("cancel", current, value())
+    setDraft(settling)
+    say("cancel", current, latest())
     if (!current.pointer && refocus) {
       focusLater(current.key)
     }
@@ -210,7 +231,7 @@ function createDraftMove<
 
   return {
     draft,
-    value,
+    latest,
     setDraft,
     inStep,
     focusLater,

@@ -46,7 +46,8 @@ type SpansReason = "drag" | "move-key" | "remove-press" | "imperative"
 type SpansDraft<S extends Span = Span> = {
   /** The span being drawn, moved or resized. */
   id: string
-  action: SpanAction
+  /** Unset once the span is dropped, while the draft waits for the owner's spans. */
+  action?: SpanAction
   /** Every span as it shows now. */
   spans: S[]
 }
@@ -350,10 +351,28 @@ function createSpans<State extends object, S extends Span = Span>(
     return true
   }
 
-  // A dropped draft waits for its spans without being held, and keys and
-  // drags treat its span as let go.
+  // A dropped draft waits for its spans put down: not held, so keys and
+  // drags leave it alone, and the next change starts from what it shows.
   let held = false
   let moved = false
+  let settling: SpansDraft<S> | null = null
+  let stopSettling: (() => void) | undefined
+  context.onDestroy(() => stopSettling?.())
+  const latest = () => settling?.spans ?? value()
+
+  // Keeps the draft until a controlled value's new spans arrive.
+  function settle(current: SpansDraft<S>, before: S[]) {
+    stopSettling?.()
+    const resting = { id: current.id, spans: current.spans }
+    settling = resting
+    setDraft(resting)
+    stopSettling = settleDraft(store, value, before, () => {
+      settling = null
+      if (draft() === resting) {
+        setDraft(null)
+      }
+    })
+  }
 
   // The owner can change the spans mid-drag. The draft takes the spans they
   // have now, with the held one where the drag put it, or ends when it's gone
@@ -397,7 +416,7 @@ function createSpans<State extends object, S extends Span = Span>(
     next: (x: number, y: number) => S | undefined,
     click?: () => void
   ) {
-    const before = value()
+    const before = latest()
     let dragging = false
     let last: PointerEvent | undefined
     let point = { x: event.clientX, y: event.clientY }
@@ -432,7 +451,7 @@ function createSpans<State extends object, S extends Span = Span>(
         dragging = true
         held = true
         moved = false
-        setDraft({ id, action, spans: value() })
+        setDraft({ id, action, spans: latest() })
       },
       onMove: ({ x, y, event: moveEvent }) => {
         moveEvent.preventDefault()
@@ -457,7 +476,7 @@ function createSpans<State extends object, S extends Span = Span>(
           }
         }
         if (!current || canceled || !moved) {
-          return setDraft(null)
+          return setDraft(settling)
         }
         const base = value()
         if (
@@ -468,15 +487,11 @@ function createSpans<State extends object, S extends Span = Span>(
             action,
           })
         ) {
+          setDraft(settling)
+        } else if (value() !== base) {
           setDraft(null)
-        }
-        // Keeps the draft until a controlled value's new spans arrive.
-        else {
-          settleDraft(store, value, base, () => {
-            if (draft() === current) {
-              setDraft(null)
-            }
-          })
+        } else {
+          settle(current, base)
         }
       },
     })
@@ -597,7 +612,7 @@ function createSpans<State extends object, S extends Span = Span>(
             return
           }
           const span = fit({ ...base, start: at, end: at + size }, "size")
-          const next = replaced(value(), span)
+          const next = replaced(latest(), span)
           if (allowed(next, span)) {
             commit(next, { reason: "drag", event, id: span.id, action: "draw" })
           }
@@ -611,7 +626,7 @@ function createSpans<State extends object, S extends Span = Span>(
      */
     spanPointerdown(event: PointerEvent, id: string) {
       const el = elements.get(id)
-      const span = value().find((other) => other.id === id)
+      const span = latest().find((other) => other.id === id)
       if (!el || !span || !drags.accepts(event) || options.disabled?.(span)) {
         return
       }
@@ -645,7 +660,7 @@ function createSpans<State extends object, S extends Span = Span>(
      * commits, and screen readers hear the span's new place.
      */
     keydown(event: KeyboardEvent, id: string) {
-      const span = value().find((other) => other.id === id)
+      const span = latest().find((other) => other.id === id)
       if (
         !span ||
         event.defaultPrevented ||
@@ -685,7 +700,7 @@ function createSpans<State extends object, S extends Span = Span>(
       if (event.key === "Delete" || event.key === "Backspace") {
         event.preventDefault()
         return commit(
-          value().filter((other) => other.id !== id),
+          latest().filter((other) => other.id !== id),
           { reason: "remove-press", event, id, action: "delete" }
         )
       } else if (event.key === keys.back || event.key === keys.forward) {
@@ -714,7 +729,7 @@ function createSpans<State extends object, S extends Span = Span>(
         return false
       }
       event.preventDefault()
-      const result = replaced(value(), next)
+      const result = replaced(latest(), next)
       if (
         next.start === span.start &&
         next.end === span.end &&
@@ -733,7 +748,7 @@ function createSpans<State extends object, S extends Span = Span>(
     },
     /** Changes a span at once, like from a form. Returns whether it went through. */
     update(id: string, patch: Partial<Omit<S, "id">>) {
-      const span = value().find((other) => other.id === id)
+      const span = latest().find((other) => other.id === id)
       if (!span) {
         return false
       }
@@ -744,7 +759,7 @@ function createSpans<State extends object, S extends Span = Span>(
             ? "end"
             : "size"
       const next = fit({ ...span, ...patch }, keep)
-      const result = replaced(value(), next)
+      const result = replaced(latest(), next)
       return (
         allowed(result, next) &&
         commit(result, { reason: "imperative", id, action: "move" })
@@ -752,18 +767,19 @@ function createSpans<State extends object, S extends Span = Span>(
     },
     /** Deletes a span. Returns whether it went through. */
     remove(id: string) {
-      if (!value().some((other) => other.id === id)) {
+      const spans = latest()
+      if (!spans.some((other) => other.id === id)) {
         return false
       }
       return commit(
-        value().filter((other) => other.id !== id),
+        spans.filter((other) => other.id !== id),
         { reason: "imperative", id, action: "delete" }
       )
     },
     /** Ends a pointer drag and puts its span back. */
     cancel() {
       drags.cancel()
-      setDraft(null)
+      setDraft(settling)
     },
   }
   return spans
