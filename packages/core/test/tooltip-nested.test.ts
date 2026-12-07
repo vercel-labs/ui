@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test } from "vitest"
 import { tooltip } from "../src/components/tooltip/tooltip"
-import { mount } from "../src/testing/mount"
+import { mount, rerenderOf } from "../src/testing/mount"
 
 const unmounts: (() => void)[] = []
 afterEach(() => {
@@ -25,21 +25,23 @@ function pointer(el: Element, type: string, relatedTarget: Element | null) {
 // jsdom doesn't track the pointer, so the test says where it is.
 function hovered(el: Element) {
   const matches = el.matches.bind(el)
-  el.matches = (selector: string) => selector === ":hover" || matches(selector)
+  el.matches = ((selector: string) =>
+    selector === ":hover" || matches(selector)) as typeof el.matches
+}
+
+function withTrigger(name: string) {
+  const view = mount(
+    tooltip,
+    { delay: 0 },
+    `<div><trigger>${name}</trigger><content>About ${name}</content></div>`
+  )
+  unmounts.push(view.unmount)
+  return view
 }
 
 function nested() {
-  const outer = mount(
-    tooltip,
-    { delay: 0 },
-    `<div><trigger>Cell</trigger><content>A note on the cell</content></div>`
-  )
-  const inner = mount(
-    tooltip,
-    { delay: 0 },
-    `<div><trigger>Check</trigger><content>Run the check</content></div>`
-  )
-  unmounts.push(inner.unmount, outer.unmount)
+  const outer = withTrigger("Cell")
+  const inner = withTrigger("Check")
   const cell = outer.part("trigger")!
   const check = inner.part("trigger")!
   cell.append(check)
@@ -85,6 +87,44 @@ test("Escape on the inner tooltip leaves the covered one closed", async () => {
   check.dispatchEvent(
     new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
   )
+  await wait(10)
+  expect(inner.state.open).toBe(false)
+  expect(outer.state.open).toBe(false)
+})
+
+test("with three nested triggers, each tooltip shows again as the pointer moves back out through them", async () => {
+  const { outer, inner, cell, check } = nested()
+  const icon = withTrigger("Icon")
+  const glyph = icon.part("trigger")!
+  check.append(glyph)
+  pointer(cell, "pointerenter", null)
+  await wait(10)
+  pointer(check, "pointerenter", cell)
+  await wait(10)
+  pointer(glyph, "pointerenter", check)
+  await wait(10)
+  expect(icon.state.open).toBe(true)
+  hovered(cell)
+  hovered(check)
+  pointer(glyph, "pointerleave", check)
+  await wait(10)
+  expect(inner.state.open).toBe(true)
+  check.matches = Element.prototype.matches.bind(check)
+  pointer(check, "pointerleave", cell)
+  await wait(10)
+  expect(inner.state.open).toBe(false)
+  expect(outer.state.open).toBe(true)
+})
+
+test("a covered tooltip disabled meanwhile stays closed when the pointer comes back to its trigger", async () => {
+  const { outer, inner, cell, check } = nested()
+  pointer(cell, "pointerenter", null)
+  await wait(10)
+  pointer(check, "pointerenter", cell)
+  await wait(10)
+  rerenderOf(outer).setOptions({ disabled: true })
+  hovered(cell)
+  pointer(check, "pointerleave", cell)
   await wait(10)
   expect(inner.state.open).toBe(false)
   expect(outer.state.open).toBe(false)

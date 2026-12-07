@@ -438,15 +438,31 @@ function triggerName(core: PopupCore) {
 // moving along a toolbar shows each without waiting, and only one is open at
 // a time. Module state, so there's no provider and nothing re-renders.
 const warmFor = 400
-type Uncover = (() => void) | undefined
+// Opens a covered tooltip again, if the pointer is still on its trigger, and
+// returns whether it did.
+type Uncover = () => boolean
 
 const warm = {
   close: undefined as ((event?: Event) => void) | undefined,
   closedAt: -Infinity,
-  cover: undefined as ((target: EventTarget | null) => Uncover) | undefined,
-  covered: undefined as Uncover,
+  cover: undefined as
+    ((target: EventTarget | null) => Uncover | undefined) | undefined,
+  // Outermost first, one per nested trigger the pointer went into.
+  covered: [] as Uncover[],
 }
 const isWarm = () => !!warm.close || performance.now() - warm.closedAt < warmFor
+
+// The innermost covered tooltip whose trigger still has the pointer opens
+// again, and the ones around it stay covered.
+function uncover(covered: Uncover[]) {
+  const stack = [...covered]
+  for (let next = stack.pop(); next && !warm.close; next = stack.pop()) {
+    warm.covered = stack
+    if (next()) {
+      return
+    }
+  }
+}
 
 // Why the open tooltip closes when another one opens, from the event that
 // opened the other: focus or the pointer moved on, or a press landed elsewhere.
@@ -475,7 +491,13 @@ function warmGroup(core: PopupCore) {
     }
     const { trigger: key, payload } = core.store.get()
     return () => {
-      if (!destroyed && trigger.isConnected && trigger.matches(":hover")) {
+      const reopens =
+        !destroyed &&
+        !core.options().disabled &&
+        !(key !== null && core.triggerDisabled(key)) &&
+        trigger.isConnected &&
+        trigger.matches(":hover")
+      if (reopens) {
         core.control.show({
           by: "hover",
           reason: "trigger-hover",
@@ -483,14 +505,16 @@ function warmGroup(core: PopupCore) {
           payload,
         })
       }
+      return reopens
     }
   }
   function closeOthers(event?: Event) {
     if (warm.close === closeForOther) {
       return
     }
-    const covered = warm.cover?.(event?.target ?? null) ?? warm.covered
-    warm.covered = undefined
+    const covering = warm.cover?.(event?.target ?? null)
+    const covered = covering ? [...warm.covered, covering] : warm.covered
+    warm.covered = []
     warm.close?.(event)
     warm.covered = covered
   }
@@ -520,10 +544,10 @@ function warmGroup(core: PopupCore) {
       }
       warm.close = warm.cover = undefined
       warm.closedAt = performance.now()
-      const uncover = warm.covered
-      warm.covered = undefined
+      const covered = warm.covered
+      warm.covered = []
       if (reason === "trigger-hover") {
-        queueMicrotask(() => uncover?.())
+        queueMicrotask(() => uncover(covered))
       }
     },
     // Whether the last open skipped its delay, because another was warm.
