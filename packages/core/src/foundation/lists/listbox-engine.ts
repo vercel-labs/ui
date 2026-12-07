@@ -276,6 +276,8 @@ function createListboxEngine(
     onHighlight?: (key: string | null, index: number, event?: Event) => void
     // The list, which takes focus back when its focused item leaves.
     container?: () => HTMLElement | undefined
+    // Registers a cleanup for when the owner is destroyed.
+    onDestroy?: (cleanup: () => void) => void
     // The outermost element that may scroll to reveal an item, like the popup
     // content around the list, so the page never scrolls. Defaults to `container`.
     scrollRoot?: () => HTMLElement | undefined
@@ -937,6 +939,7 @@ function createListboxEngine(
   }
 
   let unwatchReturn: (() => void) | undefined
+  config.onDestroy?.(() => unwatchReturn?.())
 
   // A highlighted item that mounts late, like in a virtualized list, takes focus.
   function focusWhenMounted(key: string, el: HTMLElement) {

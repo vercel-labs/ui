@@ -105,6 +105,22 @@ test("a move given up puts the tab stop back on the cell it left", async () => {
   expect(document.activeElement).toBe(search)
 })
 
+test("arrows pressed while a row waits keep moving past it", () => {
+  const { focus, cell } = grid()
+  const row = cell(4)
+  row.addEventListener("keydown", (event) => focus.keydown(event))
+  focus.focus({ row: 4, col: 0 })
+  focus.focus({ row: 5, col: 0 })
+  row.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      key: "ArrowDown",
+      bubbles: true,
+      cancelable: true,
+    })
+  )
+  expect(focus.active()).toEqual({ row: 6, col: 0 })
+})
+
 test("a grid destroyed while a move waits stops listening and leaves focus alone", async () => {
   const { focus, cell, destroy } = grid()
   const row = cell(4)

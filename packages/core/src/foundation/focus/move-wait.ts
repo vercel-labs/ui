@@ -3,10 +3,10 @@
 // out, drops focus to the body without leaving, so a key, press or focus does.
 import { isBrowser } from "../platform/env"
 
-/** Calls `leave` once the person presses a key or the page, or focus goes elsewhere, with what took it. Returns its cleanup. */
+/** Calls `leave` once the person presses a key or the page, or focus goes elsewhere, with what took focus and the event. Returns its cleanup. */
 function watchMoveWait(
   from: Element | null,
-  leave: (target: EventTarget | null) => void
+  leave: (target: EventTarget | null, event?: Event) => void
 ) {
   if (!isBrowser) {
     return () => {}
@@ -20,14 +20,14 @@ function watchMoveWait(
     doc.removeEventListener("pointerdown", pressed, true)
     doc.removeEventListener("keydown", pressed, true)
   }
-  const left = (target: EventTarget | null) => {
+  const left = (target: EventTarget | null, event?: Event) => {
     if (watching) {
       stop()
-      leave(target)
+      leave(target, event)
     }
   }
-  const focusIn = (event: FocusEvent) => left(event.target)
-  const pressed = () => left(null)
+  const focusIn = (event: FocusEvent) => left(event.target, event)
+  const pressed = (event: Event) => left(null, event)
   const focusOut = (event: FocusEvent) => {
     if (from && event.target === from && !event.relatedTarget) {
       queueMicrotask(() => {

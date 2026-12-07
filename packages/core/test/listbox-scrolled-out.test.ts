@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // A focused option a virtualized list scrolls out drops focus to the page. It
 // takes focus back when it renders again only while the person stays put.
-import { afterEach, expect, test } from "vitest"
+import { afterEach, expect, test, vi } from "vitest"
 import {
   createFilteredListbox,
   itemKey,
@@ -22,8 +22,10 @@ function list() {
   const store = createStore({ highlighted: null as string | null }, [
     "highlighted",
   ])
+  const cleanups: (() => void)[] = []
   const listbox = createFilteredListbox({
     store,
+    onDestroy: (cleanup) => cleanups.push(cleanup),
     focus: "real",
     items: () => fruits,
     toKey: (value) => itemKey(value),
@@ -41,18 +43,19 @@ function list() {
     }))
     return { el, leave }
   }
-  return { store, listbox, render }
+  const destroy = () => cleanups.forEach((cleanup) => cleanup())
+  return { store, listbox, render, destroy }
 }
 
 async function scrollOut() {
-  const { store, listbox, render } = list()
+  const { store, listbox, render, destroy } = list()
   const row = render("banana")
   listbox.highlight(itemKey("banana"))
   row.el.focus()
   row.el.remove()
   row.leave()
   await settle()
-  return { store, render }
+  return { store, render, destroy }
 }
 
 test("a focused option scrolled out takes focus back when it renders again", async () => {
@@ -89,4 +92,12 @@ test("focus going to a field after the option scrolled out keeps it there", asyn
   render("banana")
   await settle()
   expect(document.activeElement).toBe(search)
+})
+
+test("a listbox destroyed while a scrolled-out option waits stops listening", async () => {
+  const { destroy } = await scrollOut()
+  const removed = vi.spyOn(document, "removeEventListener")
+  destroy()
+  expect(removed).toHaveBeenCalledWith("focusin", expect.any(Function), true)
+  removed.mockRestore()
 })
