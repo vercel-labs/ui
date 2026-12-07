@@ -13,7 +13,7 @@ async function mount(root: HTMLElement) {
     <div class="fixture">
       <ui-field>
         <ui-field-label>${f.project.label}</ui-field-label>
-        <ui-combobox${presentation ? ` presentation="${presentation}"` : ""}>
+        <ui-combobox>
           <ui-combobox-input><input class="input" /></ui-combobox-input>
           <ui-combobox-trigger><button aria-label="${f.project.trigger}">▾</button></ui-combobox-trigger>
           <ui-combobox-content class="popup list-popup">
@@ -46,6 +46,11 @@ async function mount(root: HTMLElement) {
         <ui-field-description>${f.assignee.description}</ui-field-description>
       </ui-field>
     </div>`
+  if (presentation) {
+    root
+      .querySelector("ui-combobox")!
+      .setAttribute("presentation", presentation)
+  }
 }
 
 export { mount }
