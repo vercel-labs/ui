@@ -456,7 +456,7 @@ function createPopup<
     onShow: (layer) => rules?.onShow?.(layer),
     onOpenChange(open, closed) {
       rules?.onOpenChange?.(open, closed)
-      group?.change(open, closed?.reason)
+      group?.change(open)
       if (open) {
         presentation?.open()
         updateModal()

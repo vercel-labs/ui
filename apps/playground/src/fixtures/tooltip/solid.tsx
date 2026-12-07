@@ -29,7 +29,8 @@ function Fixture() {
   const parts = tooltipParts()
   const options = tooltipOptions()
   const [action, setAction] = createSignal("")
-  const { save, toolbar, profile, info, publish, iconPopover } = tooltipFixture
+  const { save, toolbar, profile, info, publish, iconPopover, nested } =
+    tooltipFixture
   return (
     <div class="fixture tooltip-page">
       <button>Before</button>
@@ -127,6 +128,24 @@ function Fixture() {
           </PopoverTrigger>
           <PopoverContent class="popup">{iconPopover.popover}</PopoverContent>
         </Popover>
+      </Show>
+      <Show when={parts.nested}>
+        <Tooltip {...options}>
+          <TooltipTrigger
+            render={(props) => (
+              <span {...props} class="row" tabindex={0}>
+                {nested.trigger}{" "}
+                <Tooltip {...options}>
+                  <TooltipTrigger>{nested.action.trigger}</TooltipTrigger>
+                  <TooltipContent class="tooltip">
+                    {nested.action.content}
+                  </TooltipContent>
+                </Tooltip>
+              </span>
+            )}
+          />
+          <TooltipContent class="tooltip">{nested.content}</TooltipContent>
+        </Tooltip>
       </Show>
       <button>After</button>
       <output role="status" aria-label="Last action">

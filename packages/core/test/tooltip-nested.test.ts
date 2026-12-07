@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test } from "vitest"
+import { hoverCard } from "../src/components/hover-card/hover-card"
 import { tooltip } from "../src/components/tooltip/tooltip"
 import { mount, rerenderOf } from "../src/testing/mount"
 
@@ -12,14 +13,14 @@ afterEach(() => {
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 function pointer(el: Element, type: string, relatedTarget: Element | null) {
-  el.dispatchEvent(
-    new PointerEvent(type, {
-      pointerType: "mouse",
-      relatedTarget,
-      clientX: 1000,
-      clientY: 1000,
-    })
-  )
+  const event = new PointerEvent(type, {
+    pointerType: "mouse",
+    relatedTarget,
+    clientX: 1000,
+    clientY: 1000,
+  })
+  el.dispatchEvent(event)
+  return event
 }
 
 // jsdom doesn't track the pointer, so the test says where it is.
@@ -29,19 +30,26 @@ function hovered(el: Element) {
     selector === ":hover" || matches(selector)) as typeof el.matches
 }
 
-function withTrigger(name: string) {
+function withTrigger(
+  name: string,
+  primitive: typeof tooltip | typeof hoverCard = tooltip,
+  options: Record<string, unknown> = {}
+) {
   const view = mount(
-    tooltip,
-    { delay: 0 },
+    primitive,
+    { delay: 0, closeDelay: 0, ...options },
     `<div><trigger>${name}</trigger><content>About ${name}</content></div>`
   )
   unmounts.push(view.unmount)
   return view
 }
 
-function nested() {
-  const outer = withTrigger("Cell")
-  const inner = withTrigger("Check")
+function nested(
+  primitive: typeof tooltip | typeof hoverCard = tooltip,
+  options: Record<string, unknown> = {}
+) {
+  const outer = withTrigger("Cell", primitive, options)
+  const inner = withTrigger("Check", primitive)
   const cell = outer.part("trigger")!
   const check = inner.part("trigger")!
   cell.append(check)
@@ -62,6 +70,42 @@ test("a tooltip on a trigger inside another's covers it, and the outer one shows
   await wait(10)
   expect(inner.state.open).toBe(false)
   expect(outer.state.open).toBe(true)
+})
+
+test("a hover card on a trigger inside another's covers it, and the outer one shows again once the pointer leaves the inner trigger for the outer", async () => {
+  const { outer, inner, cell, check } = nested(hoverCard)
+  pointer(cell, "pointerenter", null)
+  await wait(10)
+  expect(outer.state.open).toBe(true)
+  pointer(check, "pointerenter", cell)
+  await wait(10)
+  expect(inner.state.open).toBe(true)
+  expect(outer.state.open).toBe(false)
+  hovered(cell)
+  pointer(check, "pointerleave", cell)
+  await wait(10)
+  expect(inner.state.open).toBe(false)
+  expect(outer.state.open).toBe(true)
+})
+
+test("the covered tooltip opens again with the pointerleave that closed the inner one", async () => {
+  const events: (Event | undefined)[] = []
+  const { outer, cell, check } = nested(tooltip, {
+    onOpenChange: (open: boolean, details: { event?: Event }) => {
+      if (open) {
+        events.push(details.event)
+      }
+    },
+  })
+  pointer(cell, "pointerenter", null)
+  await wait(10)
+  pointer(check, "pointerenter", cell)
+  await wait(10)
+  hovered(cell)
+  const leave = pointer(check, "pointerleave", cell)
+  await wait(10)
+  expect(outer.state.open).toBe(true)
+  expect(events[events.length - 1]).toBe(leave)
 })
 
 test("the covered tooltip stays closed when the pointer left both triggers", async () => {

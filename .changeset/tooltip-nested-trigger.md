@@ -2,4 +2,4 @@
 "@ui-sdk/core": patch
 ---
 
-Show a tooltip again when the pointer leaves a nested tooltip trigger for its own trigger.
+Show a tooltip or hover card again when the pointer leaves a nested trigger for its own trigger.

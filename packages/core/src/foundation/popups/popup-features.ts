@@ -26,6 +26,7 @@ import {
   openerOf,
   popupTriggerAttrs,
   prepareReset,
+  type PopupOpener,
   resetPopoverStyles,
 } from "./popup"
 import type { PopupContentProps, PopupTriggerProps } from "./popup-slots"
@@ -226,6 +227,102 @@ function pressOpening(core: PopupCore) {
 // a trigger sits in the area between one's trigger and popup.
 const hoverOpened = new Set<PopupCore>()
 
+// Popups the pointer closed by going into a trigger nested in theirs, outermost
+// first, each with the one that covered it. Once that one closes as the
+// pointer leaves its trigger, the innermost still under the pointer shows again.
+type Covered = {
+  core: PopupCore
+  by: PopupCore
+  trigger: HTMLElement
+  key: string | null
+  payload: unknown
+  opener: PopupOpener
+  listed: boolean
+}
+let covered: Covered[] = []
+
+// `core`, opening on `target`, closes `other`.
+function takeOver(
+  other: PopupCore,
+  core: PopupCore,
+  target: EventTarget | null | undefined,
+  close: Parameters<PopupCore["control"]["hide"]>[0]
+) {
+  const trigger = other.triggerElement()
+  const { trigger: key, payload } = other.store.get()
+  const opener = other.popup.opener()
+  const listed = hoverOpened.has(other)
+  if (!other.control.hide(close)) {
+    return
+  }
+  if (
+    trigger &&
+    target instanceof Node &&
+    trigger !== target &&
+    trigger.contains(target)
+  ) {
+    covered.push({
+      core: other,
+      by: core,
+      trigger,
+      key,
+      payload,
+      opener,
+      listed,
+    })
+    return
+  }
+  for (const entry of covered) {
+    if (entry.by === other) {
+      entry.by = core
+    }
+  }
+}
+
+// Opened by focus, it shows again while its trigger has focus, else while
+// the pointer is on its trigger.
+function reopen(entry: Covered, event: PointerEvent) {
+  const { core, trigger, key, payload, listed } = entry
+  const focused =
+    entry.opener === "keyboard" &&
+    trigger.contains(trigger.ownerDocument.activeElement)
+  if (
+    core.store.get().open ||
+    core.options().disabled ||
+    (key !== null && core.triggerDisabled(key)) ||
+    !trigger.isConnected ||
+    !(focused || trigger.matches(":hover"))
+  ) {
+    return false
+  }
+  if (listed) {
+    hoverOpened.add(core)
+  }
+  core.control.show({
+    by: focused ? "keyboard" : "hover",
+    event,
+    reason: "trigger-hover",
+    trigger: key ?? undefined,
+    payload,
+  })
+  return true
+}
+
+// The ones around the popup that shows again stay covered, now by it.
+function uncover(core: PopupCore, event: PointerEvent) {
+  const mine = covered.filter((entry) => entry.by === core)
+  covered = covered.filter((entry) => entry.by !== core)
+  for (let entry = mine.pop(); entry; entry = mine.pop()) {
+    if (reopen(entry, event)) {
+      for (const outer of mine) {
+        outer.by = entry.core
+      }
+      covered.push(...mine)
+      return
+    }
+  }
+}
+
 function closeOtherHovered(
   core: PopupCore,
   trigger: Node | undefined,
@@ -240,7 +337,11 @@ function closeOtherHovered(
       !popup?.contains(trigger ?? null) &&
       !popup?.contains(document.activeElement)
     ) {
-      other.control.hide({ reason: "trigger-hover", event, focus: false })
+      takeOver(other, core, trigger, {
+        reason: "trigger-hover",
+        event,
+        focus: false,
+      })
     }
   }
 }
@@ -251,7 +352,12 @@ function closeOtherHovered(
 // it after `closeDelay`. Another trigger takes the open popup over at once.
 function hoverOpening(core: PopupCore, group?: ReturnType<typeof warmGroup>) {
   const { store, options, preset } = core
-  core.onDestroy(() => hoverOpened.delete(core))
+  core.onDestroy(() => {
+    hoverOpened.delete(core)
+    covered = covered.filter(
+      (entry) => entry.core !== core && entry.by !== core
+    )
+  })
   const intent = createHoverIntent({
     trigger: core.triggerElement,
     popup: () => core.popup.element(),
@@ -262,7 +368,9 @@ function hoverOpening(core: PopupCore, group?: ReturnType<typeof warmGroup>) {
       if (core.popup.element()?.contains(document.activeElement)) {
         return
       }
-      core.control.hide({ reason: "trigger-hover", event, focus: false })
+      if (core.control.hide({ reason: "trigger-hover", event, focus: false })) {
+        uncover(core, event)
+      }
     },
   })
   // A pending open or close never fires once the popup is gone.
@@ -438,31 +546,11 @@ function triggerName(core: PopupCore) {
 // moving along a toolbar shows each without waiting, and only one is open at
 // a time. Module state, so there's no provider and nothing re-renders.
 const warmFor = 400
-// Opens a covered tooltip again, if the pointer is still on its trigger, and
-// returns whether it did.
-type Uncover = () => boolean
-
 const warm = {
-  close: undefined as ((event?: Event) => void) | undefined,
+  open: undefined as PopupCore | undefined,
   closedAt: -Infinity,
-  cover: undefined as
-    ((target: EventTarget | null) => Uncover | undefined) | undefined,
-  // Outermost first, one per nested trigger the pointer went into.
-  covered: [] as Uncover[],
 }
-const isWarm = () => !!warm.close || performance.now() - warm.closedAt < warmFor
-
-// The innermost covered tooltip whose trigger still has the pointer opens
-// again, and the ones around it stay covered.
-function uncover(covered: Uncover[]) {
-  const stack = [...covered]
-  for (let next = stack.pop(); next && !warm.close; next = stack.pop()) {
-    warm.covered = stack
-    if (next()) {
-      return
-    }
-  }
-}
+const isWarm = () => !!warm.open || performance.now() - warm.closedAt < warmFor
 
 // Why the open tooltip closes when another one opens, from the event that
 // opened the other: focus or the pointer moved on, or a press landed elsewhere.
@@ -480,50 +568,18 @@ function takeoverReason(event?: Event) {
 }
 
 function warmGroup(core: PopupCore) {
-  const closeForOther = (event?: Event) =>
-    core.control.hide({ reason: takeoverReason(event), event })
-  // A tooltip opening on a trigger inside this one's covers it, and this one
-  // shows again once that one closes with the pointer still on this trigger.
-  const cover = (target: EventTarget | null) => {
-    const trigger = core.triggerElement()
-    if (!trigger || !(target instanceof Node) || !trigger.contains(target)) {
-      return
-    }
-    const { trigger: key, payload } = core.store.get()
-    return () => {
-      const reopens =
-        !destroyed &&
-        !core.options().disabled &&
-        !(key !== null && core.triggerDisabled(key)) &&
-        trigger.isConnected &&
-        trigger.matches(":hover")
-      if (reopens) {
-        core.control.show({
-          by: "hover",
-          reason: "trigger-hover",
-          trigger: key ?? undefined,
-          payload,
-        })
-      }
-      return reopens
-    }
-  }
   function closeOthers(event?: Event) {
-    if (warm.close === closeForOther) {
-      return
+    if (warm.open && warm.open !== core) {
+      takeOver(warm.open, core, event?.target, {
+        reason: takeoverReason(event),
+        event,
+      })
     }
-    const covering = warm.cover?.(event?.target ?? null)
-    const covered = covering ? [...warm.covered, covering] : warm.covered
-    warm.covered = []
-    warm.close?.(event)
-    warm.covered = covered
   }
   let instant = false
-  let destroyed = false
   core.onDestroy(() => {
-    destroyed = true
-    if (warm.close === closeForOther) {
-      warm.close = warm.cover = undefined
+    if (warm.open === core) {
+      warm.open = undefined
     }
   })
 
@@ -531,33 +587,26 @@ function warmGroup(core: PopupCore) {
     delay: (delay: number) => (isWarm() ? 0 : delay),
     // The one taking over closes the open one, the way the pointer or focus left it.
     opening: closeOthers,
-    change(open: boolean, reason?: string) {
+    change(open: boolean) {
       if (open) {
         instant = isWarm()
         closeOthers()
-        warm.close = closeForOther
-        warm.cover = cover
+        warm.open = core
         return
       }
-      if (warm.close !== closeForOther) {
+      if (warm.open !== core) {
         return
       }
-      warm.close = warm.cover = undefined
+      warm.open = undefined
       warm.closedAt = performance.now()
-      const covered = warm.covered
-      warm.covered = []
-      if (reason === "trigger-hover") {
-        queueMicrotask(() => uncover(covered))
-      }
     },
     // Whether the last open skipped its delay, because another was warm.
     instant: () => instant,
     // One open from the start is the open one too, once its content is in the
     // page. Not in `api`, which may run for an instance a framework discards.
     join() {
-      if (core.store.get().open && !warm.close) {
-        warm.close = closeForOther
-        warm.cover = cover
+      if (core.store.get().open && !warm.open) {
+        warm.open = core
       }
     },
   }
