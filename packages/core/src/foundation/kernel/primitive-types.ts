@@ -172,8 +172,10 @@ type SlotFields<State extends object, Api, Props, Public> = {
   /** Narrows which changes reach the slot's parts, built by `selects()`. */
   selects?: Selects<State, Api, Props>
   /**
-   * Activation: a click, which keys and screen readers send too. `{ none: "why" }`
-   * for a role that activates when another handler does it, like the author's own click.
+   * Activation: a click, which keys and screen readers send too. A `button`
+   * role on an element that isn't a native button or a link presses on Enter
+   * and Space, as a native button does. `{ none: "why" }` for a role that
+   * activates when another handler does it, like the author's own click.
    */
   press?:
     | ((context: SlotContext<State, Api, Props>, event?: Event) => void)

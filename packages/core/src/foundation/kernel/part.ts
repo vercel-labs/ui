@@ -3,6 +3,7 @@
 // bind them. They're free functions, so each adapter bundles only the ones it
 // calls.
 import { afterBind } from "./after-bind"
+import { buttonKeydown, buttonKeyup } from "./button-keys"
 import { checkFocus, checkRole, dev, warn } from "#dev"
 import { enforceHidden } from "../platform/style"
 import { isComposing, on } from "./events"
@@ -564,16 +565,49 @@ function handlers(part: Part) {
       handler(event, context(part))
     }
   }
-  if (typeof activate === "function" && !result.click) {
-    result.click = (event) => {
+  if (typeof activate === "function") {
+    result.click ??= (event) => {
       if (!event.defaultPrevented) {
         kept.owner.sleeping?.wake()
         activate(context(part), event)
       }
     }
+    pressByKey(kept, result)
   }
   kept.handlersFor = definition
   return (kept.handlers = result)
+}
+
+// A part that says it's a button and renders as something else, like an SVG
+// group, takes a native button's keys, unless its own keydown handled them.
+function pressByKey(
+  part: PartRecord,
+  result: Partial<Record<keyof EventMap, (event: Event) => void>>
+) {
+  const { keydown, keyup } = result
+  const button = (event: Event) =>
+    !!part.el &&
+    event.target === part.el &&
+    !ignoredKey(event) &&
+    part.el.getAttribute("role") === "button"
+  let spaceDown = false
+  result.keydown = (event) => {
+    keydown?.(event)
+    const handled = event.defaultPrevented || !button(event)
+    if ((event as KeyboardEvent).key === " ") {
+      spaceDown = !handled
+    }
+    if (!handled) {
+      buttonKeydown(event as KeyboardEvent, part.el!)
+    }
+  }
+  result.keyup = (event) => {
+    keyup?.(event)
+    if (spaceDown && !event.defaultPrevented && button(event)) {
+      spaceDown = false
+      buttonKeyup(event as KeyboardEvent, part.el!)
+    }
+  }
 }
 
 /**
@@ -763,7 +797,11 @@ function bind(part: Part, el: HTMLElement, host: Host = { by: "core" }) {
       if (
         !needsAttach &&
         typeof definition.press === "function" &&
-        !attached.has("click")
+        !(
+          attached.has("click") &&
+          attached.has("keydown") &&
+          attached.has("keyup")
+        )
       ) {
         needsAttach = true
       }
