@@ -199,13 +199,21 @@ function writeChannel(
 }
 
 // After its first write, a channel removes only the states it wrote itself.
-function dropOtherStates(el: HTMLElement, attrs: Attrs) {
+// A state another channel wrote stays, as two parts can share an element.
+function dropOtherStates(
+  el: HTMLElement,
+  attrs: Attrs,
+  channels?: Record<string, Map<string, string>>
+) {
   for (const names of stateSets) {
     if (!names.some((name) => attrs[name] !== undefined)) {
       continue
     }
     for (const name of names) {
-      if (attrs[name] === undefined) {
+      if (
+        attrs[name] === undefined &&
+        !Object.values(channels ?? {}).some((written) => written.has(name))
+      ) {
         el.removeAttribute(name)
       }
     }
@@ -285,7 +293,7 @@ function writeAgain(
     applied.set(el, (channels = {}))
   }
   if (!previous) {
-    dropOtherStates(el, attrs)
+    dropOtherStates(el, attrs, channels)
   }
   const written = new Map<string, string>()
   const styles =

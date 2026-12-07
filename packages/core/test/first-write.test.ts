@@ -60,3 +60,14 @@ test("a first write takes off the opposite of a state it writes, like server HTM
   applyAttrs(shared, checkedAttrs(true))
   expect(shared.outerHTML).toBe(`<div role="radio" data-checked=""></div>`)
 })
+
+test("a first write keeps a state another part on the element wrote, like an open popover trigger that's also a tooltip trigger", () => {
+  const trigger = element(`<button></button>`)
+  applyAttrs(trigger, openAttrs(true), "popover")
+  applyAttrs(trigger, openAttrs(false), "tooltip")
+  expect(trigger.hasAttribute("data-open")).toBe(true)
+  expect(trigger.hasAttribute("data-closed")).toBe(true)
+  applyAttrs(trigger, openAttrs(false), "popover")
+  expect(trigger.hasAttribute("data-open")).toBe(false)
+  expect(trigger.hasAttribute("data-closed")).toBe(true)
+})
