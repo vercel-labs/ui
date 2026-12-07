@@ -97,3 +97,21 @@ test("a first write takes off a progress's stale status, and only the ones it na
   applyAttrs(track, { "data-complete": undefined })
   expect(track.hasAttribute("data-complete")).toBe(false)
 })
+
+test("a channel that has written only undefined values leaves a data attribute set later alone", () => {
+  const root = element(`<div></div>`)
+  applyAttrs(root, { role: "region" }, "other")
+  applyAttrs(root, { "data-paused": undefined })
+  applyAttrs(root, { "data-paused": undefined })
+  root.setAttribute("data-paused", "")
+  applyAttrs(root, { "data-paused": undefined })
+  expect(root.hasAttribute("data-paused")).toBe(true)
+})
+
+test("letting go puts back an author's data attribute a first write took off", () => {
+  const item = element(`<div data-disabled="yes"></div>`)
+  applyAttrs(item, { role: "radio", "data-disabled": undefined })
+  expect(item.hasAttribute("data-disabled")).toBe(false)
+  releaseAttrs(item, "render")
+  expect(item.outerHTML).toBe(`<div data-disabled="yes"></div>`)
+})

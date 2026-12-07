@@ -128,9 +128,13 @@ let writing: HTMLElement | undefined
  * Writes attributes and removes the ones a previous call wrote but this one
  * doesn't. Attributes it never wrote, like an author's own, stay, and so do
  * an id and an author's name, description or typing hints it didn't write,
- * like a translated `aria-label`. `channel` keeps render and live attributes, and two
- * components sharing one element (a tooltip on a popover's trigger), from
- * removing each other's.
+ * like a translated `aria-label`. The exception is a `data-*` state it names
+ * as `undefined`: the first call takes one off that no other channel wrote,
+ * like server HTML's `data-checked` on an item that renders unchecked, so once
+ * a part renders, every `data-*` state it names matches its state. Set state
+ * through the part's props, not its element's attributes. `channel` keeps
+ * render and live attributes, and two components sharing one element (a
+ * tooltip on a popover's trigger), from removing each other's.
  */
 function applyAttrs(el: HTMLElement, attrs: Attrs, channel = "render") {
   writeAttrs(el, attrs, channel, false)
@@ -139,7 +143,8 @@ function applyAttrs(el: HTMLElement, attrs: Attrs, channel = "render") {
 /**
  * Lets go of an element, like a part leaving its owner: removes what `channel`
  * added, and puts back what it found there, like an author's `disabled`, even
- * where it wrote the same value. What it wrote of `keep` stays, still its own.
+ * where it wrote the same value, or a `data-*` state its first write took off.
+ * What it wrote of `keep` stays, still its own.
  */
 function releaseAttrs(el: HTMLElement, channel: string, keep: string[] = []) {
   const written = applied.get(el)?.[channel]
@@ -198,11 +203,12 @@ function writeChannel(
 }
 
 // Server HTML can hold a state the first render no longer has, like
-// `data-checked` on a star that isn't the score. After its first write, a
-// channel removes only what it wrote, so it drops the stale ones now.
+// `data-checked` on a star that isn't the score. Later writes remove only what
+// the channel wrote, so the stale ones go now, kept for letting go to restore.
 function dropStale(
   el: HTMLElement,
   attrs: Attrs,
+  channel: string,
   channels?: Record<string, Map<string, string>>
 ) {
   let others: Map<string, string>[] | undefined
@@ -216,6 +222,7 @@ function dropStale(
     }
     others ??= Object.values(channels ?? {})
     if (!others.some((written) => written.has(name))) {
+      keepFound(el, channel, name, el.getAttribute(name))
       el.removeAttribute(name)
     }
   }
@@ -225,7 +232,7 @@ function dropStale(
 // or compare against, only an author's values to keep. Most writes are first
 // writes, as parts mount.
 function writeFirst(el: HTMLElement, attrs: Attrs, channel: string) {
-  dropStale(el, attrs)
+  dropStale(el, attrs, channel)
   const written = new Map<string, string>()
   if (attrs.style !== undefined) {
     for (const [property, value] of styleDeclarations(attrs.style)) {
@@ -285,11 +292,13 @@ function writeAgain(
     }
   }
   if (!previous && !release) {
-    dropStale(el, attrs, channels)
+    dropStale(el, attrs, channel, channels)
   }
   if (!previous && !hasDefined) {
     if (release) {
       delete found.get(el)?.[channel]
+    } else {
+      channels![channel] = new Map()
     }
     return
   }
@@ -425,12 +434,17 @@ function writeAgain(
     }
     el.setAttribute(name, value)
   }
-  if (written.size) {
+  if (written.size || !release) {
     channels[channel] = written
   } else {
     delete channels[channel]
   }
   if (release) {
+    for (const [name, value] of found.get(el)?.[channel] ?? []) {
+      if (!previous?.has(name) && !el.hasAttribute(name)) {
+        el.setAttribute(name, value)
+      }
+    }
     delete found.get(el)?.[channel]
   }
 }
