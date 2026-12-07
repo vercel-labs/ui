@@ -26,6 +26,7 @@ import { preparePosition } from "../../foundation/platform/position"
 import { styleReset } from "../../foundation/popups/popup-features"
 import { popoverPreset } from "../../foundation/popups/popup-presets"
 import {
+  bindPressTrigger,
   bindTrigger,
   popupArrow,
   popupClose,
@@ -450,6 +451,7 @@ const popoverPrimitive = /* @__PURE__ */ definePrimitive({
           styleReset.prepareClient("popover", "content")
           preparePosition()
           trackInput()
+          bindPressTrigger(el)
           const unbind = bindTrigger(store, key, (leaving) =>
             nextAsleep(part, "trigger", leaving)
           )

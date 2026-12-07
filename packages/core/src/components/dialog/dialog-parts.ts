@@ -13,6 +13,7 @@ import { styleReset } from "../../foundation/popups/popup-features"
 import { registerPopupElement } from "../../foundation/popups/popup-elements"
 import {
   bindPopupContent,
+  bindPressTrigger,
   bindTrigger,
   popupDescription,
   popupTitle,
@@ -108,6 +109,7 @@ function dialogSlots(
         }
         styleReset.prepareClient(name, "content")
         trackInput()
+        bindPressTrigger(el)
         const unbind = bindTrigger(store, key, (leaving) =>
           nextAsleep(part, "trigger", leaving)
         )

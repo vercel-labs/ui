@@ -220,6 +220,14 @@ function bindTrigger<State extends PopupState>(
   }
 }
 
+// A trigger a press opens is a button whatever it renders as, like a
+// disclosure's, so the kernel presses it on Enter and Space.
+function bindPressTrigger(el: HTMLElement) {
+  if (el.tagName !== "BUTTON" && !el.hasAttribute("role")) {
+    el.setAttribute("role", "button")
+  }
+}
+
 /**
  * A popup's `trigger`. A press opens the popup for most presets; resting the
  * pointer or keyboard focus does for `tooltipPreset` and `hoverCardPreset`,
@@ -261,6 +269,9 @@ function popupTrigger<State extends PopupState, Api extends PopupApi>(
     bind(el, { api, key, id, store }) {
       if (dev) {
         checkName(el, "The trigger", { component: api.internal.label, id })
+      }
+      if (api.internal.press) {
+        bindPressTrigger(el)
       }
       const unbind = bindTrigger(store, key, api.internal.nextTrigger)
       // A framework keeps the server's attributes where hydration differs, like
@@ -475,6 +486,7 @@ function popupSlots<State extends PopupState, Api extends PopupApi>(
 }
 
 export {
+  bindPressTrigger,
   bindPopupContent,
   bindTrigger,
   popupArrow,

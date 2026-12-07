@@ -48,6 +48,7 @@ export {
 } from "./popup-presets"
 export {
   bindPopupContent,
+  bindPressTrigger,
   bindTrigger,
   popupArrow,
   popupBackdrop,

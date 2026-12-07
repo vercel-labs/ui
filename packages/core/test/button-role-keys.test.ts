@@ -209,20 +209,20 @@ test("a declared role presses before its attribute renders", () => {
   expect(pressed).toEqual(["card"])
 })
 
-test("a popover trigger leaves a link's Enter to it, and a div button opens on Enter once", () => {
+test("a popover trigger leaves a link's Enter to it, and one rendered as a div is a button that opens on Enter once", () => {
   const instance = popover({ id: "p" })
   const content = Object.assign(document.createElement("div"), {
     getAnimations: () => [],
   })
   content.setAttribute("aria-label", "Details")
   const el = document.body.appendChild(document.createElement("div"))
-  el.setAttribute("role", "button")
   const link = document.body.appendChild(document.createElement("a"))
   link.href = "#details"
   document.body.append(content)
   bind(instance.part("trigger", { id: "a" }), el)
   bind(instance.part("trigger", { id: "b" }), link)
   bind(instance.part("content"), content)
+  expect(el.getAttribute("role")).toBe("button")
   expect(key(link, "keydown", "Enter").defaultPrevented).toBe(false)
   expect(instance.api.isOpen()).toBe(false)
   key(el, "keydown", "Enter")
