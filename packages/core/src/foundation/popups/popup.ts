@@ -1488,10 +1488,12 @@ function createPopupLayer<
       )
     }
     if (behavior.movesFocus) {
-      // A focused element that leaves the page drops focus on the body, outside
-      // the open popup. A task later, so a list that recovers focus to an item
-      // of its own goes first.
-      let focused: Element | null = null
+      // A focused element that leaves the page drops focus on the body. A task
+      // later, so a list that recovers focus to an item of its own goes first.
+      // A field can focus as the content mounts, like with React's `autoFocus`.
+      const current = activeElement()
+      let focused: Element | null =
+        current && composedContains(el, current) ? current : null
       const lost = new MutationObserver(() => {
         if (!focused || focused.isConnected) {
           return
