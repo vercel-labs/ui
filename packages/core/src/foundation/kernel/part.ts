@@ -603,8 +603,11 @@ function pressByKey(
   }
   result.keyup = (event) => {
     keyup?.(event)
-    if (spaceDown && !event.defaultPrevented && button(event)) {
-      spaceDown = false
+    if ((event as KeyboardEvent).key !== " " || !spaceDown) {
+      return
+    }
+    spaceDown = false
+    if (!event.defaultPrevented && button(event)) {
       buttonKeyup(event as KeyboardEvent, part.el!)
     }
   }

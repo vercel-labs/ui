@@ -4,6 +4,10 @@
 import { withSource } from "./details"
 import { trusted } from "./trusted"
 
+// A key two button parts on one element both hear, like a Button that renders
+// another, presses once.
+const pressedBy = new WeakSet<Event>()
+
 const isNative = (el: Element) =>
   el.tagName === "BUTTON" || el.matches("a[href]")
 
@@ -11,6 +15,10 @@ const isNative = (el: Element) =>
 // click does, since a script's click reports itself as programmatic. A key an
 // agent sends isn't a person's, so its click keeps the agent's source.
 function keyClick(event: KeyboardEvent, el: Element) {
+  if (pressedBy.has(event)) {
+    return
+  }
+  pressedBy.add(event)
   // An SVG element has no `click()`, so it gets the click a script would dispatch.
   const click = () =>
     typeof (el as HTMLElement).click === "function"

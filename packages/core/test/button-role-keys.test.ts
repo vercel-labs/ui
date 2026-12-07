@@ -2,6 +2,10 @@
 // A part with a button's role and a press, rendered as anything but a button,
 // presses on Enter and Space the way a native button does.
 import { afterEach, expect, test } from "vitest"
+import {
+  buttonKeydown,
+  buttonKeyup,
+} from "../src/foundation/kernel/button-keys"
 import { attrs, bind } from "../src/foundation/kernel/part"
 import { definePrimitive } from "../src/foundation/kernel/primitive"
 
@@ -17,6 +21,23 @@ const card = definePrimitive({
       focus: "tab-stop",
       press: () => pressed.push("card"),
       attrs: () => ({ tabindex: "0", "aria-label": "Card" }),
+    }),
+  }),
+})
+
+const button = definePrimitive({
+  name: "button",
+  state: () => ({}),
+  api: () => ({}),
+  slots: (slot) => ({
+    root: slot({
+      role: "button",
+      focus: "tab-stop",
+      press: () => pressed.push("button"),
+      on: {
+        keydown: (event, { el }) => buttonKeydown(event, el!),
+        keyup: (event, { el }) => buttonKeyup(event, el!),
+      },
     }),
   }),
 })
@@ -86,4 +107,23 @@ test("a keydown something else handled presses nothing", () => {
   key(el, "keydown", " ")
   key(el, "keyup", " ")
   expect(pressed).toEqual([])
+})
+
+test("another key released while Space is held leaves Space to press", () => {
+  const el = render("div")
+  key(el, "keydown", " ")
+  key(el, "keydown", "Shift")
+  key(el, "keyup", "Shift")
+  key(el, "keyup", " ")
+  expect(pressed).toEqual(["card"])
+})
+
+test("a button part and another on the same element press once for each key", () => {
+  const el = render("div")
+  bind(button({ id: "b" }).part("root"), el as HTMLElement)
+  key(el, "keydown", " ")
+  key(el, "keyup", " ")
+  expect(pressed).toEqual(["card", "button"])
+  key(el, "keydown", "Enter")
+  expect(pressed).toEqual(["card", "button", "card", "button"])
 })
