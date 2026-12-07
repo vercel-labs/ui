@@ -136,8 +136,8 @@ function Items(props: { list: Item[]; grouped: boolean; selectAll: boolean }) {
 function WrappedSelect(props: SelectProps<string>) {
   return (
     <Select<string>
-      {...omit(props, "onValueChange")}
-      onValueChange={(value, details) => props.onValueChange?.(value, details)}
+      {...omit(props, "onOpenChange")}
+      onOpenChange={(open, details) => props.onOpenChange?.(open, details)}
     />
   )
 }
