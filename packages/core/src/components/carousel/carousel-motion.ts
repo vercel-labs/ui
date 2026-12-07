@@ -91,6 +91,8 @@ function createCarouselMotion(options: CarouselMotionOptions) {
   let wheelAt = -Infinity
   // A `scrollend` the wheel held back, so the wheel's own timer rests instead.
   let heldEnd = false
+  // A wheel at an edge the viewport can't scroll past sends no `scroll` and no `scrollend`.
+  let wheelScrolled = false
   let pointerId: number | null = null
   let dragging = false
   let mouseDragged = false
@@ -305,6 +307,7 @@ function createCarouselMotion(options: CarouselMotionOptions) {
       return
     }
     userScrolled = true
+    wheelScrolled = true
     lastScrollEvent = event
     options.onScroll()
     if (supportsScrollEnd && !heldEnd) {
@@ -368,6 +371,7 @@ function createCarouselMotion(options: CarouselMotionOptions) {
       return
     }
     wheelAt = performance.now()
+    wheelScrolled = false
     if (spring) {
       stopSpring()
       restHere()
@@ -379,7 +383,7 @@ function createCarouselMotion(options: CarouselMotionOptions) {
 
   // Where `scrollend` comes, a wheel's scroll rests at it, unless the wheel held it back.
   function onWheelQuiet() {
-    if (!supportsScrollEnd || heldEnd) {
+    if (!supportsScrollEnd || heldEnd || !wheelScrolled) {
       onRest()
     }
   }

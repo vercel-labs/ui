@@ -130,3 +130,12 @@ test("after a scrollend the wheel held back, it rests once both wheel and scroll
   vi.advanceTimersByTime(20)
   expect(rests).toEqual([200])
 })
+
+test("a wheel that catches a spring at an edge it can't scroll past rests once it stops", () => {
+  const { viewport, motion, rests } = setup()
+  const caught = springHalfway(viewport, motion)
+  viewport.dispatchEvent(new WheelEvent("wheel", { deltaX: 40 }))
+  vi.advanceTimersByTime(120)
+  expect(rests).toEqual([caught])
+  expect(motion.isHeld()).toBe(false)
+})
