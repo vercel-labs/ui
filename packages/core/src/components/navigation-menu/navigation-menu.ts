@@ -14,6 +14,7 @@ import {
 } from "../../foundation/lists/item-icon"
 import { motionOf, type NavigationMenuMotion } from "./navigation-menu-keyboard"
 import {
+  isExiting,
   isShown,
   navigationMenuApi,
   type NavigationMenuApi,
@@ -22,6 +23,7 @@ import {
 } from "./navigation-menu-api"
 import type { NavigationMenuGeneric } from "./navigation-menu-generic"
 import { idPart, openAttrs } from "../../foundation/kernel/attrs"
+import { exitAttrs } from "../../foundation/motion/presence"
 import { createController } from "../../foundation/kernel/controller"
 import type {
   ChangeDetails,
@@ -497,6 +499,7 @@ const navigationMenuPrimitive = /* @__PURE__ */ definePrimitive({
           "data-motion": motionOf(key, state),
           "data-orientation": state.orientation,
           ...openAttrs(state.value === key),
+          ...exitAttrs(isExiting(state, key)),
         }
       },
       on: {
@@ -562,6 +565,7 @@ const navigationMenuPrimitive = /* @__PURE__ */ definePrimitive({
         hidden: state.mounted ? undefined : "",
         "data-orientation": state.orientation,
         ...openAttrs(state.value !== null),
+        ...exitAttrs(state.value === null && state.mounted),
       }),
       bind: (el, part) => part.api.internal.bindViewport(el, part),
     }),

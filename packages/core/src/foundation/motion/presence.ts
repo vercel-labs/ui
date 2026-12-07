@@ -1,7 +1,6 @@
-// Enter and exit animations without a framework. The popup gets
-// data-starting-style for its first frame and data-ending-style while it
-// animates out. Unmounting waits for every running animation, with a timeout
-// from the computed durations so an infinite or stuck animation cannot block it.
+// Enter and exit animations without a framework: data-starting-style for the
+// first frame, data-ending-style while animating out, from animateOut and from
+// a part's attrs (exitAttrs). Unmounting waits for them, with a timeout.
 import { dev, measured } from "#dev"
 import { entering } from "../platform/style"
 
@@ -199,7 +198,9 @@ function writeOpen(el: HTMLElement, open: boolean) {
  * a timeout from the computed durations has passed. Unmount the element in
  * `done`: after an animation it keeps `data-ending-style` until then, and
  * loses it and `inert` two frames later if it stays mounted. Returns a
- * cleanup that stops it.
+ * cleanup that stops it. React renders a controlled change before `bind`
+ * hears it, so a part that exits on one also renders `data-ending-style` in
+ * its `attrs` while it exits, which lands it with the state that starts it.
  * @stable
  */
 function animateOut(el: HTMLElement, done: () => void) {
@@ -232,7 +233,7 @@ function animateOutTogether(els: HTMLElement[], done: () => void) {
 
 // A part rendered while it animates out carries the ending style, so a
 // framework that renders a controlled change before the instance hears it,
-// like React, writes it with the state that starts the exit.
+// like React, commits it with the state that starts the exit.
 const exitAttrs = (exiting: boolean) => ({
   "data-ending-style": exiting ? "" : undefined,
 })

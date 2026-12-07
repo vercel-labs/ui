@@ -57,7 +57,12 @@ import {
 import { registerPopupElement } from "./popup-elements"
 import { guardFrames } from "./frame-guards"
 import type { Anchor, position, PositionOptions } from "../platform/position"
-import { animateIn, animateOutTogether, writeOpen } from "../motion/presence"
+import {
+  animateIn,
+  animateOutTogether,
+  exitAttrs,
+  writeOpen,
+} from "../motion/presence"
 import {
   composedTabbables,
   nextTabbable,
@@ -371,9 +376,16 @@ function disabledTriggerAttrs(props: {
   }
 }
 
+function popupShownAttrs(state: { open: boolean; mounted: boolean }) {
+  return {
+    hidden: state.mounted ? undefined : "",
+    ...openAttrs(state.open),
+    ...exitAttrs(!state.open && state.mounted),
+  }
+}
+
 // Attributes every popup carries. `popover` is set when it shows instead, so
-// content rendered open on the server is visible before it hydrates. Content
-// kept mounted while closed is hidden.
+// content rendered open on the server is visible before it hydrates.
 function popupContentAttrs(
   state: { open: boolean; mounted: boolean },
   id: string
@@ -381,8 +393,7 @@ function popupContentAttrs(
   return {
     id: `${id}-content`,
     tabindex: "-1",
-    hidden: state.mounted ? undefined : "",
-    ...openAttrs(state.open),
+    ...popupShownAttrs(state),
   }
 }
 
@@ -1926,6 +1937,7 @@ export {
   type PopupOpener,
   type PopupOpenOptions,
   type PopupResult,
+  popupShownAttrs,
   popupTriggerAttrs,
   prepareReset,
   resetPopoverStyles,

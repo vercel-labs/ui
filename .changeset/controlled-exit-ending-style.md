@@ -2,4 +2,4 @@
 "@ui-sdk/core": patch
 ---
 
-Start the exit of a controlled checkbox's or radio's indicator, or a controlled tabs' panel, with its ending style in React, so its transition takes the exit's timing when something reads layout in the same commit.
+Render `data-ending-style` with the state that starts an exit, so in React a controlled checkbox or radio indicator, tabs panel, popup (Popover, Dialog, Menu, Select and every other overlay, with its backdrop) or Navigation Menu content and viewport starts its exit transition with the exit's timing even when something reads layout in the same commit.
