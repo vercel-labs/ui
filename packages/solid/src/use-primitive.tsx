@@ -1028,7 +1028,9 @@ function rootScope<Root extends (props: never) => JSX.Element>(root: Root) {
   const render = root as unknown as (props: unknown) => JSX.Element
   const label = `<${root.name || "Root"}>`
   const scoped = (props: unknown) =>
-    createMemo(() => untrack(() => render(props), label), { name: root.name })
+    createMemo(() => untrack(() => provided(render(props)), label), {
+      name: root.name,
+    })
   Object.defineProperty(scoped, "name", { value: root.name })
   return scoped as unknown as Root
 }
@@ -1271,14 +1273,14 @@ function renderStatic<State extends object>(
  * Solid's provider computes its children lazily, while everything else on
  * the server renders as it's made, so the parts behind a provider would run
  * after the bodies of the siblings that follow it: a toolbar input claimed
- * the tab stop before the toggles in the group ahead of it. Wrap a provider
- * whose parts claim something, like a roving tab stop.
+ * the tab stop before the toggles in the group ahead of it. Every root
+ * renders through it, and so does a provider whose parts claim something,
+ * like a roving tab stop.
  */
 function provided(element: JSX.Element) {
-  if (isServer && typeof element === "function") {
-    ;(element as () => unknown)()
-  }
-  return element
+  return isServer && typeof element === "function"
+    ? ((element as () => unknown)() as JSX.Element)
+    : element
 }
 
 // Each primitive's parts share one context: the handle, and getters of the
