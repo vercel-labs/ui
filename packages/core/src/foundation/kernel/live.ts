@@ -205,14 +205,15 @@ function dropOtherStates(
   attrs: Attrs,
   channels?: Record<string, Map<string, string>>
 ) {
+  const others = Object.values(channels ?? {})
   for (const names of stateSets) {
-    if (!names.some((name) => attrs[name] !== undefined)) {
+    if (!names.some((name) => name in attrs)) {
       continue
     }
     for (const name of names) {
       if (
         attrs[name] === undefined &&
-        !Object.values(channels ?? {}).some((written) => written.has(name))
+        !others.some((written) => written.has(name))
       ) {
         el.removeAttribute(name)
       }

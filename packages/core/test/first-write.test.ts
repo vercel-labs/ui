@@ -71,3 +71,9 @@ test("a first write keeps a state another part on the element wrote, like an ope
   expect(trigger.hasAttribute("data-open")).toBe(false)
   expect(trigger.hasAttribute("data-closed")).toBe(true)
 })
+
+test("a first write takes off a state it names as off, like server HTML's data-checked on a star that's no longer the score", () => {
+  const star = element(`<div data-checked="" data-filled=""></div>`)
+  applyAttrs(star, { "data-checked": undefined, "data-filled": "" })
+  expect(star.outerHTML).toBe(`<div data-filled=""></div>`)
+})
