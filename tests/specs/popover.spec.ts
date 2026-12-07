@@ -1189,9 +1189,7 @@ test.describe("a field that focuses as the content mounts", () => {
   test("doesn't scroll the box around its container", async ({
     page,
     open,
-    framework,
   }) => {
-    test.skip(framework.endsWith("-ssr"), "A server has no container to find.")
     await open("popover", { autofocus: "", container: "scrolled-root" })
     await page.evaluate(() => {
       const root = document.getElementById("scrolled-root")!

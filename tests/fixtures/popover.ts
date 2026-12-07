@@ -76,7 +76,10 @@ function popoverOptions() {
     ...(params.has("hover") && { openOnHover: true }),
     ...(params.has("delay") && { delay: number("delay") }),
     ...(params.has("closeDelay") && { closeDelay: number("closeDelay") }),
-    ...(container && { container: document.getElementById(container) }),
+    ...(container &&
+      typeof document !== "undefined" && {
+        container: document.getElementById(container),
+      }),
     ...(params.get("dismissible") === "false" && {
       dismissible: false,
       onDismissAttempt: (details: { reason: string }) =>

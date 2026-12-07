@@ -9,8 +9,9 @@ function supportsTopLayer() {
   return isBrowser && typeof HTMLElement.prototype.showPopover === "function"
 }
 
-// Told each container a popup renders into, as it renders. Held weakly, since
-// a render that never mounts never stops watching.
+// Told each container a popup renders into, as it renders: adapters resolve
+// containers, inherited ones too, so core learns them only here. Held weakly,
+// since a render that never mounts never stops watching.
 const portalWatchers = new Set<
   WeakRef<(container: Element | DocumentFragment) => void>
 >()
