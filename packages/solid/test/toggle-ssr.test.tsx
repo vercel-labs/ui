@@ -102,4 +102,22 @@ describe("server rendering toggles and toolbars", () => {
     expect(stops).toHaveLength(1)
     expect(stops?.[0]).toContain('role="combobox"')
   })
+
+  // A known gap: the button and the toggle claim the stop under their own
+  // keys until they bind, and the element keeps the toggle's tab index.
+  test.fails(
+    "a toolbar puts its tab stop on a first button that renders a toggle",
+    () => {
+      const html = renderToString(() => (
+        <Toolbar aria-label="Format">
+          <ToolbarButton render={(props) => <Toggle {...props} />}>
+            Bold
+          </ToolbarButton>
+          <ToolbarButton>Italic</ToolbarButton>
+        </Toolbar>
+      ))
+      expect(html.match(/tabindex="0"/g)).toHaveLength(1)
+      expect(html).toMatch(/tabindex="0"[^>]*>Bold/)
+    }
+  )
 })
