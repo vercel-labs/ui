@@ -26,17 +26,18 @@ function buttonRole<State>(
   }
 }
 
-// A trigger rendered as something other than a native button or a link, like a
-// `<div>`, becomes a button with a tab stop, so the kernel presses it on Enter
-// and Space. Called from the trigger's `bind`.
-function bindButtonElement(el: HTMLElement) {
-  if (buttonElement(el) !== "other") {
+// A trigger rendered as something other than a native button, like a `<div>`,
+// becomes a button with a tab stop, so the kernel presses it on Enter and
+// Space. A link stays a link unless `links`, like a disclosure's, which toggles.
+function bindButtonElement(el: HTMLElement, { links = false } = {}) {
+  const element = buttonElement(el)
+  if (element === "button" || (element === "link" && !links)) {
     return
   }
   if (!el.hasAttribute("role")) {
     el.setAttribute("role", "button")
   }
-  if (!el.hasAttribute("tabindex") && el.tabIndex < 0) {
+  if (element === "other" && !el.hasAttribute("tabindex") && el.tabIndex < 0) {
     el.setAttribute("tabindex", "0")
   }
 }

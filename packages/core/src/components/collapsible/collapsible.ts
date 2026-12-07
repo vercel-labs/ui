@@ -292,7 +292,7 @@ const collapsiblePrimitive = /* @__PURE__ */ definePrimitive({
       },
       asleep(el) {
         trackInput()
-        return bindButtonElement(el)
+        return bindButtonElement(el, { links: true })
       },
       bind(_el, { store }) {
         settleFlag(store, "panel")

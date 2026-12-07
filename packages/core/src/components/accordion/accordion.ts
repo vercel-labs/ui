@@ -700,7 +700,7 @@ const accordionPrimitive = /* @__PURE__ */ definePrimitive({
         focusPressedTrigger(el)
         api.toggle(key, { reason: "trigger-press", event })
       },
-      bind: (el) => bindButtonElement(el),
+      bind: (el) => bindButtonElement(el, { links: true }),
     }),
 
     panel: slot<PanelProps, AccordionPanelState>({
