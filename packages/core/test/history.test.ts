@@ -322,3 +322,29 @@ test("a restored value that commits reports the caller's source in its commit", 
   expect(commits).toEqual(["mouse"])
   expect(history.entries()).toHaveLength(1)
 })
+
+test("a seek during a person's uncommitted edit isn't recorded, and keeps the entries ahead", async () => {
+  const instance = numberInput({ id: "seats", defaultValue: 1 })
+  const element = document.body.appendChild(document.createElement("div"))
+  element.setAttribute("aria-label", "Seats")
+  const agent = createAgent()
+  const history = createHistory(agent)
+  cleanups.push(
+    bind(instance.part("root"), element),
+    () => instance.destroy(),
+    history.destroy
+  )
+  for (const value of [5, 7]) {
+    await agent.act({
+      steps: [{ ref: "Seats", action: "setValue", args: [value] }],
+    })
+  }
+  expect(history.position()).toBe(2)
+  withSource("keyboard", () =>
+    instance.api.setValue(9, { reason: "input-change" })
+  )
+  expect(await withSource("mouse", () => history.seek(1))).toEqual([])
+  expect(instance.get().value).toBe(5)
+  expect(history.entries()).toHaveLength(2)
+  expect(history.position()).toBe(1)
+})

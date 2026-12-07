@@ -3553,13 +3553,14 @@ function createAgent(
       try {
         const prior = capture()
         let found: ReturnType<typeof capture> | undefined
+        // The commit at the step's end is the agent's too, whomever it reports.
         const { ref, result } = await perform(
           step.ref,
           step.action,
           step.args ?? [],
           guard,
           () => (found = capture())
-        ).finally(() => commitStep(stepped, actingFor))
+        ).finally(() => withAgentFor(actingFor, () => commitStep(stepped)))
         touched.add(ref)
         const { changes, gone } = since(prior, ref, false, found)
         log.push({

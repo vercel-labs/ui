@@ -5,7 +5,11 @@
 import type { AgentComponent } from "../agent/agent"
 import { fieldOf } from "../../foundation/forms/field-root"
 import { commitFrom } from "../../foundation/kernel/change"
-import { byAgent, type ChangeSource } from "../../foundation/kernel/details"
+import {
+  byAgent,
+  callerSource,
+  type ChangeSource,
+} from "../../foundation/kernel/details"
 import type {
   AgentSurface,
   Part,
@@ -651,10 +655,7 @@ function settle(id: string, key: string, value: unknown, details: Details) {
 // An agent's step is a whole interaction with its component, like a drag that
 // ended, so a key it changed there commits as the step ends, unless the value
 // is what it was. What a callback changes on another component is code's change.
-function commitStep(
-  step?: { entry: Entry; secret: boolean },
-  source: ChangeSource = "agent"
-) {
+function commitStep(step?: { entry: Entry; secret: boolean }) {
   const changed = step && uncommitted.get(step.entry)
   uncommitted.clear()
   const instance = step?.entry.instance.deref()
@@ -666,7 +667,7 @@ function commitStep(
   const state = instance.get() as Record<string, unknown>
   const commit = commitFrom(
     { id: entry.id, label: entry.component, options },
-    () => source
+    callerSource
   )
   let failed: { error: unknown } | undefined
   for (const [key, { details, from }] of changed) {
