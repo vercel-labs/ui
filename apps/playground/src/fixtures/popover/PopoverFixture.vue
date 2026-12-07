@@ -22,6 +22,7 @@ import {
   popoverParts,
 } from "tests/fixtures/popover.ts"
 import { ref } from "vue"
+import NestedPanel from "./NestedPanel.vue"
 
 const controller = createPopoverController()
 const nestedController = createPopoverController()
@@ -96,7 +97,19 @@ const triggerShown = ref(true)
           <button v-else @click="nestedController.open()">
             {{ popoverFixture.nested.trigger }}
           </button>
-          <PopoverContent class="popup">
+          <PopoverContent v-if="parts.nestedPanel" class="popup">
+            <template #render="{ props }">
+              <NestedPanel v-bind="props">
+                <PopoverTitle class="title">{{
+                  popoverFixture.nested.title
+                }}</PopoverTitle>
+                <button @click="action = 'archive'">
+                  {{ popoverFixture.nested.action }}
+                </button>
+              </NestedPanel>
+            </template>
+          </PopoverContent>
+          <PopoverContent v-else class="popup">
             <PopoverTitle class="title">{{
               popoverFixture.nested.title
             }}</PopoverTitle>

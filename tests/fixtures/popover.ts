@@ -48,6 +48,8 @@ function popoverParts() {
     nested: params.has("nested"),
     // ?nested-untriggered opens the nested popover from a plain button, through a controller.
     nestedTrigger: !params.has("nested-untriggered"),
+    // ?nested-panel renders the nested content through a component of the app's own, in Vue.
+    nestedPanel: params.has("nested-panel"),
     menu: params.has("menu"),
     removable: params.has("removable"),
     shortcut: params.has("shortcut"),

@@ -6,12 +6,13 @@ import {
   getCurrentInstance,
   h,
   inject,
-  mergeProps,
   onMounted,
   onUpdated,
   provide,
   shallowRef,
+  withDirectives,
   type InjectionKey,
+  type ObjectDirective,
   type PropType,
   type SlotsType,
   type VNode,
@@ -45,8 +46,14 @@ const ContainerScope = defineComponent({
   },
 })
 
-// Vnodes Vue reuses, like those under `v-memo`, keep the hook they got.
+// Vnodes Vue reuses, like those under `v-memo`, keep the directive they got.
 const noting = new WeakSet<VNode>()
+
+// A directive, since Vue hands a component's directives to the element it
+// renders, which its vnode hooks never see.
+const noteElement: ObjectDirective<Node, () => Node | null> = {
+  created: (el, { value }) => renderedAt(el, value),
+}
 
 // A Teleport into a popup's container that lets its content go with the page
 // while a <KeepAlive> keeps the page away, as content rendered in place does.
@@ -78,13 +85,6 @@ const PopupTeleport = defineComponent({
         renderedAt(node, place)
       }
     }
-    // An element it moves is noted before its part's ref binds it, so a popup
-    // without a trigger finds the popup around it as it opens.
-    const noteElement = (vnode: VNode) => {
-      if (vnode.el) {
-        renderedAt(vnode.el as Node, place)
-      }
-    }
     onMounted(note)
     onUpdated(note)
     return () => {
@@ -92,10 +92,9 @@ const PopupTeleport = defineComponent({
       for (const vnode of content) {
         if (!noting.has(vnode)) {
           noting.add(vnode)
-          // In place: on a copy, the part's vnode hooks would bind it a second time.
-          vnode.props = mergeProps(vnode.props ?? {}, {
-            onVnodeBeforeMount: noteElement,
-          })
+          // An element it moves is noted before its part's ref binds it, so a
+          // popup without a trigger finds the popup around it as it opens.
+          withDirectives(vnode, [[noteElement, place]])
         }
       }
       // Vue types `to` as an element, though it renders into any parent node, like a shadow root.

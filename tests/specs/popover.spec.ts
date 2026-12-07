@@ -777,6 +777,10 @@ test.describe("nested popovers", () => {
 for (const [name, options] of [
   ["", {}],
   [" in a container", { "nested-container": "" }],
+  [
+    " rendered by a component, in a container",
+    { "nested-container": "", "nested-panel": "" },
+  ],
 ] as const) {
   test(`using a nested popover without a trigger${name} keeps both open`, async ({
     open,
