@@ -21,6 +21,7 @@ import type {
   ItemIconState,
 } from "../../foundation/lists/item-icon"
 import {
+  animateEntering,
   animateIn,
   animateOut,
   exitAttrs,
@@ -32,9 +33,9 @@ import { idPart } from "../../foundation/kernel/attrs"
 import { createController } from "../../foundation/kernel/controller"
 import { deriveFromOptions } from "../../foundation/kernel/derive"
 import {
+  byAgent,
   type ChangeDetails,
   type ChangeOptions,
-  resolveSource,
 } from "../../foundation/kernel/details"
 import { definePrimitive } from "../../foundation/kernel/primitive"
 import type {
@@ -540,7 +541,7 @@ function tabsApiBody(
     }
     const { value: from, kept } = store.get()
     const leaves = from !== null && from !== value
-    const agent = resolveSource(reason) === "agent"
+    const agent = byAgent()
     const was = agentOn
     // Kept before the change, so the panel is never absent in between.
     const keeps = leaves && agent && from !== was && !kept.includes(from)
@@ -882,7 +883,7 @@ const tabsPrimitive = /* @__PURE__ */ definePrimitive({
         let stop: (() => void) | undefined
         let selected = api.internal.shows(store.get(), key)
         if (selected && api.internal.isChanged()) {
-          stop = animateIn(el)
+          stop = animateEntering(el)
         }
         cleanups.push(
           subscribe(part, () => {
