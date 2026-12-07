@@ -11,10 +11,18 @@ import { createScrollSnapDriver } from "../src/foundation/popups/sheet-scroll-sn
 const played: {
   keyframes: Keyframe[] | PropertyIndexedKeyframes | null
   options: KeyframeAnimationOptions
-  animation: { onfinish: (() => void) | null }
+  animation: { onfinish: (() => void) | null; isCancelled: boolean }
 }[] = []
 Element.prototype.animate = function (keyframes, options) {
-  const animation = { onfinish: null, startTime: 0, cancel() {}, pause() {} }
+  const animation = {
+    onfinish: null,
+    startTime: 0,
+    isCancelled: false,
+    cancel() {
+      animation.isCancelled = true
+    },
+    pause() {},
+  }
   played.push({
     keyframes,
     options: options as KeyframeAnimationOptions,
@@ -114,4 +122,23 @@ describe.each([
     expect(played[0].keyframes).toHaveProperty("translate")
     expect(played[0].options.duration).toBe(200)
   })
+})
+
+test("a pointer sheet stays off the screen once its close fade ends", () => {
+  const { driver, sheet } = setup(createPointerDriver)
+  driver.open("full", false)
+  driver.close()
+  played[0].animation.onfinish?.()
+  expect(sheet.style.translate).toBe("0 520px")
+})
+
+test("a scroll-snap sheet holds its close fade until it opens again", () => {
+  const { driver } = setup(createScrollSnapDriver)
+  driver.open("full", false)
+  driver.close()
+  const fade = played[0].animation
+  fade.onfinish?.()
+  expect(fade.isCancelled).toBe(false)
+  driver.open("full", false)
+  expect(fade.isCancelled).toBe(true)
 })

@@ -262,6 +262,7 @@ function createPointerDriver(options: SheetDriverOptions) {
     if (state.restingIndex < 0) {
       closing = null
       targetId = null
+      writeTranslate(options.closedExtent())
       return options.onRest(null)
     }
     targetId = options.config().snapPoints[state.restingIndex].id

@@ -67,6 +67,9 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
     startTime: number
     isFade: boolean
   } | null = null
+  // A finished close holds the sheet out of sight until it opens again, while
+  // presence may still wait on a longer exit beside it.
+  let closedHold: Animation | null = null
   let touching = false
   let scrolledByGesture = false
   // A finger or a wheel that may scroll the sheet's scroller next, like a
@@ -411,6 +414,10 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
       }
       flip = null
       onFinish()
+      if (target <= -toolbarBleed) {
+        closedHold = animation
+        return
+      }
       animation.cancel()
       // iOS Safari keeps the cancelled translate in the host's scrollable
       // overflow, which halves the resting dim its scroll timeline reads, until
@@ -448,6 +455,8 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
   function stopFlip() {
     flip?.animation.cancel()
     flip = null
+    closedHold?.cancel()
+    closedHold = null
   }
 
   function settle(id: string) {
@@ -502,6 +511,7 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
   return {
     open(id, animate) {
       closing = null
+      stopFlip()
       stopScroll?.()
       targetId = id
       layout()
