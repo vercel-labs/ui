@@ -276,8 +276,17 @@ function createReorder<State extends object, Props = any>(
       say(type, current.key, order, current.keys.length),
     element,
     step: options.step,
+    onDestroy: context.onDestroy,
   })
-  const { draft, value, setDraft, focusLater, drop, cancel } = draftMove
+  const {
+    draft,
+    value,
+    setDraft,
+    focusLater,
+    cancelWhenFocusLeaves,
+    drop,
+    cancel,
+  } = draftMove
 
   function say(
     type: ReorderMessage["type"],
@@ -546,8 +555,9 @@ function createReorder<State extends object, Props = any>(
      * Handles a key pressed on an item and returns whether it did. Space or
      * Enter picks the item up; while it's up, arrows, Home and End move it,
      * Space or Enter drops it, Escape puts it back and Tab puts it back and
-     * moves on. Every other key is swallowed while an item is up, so pass
-     * keys on only when this returns `false`.
+     * moves on, as does focus moving anywhere else. Every other key is
+     * swallowed while an item is up, so pass keys on only when this returns
+     * `false`.
      */
     keydown(event: KeyboardEvent, key: string) {
       const current = draft()
@@ -564,6 +574,7 @@ function createReorder<State extends object, Props = any>(
           return false
         }
         event.preventDefault()
+        cancelWhenFocusLeaves(key)
         return true
       }
       if (event.key === "Tab") {

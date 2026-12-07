@@ -7,6 +7,7 @@ import { keepFocus } from "../focus/keep-focus"
 import { focusables } from "../focus/tabbable"
 import { deriveState } from "../kernel/derive"
 import { settleDraft } from "../kernel/draft"
+import { on } from "../kernel/events"
 import type { Store } from "../kernel/store"
 
 // What ended a move: a pointer letting go, or a key.
@@ -60,6 +61,7 @@ function createDraftMove<
   say,
   element,
   step,
+  onDestroy,
 }: {
   store: Store<State>
   // The state keys of the draft and of the value it commits.
@@ -81,6 +83,7 @@ function createDraftMove<
   say: (type: "drop" | "cancel", draft: Draft, shownValue: Value) => void
   element: (key: string) => HTMLElement | undefined
   step?: (commit: () => void) => void
+  onDestroy: (cleanup: () => void) => void
 }) {
   const draft = () => store.get()[draftKey] as Draft | null
   const value = () => store.get()[valueKey] as Value
@@ -89,9 +92,15 @@ function createDraftMove<
   let moved = false
   // Read when the item is picked up, since a drag can render it as a new element before it ends.
   let grabbedAt: number | undefined
+  let stopWatchingFocus: (() => void) | undefined
+  onDestroy(() => stopWatchingFocus?.())
   const writeDraft = (next: Draft | null) => {
     if (next && !draft()) {
       grabbedAt = focusIn(element(next.key))
+    }
+    // A move the app ended by removing the item leaves its watcher behind.
+    if (!next || !draft()) {
+      stopWatchingFocus?.()
     }
     moved = !!next && !!draft()
     held = !!next
@@ -115,6 +124,31 @@ function createDraftMove<
   const focusLater = (key: string) =>
     refocus(() => element(key), focusIn(element(key)) ?? grabbedAt ?? -1)
 
+  // Focus landing outside an item the keyboard picked up puts it back, as Tab does.
+  function cancelWhenFocusLeaves(key: string) {
+    const doc = element(key)?.ownerDocument
+    if (!doc) {
+      return
+    }
+    stopWatchingFocus?.()
+    const off = on(
+      doc,
+      "focusin",
+      (event) => {
+        const item = element(key)
+        if (!item || !event.composedPath().includes(item)) {
+          stopWatchingFocus?.()
+          cancel(false)
+        }
+      },
+      { capture: true }
+    )
+    stopWatchingFocus = () => {
+      off()
+      stopWatchingFocus = undefined
+    }
+  }
+
   deriveState({ store }, [draftKey], (state) => {
     const current = state[draftKey] as Draft | null
     if (!current || !held) {
@@ -133,6 +167,7 @@ function createDraftMove<
       return
     }
     held = false
+    stopWatchingFocus?.()
     const before = value()
     const changed = !same(shown(current), before)
     inStep(() => {
@@ -171,7 +206,16 @@ function createDraftMove<
     }
   }
 
-  return { draft, value, setDraft, inStep, focusLater, drop, cancel }
+  return {
+    draft,
+    value,
+    setDraft,
+    inStep,
+    focusLater,
+    cancelWhenFocusLeaves,
+    drop,
+    cancel,
+  }
 }
 
 export { createDraftMove, keepingFocus }
