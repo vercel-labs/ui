@@ -108,7 +108,7 @@ const inbox = definePrimitive({
         role: "list",
         "aria-busy": state.refreshing ? "true" : undefined,
       }),
-      live: live<InboxState, any, {}>((state) => ({
+      live: live<InboxState, any, object>((state) => ({
         "data-pulling": state.pull > 0 ? "" : undefined,
         style: css({
           transform: `translateY(${state.pull}px)`,

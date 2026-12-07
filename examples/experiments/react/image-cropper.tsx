@@ -147,7 +147,7 @@ const imageCropper = /* @__PURE__ */ definePrimitive({
           style: `${api.resize.boxStyle(state, "crop")};cursor:move;touch-action:none`,
         }
       },
-      live: live<ImageCropperState, any, {}>((state, { api }) => ({
+      live: live<ImageCropperState, any, object>((state, { api }) => ({
         style: api.resize.style(state, "crop"),
         "data-dragging": api.resize.dragging(state, "crop"),
       })),

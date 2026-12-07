@@ -153,7 +153,7 @@ const activity = definePrimitive({
         "aria-hidden": "true",
         "data-refreshing": state.refreshing ? "" : undefined,
       }),
-      live: live<ActivityState, any, {}>((state) => ({
+      live: live<ActivityState, any, object>((state) => ({
         "data-ready": state.pull >= ready ? "" : undefined,
         style: css({ "--pull": String(Math.min(state.pull / ready, 1)) }),
       })),
@@ -162,7 +162,7 @@ const activity = definePrimitive({
       attrs: (state) => ({
         "aria-busy": state.refreshing ? "true" : undefined,
       }),
-      live: live<ActivityState, any, {}>((state) => ({
+      live: live<ActivityState, any, object>((state) => ({
         "data-pulling": state.pull > 0 ? "" : undefined,
         style: css({ translate: `0 ${state.pull}px` }),
       })),

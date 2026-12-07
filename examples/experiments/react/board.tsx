@@ -226,7 +226,7 @@ const board = /* @__PURE__ */ definePrimitive({
           "user-select": "none",
         }),
       }),
-      live: live<BoardState, any, {}>((state) => ({
+      live: live<BoardState, any, object>((state) => ({
         "data-lassoing": state.lasso ? "" : undefined,
         "data-dragging": state.moving ? "" : undefined,
       })),
@@ -279,7 +279,7 @@ const board = /* @__PURE__ */ definePrimitive({
     }),
     lasso: slot({
       attrs: () => ({ "aria-hidden": "true" }),
-      live: live<BoardState, any, {}>((state, { api }) => ({
+      live: live<BoardState, any, object>((state, { api }) => ({
         style: api.lasso.style(state),
       })),
     }),

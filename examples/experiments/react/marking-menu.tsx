@@ -331,7 +331,7 @@ const markingMenu = /* @__PURE__ */ definePrimitive({
           "pointer-events": "none",
         }),
       }),
-      live: live<MarkingMenuState, any, {}>((state) => ({
+      live: live<MarkingMenuState, any, object>((state) => ({
         style: css({
           "--stroke-length": `${Math.round(Math.hypot(state.stroke.dx, state.stroke.dy))}px`,
           "--stroke-angle": `${Math.atan2(state.stroke.dy, state.stroke.dx)}rad`,

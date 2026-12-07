@@ -349,7 +349,7 @@ const suggestions = /* @__PURE__ */ definePrimitive({
     spotlight: slot({
       present: (state) => !!state.previewing,
       attrs: () => ({ "aria-hidden": "true" }),
-      live: live<SuggestionsState, any, {}>((state) =>
+      live: live<SuggestionsState, any, object>((state) =>
         state.spot
           ? {
               "data-placed": "",

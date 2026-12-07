@@ -64,7 +64,7 @@ const chat = /* @__PURE__ */ definePrimitive({
     jump: slot<object, ChatJumpState>({
       state: (state) => ({ visible: away(state), unseen: state.unseen }),
       attrs: () => ({ type: "button" }),
-      live: live<StickToBottomState, any, {}>((state) => ({
+      live: live<StickToBottomState, any, object>((state) => ({
         "data-visible": away(state) ? "" : undefined,
         "data-unseen": state.unseen ? "" : undefined,
         tabindex: away(state) ? undefined : "-1",

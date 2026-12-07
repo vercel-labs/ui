@@ -230,7 +230,7 @@ const moodboard = definePrimitive({
     }),
     stroke: slot({
       attrs: () => ({ "aria-hidden": "true" }),
-      live: live<MoodboardState, any, {}>((state) => ({
+      live: live<MoodboardState, any, object>((state) => ({
         hidden: state.stroke ? undefined : "",
         style: state.stroke
           ? css({

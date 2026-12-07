@@ -238,7 +238,7 @@ const match = definePrimitive({
       }),
     }),
     draft: slot({
-      live: live<MatchState, any, {}>((state) => {
+      live: live<MatchState, any, object>((state) => {
         const draft = state.matching
         if (!draft) {
           return { d: "" }

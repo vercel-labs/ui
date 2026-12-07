@@ -139,7 +139,7 @@ const bay = definePrimitive({
       }),
     }),
     draft: slot({
-      live: live<BayState, any, {}>((state) => {
+      live: live<BayState, any, object>((state) => {
         const draft = state.drawing
         if (!draft) {
           return { d: "" }

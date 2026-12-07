@@ -300,7 +300,7 @@ const schema = definePrimitive({
       }),
     }),
     draft: slot({
-      live: live<SchemaState, any, {}>((state) => {
+      live: live<SchemaState, any, object>((state) => {
         const draft = state.relating
         if (!draft) {
           return { d: "" }
