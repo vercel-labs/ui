@@ -65,6 +65,10 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
   } | null = null
   let touching = false
   let scrolledByGesture = false
+  // A finger or a wheel that may scroll the sheet's scroller next, like a
+  // flick whose first scroll event comes after the finger lifts.
+  let gesture = false
+  let gestureTimer = 0
   // The browser's scroll ended before the page heard the finger lift.
   let restMissed = false
   let dragging = false
@@ -188,6 +192,9 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
     if (flip || closing) {
       return
     }
+    if (touching || gesture) {
+      scrolledByGesture = true
+    }
     if (caught && touching && Math.abs(host.scrollTop - caught.offsetTop) > 1) {
       releaseCatch()
     }
@@ -203,8 +210,14 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
     }
   }
 
+  // A gesture that scrolled only a list inside the sheet stops counting once it
+  // ends, so a later scroll from code isn't taken for it.
   function onGesture() {
-    scrolledByGesture = true
+    gesture = true
+    view.clearTimeout(gestureTimer)
+    if (!touching) {
+      gestureTimer = view.setTimeout(() => (gesture = false), restTimeout)
+    }
   }
 
   function followScroll() {
@@ -214,6 +227,9 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
 
   function onTouchEnd() {
     touching = false
+    if (gesture) {
+      onGesture()
+    }
     setDragging(false)
     if (caught) {
       releaseCatch()
@@ -550,6 +566,7 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
       stopFlip()
       releaseCatch()
       view.clearTimeout(restTimer)
+      view.clearTimeout(gestureTimer)
       if (frame) {
         view.cancelAnimationFrame(frame)
       }

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Only a finger or a wheel scrolls a scroll-snap sheet closed. A scroll from
 // code, like `scrollIntoView({ block: "end" })`, puts it back where it rested.
-import { afterEach, expect, test } from "vitest"
+import { afterEach, expect, test, vi } from "vitest"
 import { sheetPhysics } from "../src/foundation/motion/physics"
 import type { SheetDriver } from "../src/foundation/popups/sheet-driver"
 import { createScrollSnapDriver } from "../src/foundation/popups/sheet-scroll-snap"
@@ -27,6 +27,7 @@ afterEach(() => {
   driver?.destroy()
   document.body.replaceChildren()
   animations.length = 0
+  vi.useRealTimers()
 })
 
 function setup() {
@@ -109,5 +110,35 @@ test("a flick whose finger lifts before its first scroll event dismisses it", ()
   host.dispatchEvent(new Event("touchmove"))
   host.dispatchEvent(new Event("touchend"))
   scrollClosed(host)
+  expect(seen.dismissed).toBe(1)
+})
+
+test("a wheel that scrolled only a list inside the sheet doesn't make a later scroll from code dismiss it", () => {
+  vi.useFakeTimers()
+  const { host, seen } = setup()
+  host.dispatchEvent(new WheelEvent("wheel"))
+  vi.advanceTimersByTime(200)
+  scrollClosed(host)
+  expect(seen.dismissed).toBe(0)
+})
+
+test("a swipe that scrolled only a list inside the sheet doesn't make a later scroll from code dismiss it", () => {
+  vi.useFakeTimers()
+  const { host, seen } = setup()
+  host.dispatchEvent(new Event("touchstart"))
+  host.dispatchEvent(new Event("touchmove"))
+  host.dispatchEvent(new Event("touchend"))
+  vi.advanceTimersByTime(200)
+  scrollClosed(host)
+  expect(seen.dismissed).toBe(0)
+})
+
+test("a scroll while a finger is down counts as the finger's, with no touchmove", () => {
+  const { host, seen } = setup()
+  host.dispatchEvent(new Event("touchstart"))
+  host.scrollTop = 0
+  host.dispatchEvent(new Event("scroll"))
+  host.dispatchEvent(new Event("touchend"))
+  reportVisibility([{ isIntersecting: false }])
   expect(seen.dismissed).toBe(1)
 })
