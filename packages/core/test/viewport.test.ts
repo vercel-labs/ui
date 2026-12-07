@@ -518,6 +518,30 @@ describe("trackKeyboard", () => {
   })
 })
 
+describe("trackKeyboard on a panned page", () => {
+  test("marks the keyboard open when iOS pans the page to a field focused from code", () => {
+    const { move } = phone(664)
+    const sheet = document.createElement("div")
+    cleanups.push(trackKeyboard(sheet))
+    type()
+    // iOS reports the panned visual viewport's height as the layout's too, so nothing lies below it.
+    move({ height: 352, offsetTop: 312, layoutHeight: 352 })
+    expect(sheet.style.getPropertyValue("--keyboard-inset")).toBe("0px")
+    expect(sheet.hasAttribute("data-keyboard")).toBe(true)
+  })
+
+  test("drops the mark once the field loses focus and the keyboard closes", () => {
+    const { move } = phone(664)
+    const sheet = document.createElement("div")
+    cleanups.push(trackKeyboard(sheet))
+    const field = type()
+    move({ height: 352, offsetTop: 312, layoutHeight: 352 })
+    field.blur()
+    move({ height: 664, offsetTop: 0, layoutHeight: 664 })
+    expect(sheet.hasAttribute("data-keyboard")).toBe(false)
+  })
+})
+
 describe("trackKeyboard after an early read", () => {
   test("measures again when the early read saw a covered strip with no keyboard", () => {
     phone(664)

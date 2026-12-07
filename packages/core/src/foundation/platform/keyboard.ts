@@ -81,9 +81,9 @@ function keyboardInset(view: Window, size: ViewportSize, keyboard: number) {
   return size.scale > (pageZoom.get(view) ?? 1) + 0.01 ? 0 : Math.round(covered)
 }
 
-// Writes --keyboard-inset, --visual-viewport-* and, while the keyboard covers
-// part of the page, data-keyboard on `el` until the cleanup. `onChange` hears an
-// inset change: `before` runs first, so it can read the layout it replaces.
+// Writes --keyboard-inset, --visual-viewport-* and, while the keyboard is open,
+// data-keyboard on `el` until the cleanup. `onChange` hears an inset change:
+// `before` runs first, so it can read the layout it replaces.
 function trackKeyboard(
   el: HTMLElement,
   onChange?: { before: () => void; after: () => void }
@@ -94,9 +94,11 @@ function trackKeyboard(
     return () => {}
   }
   let current: number | null = null
+  const keyboard = keyboardHeight(view)
   // Only the covered part, which components need: the keyboard's height is `bindViewport`'s.
   const apply = (size: ViewportSize) => {
     const inset = keyboardInset(view, size, 0)
+    const height = keyboard(size)
     const changed = current !== null && inset !== current
     current = inset
     if (changed) {
@@ -115,11 +117,9 @@ function trackKeyboard(
       "--visual-viewport-top",
       `${Math.round(size.offsetTop)}px`
     )
-    if (inset > 0) {
-      el.setAttribute("data-keyboard", "")
-    } else {
-      el.removeAttribute("data-keyboard")
-    }
+    // iOS pans the page to a field focused from code, so the keyboard covers
+    // none of the layout viewport while it's open.
+    el.toggleAttribute("data-keyboard", inset > 0 || height > 0)
     if (changed) {
       onChange?.after()
     }
