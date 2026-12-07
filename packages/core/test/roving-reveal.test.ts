@@ -31,13 +31,13 @@ function list() {
   return { store, roving, reveal, add, press }
 }
 
-test("a move to a row that renders after a later task focuses it once it binds", async () => {
+test("a move to a row that renders after a later task keeps a tab stop meanwhile and focuses the row once it binds", async () => {
   const { store, add, press } = list()
   const row = add("4")
   row.focus()
   press(row)
   await later()
-  expect(store.get().focused).toBe("5")
+  expect(store.get().focused).toBe("4")
   const next = add("5")
   await later()
   expect(document.activeElement).toBe(next)
@@ -64,4 +64,17 @@ test("focus leaving while a move waits gives the stop back to the row it left", 
   add("5")
   await later()
   expect(document.activeElement).toBe(outside)
+})
+
+test("focus leaving a row for the page while a move waits gives the move up", async () => {
+  const { store, add, press } = list()
+  const row = add("4")
+  row.focus()
+  press(row)
+  row.blur()
+  await later()
+  expect(store.get().focused).toBe("4")
+  add("5")
+  await later()
+  expect(document.activeElement).toBe(document.body)
 })

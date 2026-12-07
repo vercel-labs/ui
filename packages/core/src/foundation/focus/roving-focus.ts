@@ -163,10 +163,16 @@ function createRovingFocus<State extends object, Props = any>(
   }
   // An item focus is moving to that hasn't bound yet, and the element focus
   // left, so focus only follows if nothing else took it in between.
-  let pending: { key: string; from: Element | null; left?: boolean } | null =
-    null
+  let pending: {
+    key: string
+    from: Element | null
+    left?: boolean
+    late?: boolean
+  } | null = null
   // The item element that has focus, which keeps it until it blurs.
   let holder: HTMLElement | null = null
+  let unwatchMove: (() => void) | null = null
+  context.onDestroy(() => unwatchMove?.())
 
   const orientation = () => options.orientation?.() ?? "vertical"
   const isDisabled = (item: RovingFocusItem<Props>) =>
@@ -186,6 +192,7 @@ function createRovingFocus<State extends object, Props = any>(
     // The stop already sits on an item about to render; the items bound now don't decide it.
     if (
       pending &&
+      !pending.late &&
       !list.some(({ part }) => part.key === pending!.key && isFocusable(part))
     ) {
       return
@@ -233,35 +240,65 @@ function createRovingFocus<State extends object, Props = any>(
   }
 
   // Moves the stop to an item that hasn't bound yet, or can't take focus yet,
-  // and focus with it once it can, however late it renders. Focus going
-  // anywhere else first gives the move up, so the group keeps a tab stop.
+  // and focus with it once it can, however late it renders, like a row a
+  // virtualized list scrolls in. Focus going anywhere else gives the move up.
   function moveTo(itemKey: string, from: Element | null) {
-    const move = (pending = { key: itemKey, from })
+    const move: NonNullable<typeof pending> = (pending = { key: itemKey, from })
     const before = remembered
     if (remember) {
       remembered = itemKey
     }
     setStop(itemKey)
     options.reveal?.(itemKey)
-    // An item the framework kept, which only now renders its tabindex, takes focus here.
-    setTimeout(focusPending)
+    setTimeout(() => {
+      // An item the framework kept, which only now renders its tabindex, takes focus here.
+      focusPending()
+      if (pending !== move) {
+        return
+      }
+      // Until the item renders, the rules keep a tab stop among the items there are.
+      move.late = true
+      if (remembered === itemKey) {
+        remembered = before
+      }
+      queue(false)
+    })
     if (!isBrowser) {
       return
     }
+    unwatchMove?.()
     const doc = from?.ownerDocument ?? document
-    const focusIn = (event: FocusEvent) => {
-      doc.removeEventListener("focusin", focusIn, true)
+    const giveUp = (target: EventTarget | null) => {
+      unwatchMove?.()
       if (pending !== move) {
         return
       }
       pending = null
-      const inGroup = order.list().some(({ el }) => el === event.target)
+      const inGroup = order.list().some(({ el }) => el === target)
       if (!inGroup && remembered === itemKey) {
         remembered = before
       }
       queue(false)
     }
+    const focusIn = (event: FocusEvent) => giveUp(event.target)
+    // A press on the page takes focus to the body and gives the move up too. An
+    // item removed with focus, like a row scrolled out, doesn't.
+    const focusOut = (event: FocusEvent) => {
+      if (from && event.target === from && !event.relatedTarget) {
+        queueMicrotask(() => {
+          if (from.isConnected && doc.activeElement !== from) {
+            giveUp(null)
+          }
+        })
+      }
+    }
     doc.addEventListener("focusin", focusIn, true)
+    doc.addEventListener("focusout", focusOut, true)
+    unwatchMove = () => {
+      doc.removeEventListener("focusin", focusIn, true)
+      doc.removeEventListener("focusout", focusOut, true)
+      unwatchMove = null
+    }
   }
 
   // Focuses an item's element, and says whether it took focus: one whose
