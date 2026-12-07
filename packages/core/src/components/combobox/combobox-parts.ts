@@ -49,6 +49,7 @@ import {
   valueInputPart,
   warnIfUnnamed,
 } from "../../foundation/lists/listbox-parts"
+import { afterBind } from "../../foundation/kernel/after-bind"
 import { flagWhileBound, later } from "../../foundation/kernel/bound-keys"
 import { takeTypedText } from "../../foundation/forms/form"
 import { closeToFields } from "../../foundation/forms/field-root"
@@ -505,6 +506,32 @@ const comboboxTrigger = /* @__PURE__ */ (() => ({
       // An input inside the popup binds only when it opens, so the trigger reads the page's language too.
       bind(el, { store }) {
         bindPageLocale(el, (pageLocale) => store.set({ pageLocale }))
+        // A field around the combobox takes the trigger as its control unless
+        // the input sits beside it, which the input says a microtask after binding.
+        let bound = true
+        let settled = false
+        let release: (() => void) | undefined = closeToFields(el)
+        const sync = () => {
+          if (!bound) {
+            return
+          }
+          if (store.get().inlineInput) {
+            release ??= closeToFields(el)
+          } else if (settled) {
+            release?.()
+            release = undefined
+          }
+        }
+        afterBind(() => {
+          settled = true
+          sync()
+        })
+        const off = store.subscribe(sync)
+        return () => {
+          bound = false
+          off()
+          release?.()
+        }
       },
       press({ api, store }, event) {
         api.internal.inputElement()?.focus({ preventScroll: true })

@@ -89,3 +89,23 @@ test("an input beside the trigger is the Field's control", async () => {
   expect(input.getAttribute("aria-labelledby")?.split(" ")).toContain(label.id)
   expect(label.getAttribute("for")).toBe(input.id)
 })
+
+test("the trigger is the Field's control when the input is in the popup", async () => {
+  const container = await mount(true)
+  const trigger = container.querySelector('[data-slot="combobox-trigger"]')!
+  const label = container.querySelector('[data-slot="field-label"]')!
+  const description = container.querySelector(
+    '[data-slot="field-description"]'
+  )!
+  expect(trigger.getAttribute("aria-labelledby")?.split(" ")).toContain(
+    label.id
+  )
+  expect(trigger.getAttribute("aria-describedby")).toBe(description.id)
+})
+
+test("the trigger isn't the Field's control beside an input", async () => {
+  const container = await mount(false)
+  const trigger = container.querySelector('[data-slot="combobox-trigger"]')!
+  expect(trigger.hasAttribute("aria-labelledby")).toBe(false)
+  expect(trigger.hasAttribute("aria-describedby")).toBe(false)
+})

@@ -104,3 +104,27 @@ test("a search input in the popup keeps its own name while a sheet holds it in t
     description.id
   )
 })
+
+test.each([
+  ["open", true],
+  ["closed", false],
+])(
+  "the trigger is the field's control when the input is in a %s popup",
+  async (_, open) => {
+    const { label, description } = project(true, open)
+    await wait()
+    const trigger = document.querySelector("button")!
+    expect(trigger.getAttribute("aria-labelledby")?.split(" ")).toContain(
+      label.id
+    )
+    expect(trigger.getAttribute("aria-describedby")).toBe(description.id)
+  }
+)
+
+test("the trigger isn't the field's control beside an input", async () => {
+  project(false, true)
+  await wait()
+  const trigger = document.querySelector("button")!
+  expect(trigger.hasAttribute("aria-labelledby")).toBe(false)
+  expect(trigger.hasAttribute("aria-describedby")).toBe(false)
+})
