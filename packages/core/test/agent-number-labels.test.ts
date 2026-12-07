@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test } from "vitest"
+import { command } from "../src/components/command/command"
 import { select } from "../src/components/select/select"
+import { tabs } from "../src/components/tabs/tabs"
 import { bind } from "../src/foundation/kernel/part"
 import { definePrimitive } from "../src/foundation/kernel/primitive"
 import { createAgent } from "../src/page/agent/agent"
+import { mount } from "../src/testing"
 
 let cleanups: (() => void)[] = []
 
@@ -13,7 +16,12 @@ afterEach(() => {
   document.body.innerHTML = ""
 })
 
-function mountStepper() {
+function mountStepper(
+  items: { value: number; label: string }[] = [
+    { value: 1, label: "Account" },
+    { value: 2, label: "Team" },
+  ]
+) {
   const stepper = definePrimitive({
     name: "stepper",
     state: () => ({ value: 1 }),
@@ -23,10 +31,7 @@ function mountStepper() {
     slots: (slot) => ({ root: slot({}) }),
     agent: {
       actions: ["setValue"],
-      items: () => [
-        { value: 1, label: "Account" },
-        { value: 2, label: "Team" },
-      ],
+      items: () => items,
     },
   })
   const instance = stepper({ id: "signup" })
@@ -85,4 +90,56 @@ test("a number as text that is one item's value and another item's label is refu
   })
   expect(outcome.error?.message).toMatch(/^"2" names 2 items in Project/)
   expect(instance.get().value).toBe(null)
+})
+
+test("a number as text whose item has it as its label too stays a number", async () => {
+  const instance = mountStepper([
+    { value: 1, label: "One" },
+    { value: 2, label: "2" },
+  ])
+  await createAgent().act({
+    steps: [{ ref: "Signup", action: "setValue", args: ["2"] }],
+  })
+  expect(instance.get().value).toBe(2)
+})
+
+test("text that names no item of a list that doesn't open still takes a number", async () => {
+  const instance = mountStepper()
+  const outcome = await createAgent().act({
+    steps: [{ ref: "Signup", action: "setValue", args: ["Billing"] }],
+  })
+  expect(outcome.error?.message).toMatch(/^stepper c\d+ takes a number\.$/)
+  expect(instance.get().value).toBe(1)
+})
+
+test("search text that is one item's value and another item's label is searched for", async () => {
+  const mounted = mount(
+    command,
+    {
+      items: [
+        { value: "2", label: "Website" },
+        { value: "3", label: "2" },
+      ],
+    },
+    `<root><input aria-label="Search commands"><list><item value="2">Website</item><item value="3">2</item></list></root>`
+  )
+  cleanups.push(() => mounted.unmount())
+  const outcome = await createAgent().act({
+    steps: [{ ref: "Search commands", action: "setQuery", args: ["2"] }],
+  })
+  expect(outcome.ok).toBe(true)
+})
+
+test("a press of a tab by its label works when its value is another tab's label", async () => {
+  const mounted = mount(
+    tabs,
+    { defaultValue: "account" },
+    `<root><list aria-label="Settings"><tab value="billing">Account</tab><tab value="account">Billing</tab></list></root>`
+  )
+  cleanups.push(() => mounted.unmount())
+  const outcome = await createAgent().act({
+    steps: [{ ref: "Settings", action: "press", args: ["Account"] }],
+  })
+  expect(outcome.ok).toBe(true)
+  expect(mounted.state.value).toBe("billing")
 })

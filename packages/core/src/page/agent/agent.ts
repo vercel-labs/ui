@@ -2442,6 +2442,8 @@ function createAgent(
       throw covered(`${entry.label ?? entry.component} (${entry.ref})`)
     }
     const { actions, disabled, items } = describe(entry, instance, parts)
+    // Whether the first argument is already an item's value, found by its label.
+    let byItemLabel = false
     // A step that names a section or tab and no value means that one, like
     // { ref: "Email", action: "open" }, and so does a press with its label.
     if (entry.agent?.reveals) {
@@ -2455,6 +2457,7 @@ function createAgent(
         (item) => label !== undefined && fold(item.label) === fold(label)
       )
       if (named?.length === 1) {
+        byItemLabel = true
         args = [named[0].value]
         if (action === "press" || !can(entry, instance, action)) {
           action = Array.isArray((instance.get() as { value?: unknown }).value)
@@ -2652,12 +2655,14 @@ function createAgent(
           .trim()
           .replace(/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?/i, "")
         // A list whose values are numbers, like a select of project ids, leaves
-        // other text, and text an item's label is, to the label lookup below.
+        // other text to the label lookup below. On any list, so does text that
+        // labels an item other than the number's.
+        const text = fold(args[0])
         const byLabel =
-          (opens || !!items?.length) &&
-          (Number.isNaN(number) ||
-            rest.trim() ||
-            items?.some((item) => fold(item.label) === fold(args[0] as string)))
+          (opens && (Number.isNaN(number) || rest.trim())) ||
+          items?.some(
+            (item) => fold(item.label) === text && item.value !== String(number)
+          )
         if (!byLabel && (Number.isNaN(number) || /^[\s,.']*\d/.test(rest))) {
           throw new Error(`${entry.component} ${entry.ref} takes a number.`)
         }
@@ -2814,7 +2819,7 @@ function createAgent(
         const labelled = items.find(
           (item) => item !== keyed && fold(item.label) === label
         )
-        if (keyed && labelled) {
+        if (keyed && labelled && !byItemLabel && action !== "setQuery") {
           throw new Error(
             `"${args[0]}" names 2 items in ${entry.label ?? entry.component} (${entry.ref}): ${keyed.value} by its value and ${labelled.value} by its label. Use "${keyed.label}" or ${labelled.value}.`
           )
