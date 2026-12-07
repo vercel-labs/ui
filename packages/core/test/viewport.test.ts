@@ -580,6 +580,20 @@ describe("the keyboard on a window", () => {
     }
   })
 
+  test("a pan after a blur that uncovers the page drops an avoided element's mark", () => {
+    const { visual, move } = phone(800)
+    const bar = document.createElement("div")
+    box(bar, 740, 800)
+    cleanups.push(bindAvoidKeyboard(bar))
+    const field = type()
+    move({ height: 500 })
+    field.blur()
+    expect(bar.hasAttribute("data-keyboard")).toBe(true)
+    visual.offsetTop = 300
+    visual.dispatchEvent(new Event("scroll"))
+    expect(bar.hasAttribute("data-keyboard")).toBe(false)
+  })
+
   test("a focus change that changes nothing writes no styles on a tracked element", () => {
     phone()
     const region = document.createElement("div")
