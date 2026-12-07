@@ -343,6 +343,11 @@ function bindScrollPicker(
   function onRest() {
     view.clearTimeout(restTimer)
     if (target !== null) {
+      // WebKit drops a smooth scroll that starts as the list lays out, like in
+      // a popup that's opening, so the picker lands where it was going.
+      if (Math.abs(scroll() - target) >= 1) {
+        writeScroll(target)
+      }
       return arrive()
     }
     if (!scrolling || drag?.moved) {

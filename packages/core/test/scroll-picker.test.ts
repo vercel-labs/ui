@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, test } from "vitest"
+import { afterEach, describe, expect, test, vi } from "vitest"
 import {
   bindScrollPicker,
   nearestEnabled,
@@ -8,6 +8,7 @@ import {
 
 afterEach(() => {
   document.body.innerHTML = ""
+  vi.useRealTimers()
 })
 
 describe("pickerPosition", () => {
@@ -160,6 +161,25 @@ describe("bindScrollPicker", () => {
     options[0].setAttribute("aria-selected", "true")
     await Promise.resolve()
     expect(document.activeElement).toBe(options[0])
+    unbind()
+  })
+
+  test("a value set from outside lands at the center when the browser drops the smooth scroll there", async () => {
+    vi.useFakeTimers()
+    const list = render()
+    const options = [...list.querySelectorAll<HTMLElement>('[role="option"]')]
+    layOut(list)
+    list.scrollTo = (({ top, behavior }: ScrollToOptions) => {
+      if (behavior !== "smooth") {
+        list.scrollTop = top!
+      }
+    }) as typeof list.scrollTo
+    const unbind = bindScrollPicker(list)
+    options[1].setAttribute("aria-selected", "false")
+    options[2].setAttribute("aria-selected", "true")
+    await Promise.resolve()
+    vi.advanceTimersByTime(120)
+    expect(list.scrollTop).toBe(72)
     unbind()
   })
 
