@@ -139,17 +139,3 @@ describe("confirm with a signal", () => {
     void third
   })
 })
-
-describe("confirm.canAsk", () => {
-  test("is false until an alert dialog takes the controller or a host mounts", () => {
-    const overlays = createOverlays()
-    const confirm = createConfirm({ overlays })
-    expect(confirm.canAsk()).toBe(false)
-    const release = overlays.attachHost()
-    expect(confirm.canAsk()).toBe(true)
-    release()
-    const instance = alertDialog({ id: "a", controller: confirm.controller })
-    attachController(confirm.controller, instance.api)
-    expect(confirm.canAsk()).toBe(true)
-  })
-})

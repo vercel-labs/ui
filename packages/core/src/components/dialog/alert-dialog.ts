@@ -146,8 +146,6 @@ function createConfirm<Payload = ConfirmOptions>({
   return Object.assign(confirm, {
     /** The alert dialog's controller. Pass it as the `controller` option of your own alert dialog. */
     controller,
-    /** Whether anything will show a question: your alert dialog with `controller`, or a mounted overlay host. */
-    canAsk: () => isControllerAttached(controller) || overlays.hasHost(),
   })
 }
 

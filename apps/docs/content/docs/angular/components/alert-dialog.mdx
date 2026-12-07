@@ -285,7 +285,7 @@ Calls to the same confirm function wait their turn. You can ask two questions at
   caption="Choose Review Two Projects. Answer the Acme question, then the Globex question. The console shows both answers once the second one is in."
 />
 
-Pass a signal to withdraw a question nobody needs answered anymore. `confirm(payload, { signal })` resolves `false` when the signal aborts, closing the dialog if it's open or taking the question out of the queue. `confirm.canAsk()` says whether anything will show a question: an alert dialog with `confirm.controller`, or a mounted overlay host.
+Pass a signal to withdraw a question nobody needs answered anymore. `confirm(payload, { signal })` resolves `false` when the signal aborts, closing the dialog if it's open or taking the question out of the queue.
 
 ## Styling
 
