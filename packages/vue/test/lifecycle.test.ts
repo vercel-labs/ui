@@ -316,3 +316,35 @@ test("every part binds once its element is in the page, items before their root"
   await nextTick()
   expect(binds.slice(2)).toEqual(["item true", "root true"])
 })
+
+const broken = definePrimitive({
+  name: "broken",
+  options: {},
+  state: () => ({}),
+  api: () => ({}),
+  slots: (slot) => ({
+    root: slot({
+      bind: (el) => void binds.push(`root ${el.isConnected}`),
+    }),
+    item: slot({
+      bind: () => {
+        throw new Error("item bind")
+      },
+    }),
+  }),
+})
+const Broken = createParts(broken, { root: "div", item: "span" })
+
+test("a bind that throws reaches the app's error handler, and the other parts still bind", () => {
+  binds.length = 0
+  const errors: unknown[] = []
+  app = createApp(
+    defineComponent({
+      setup: () => () => h(Broken.Root, null, () => h(Broken.Item)),
+    })
+  )
+  app.config.errorHandler = (error) => void errors.push(error)
+  app.mount(document.body.appendChild(document.createElement("div")))
+  expect(errors.map((error) => (error as Error).message)).toEqual(["item bind"])
+  expect(binds).toEqual(["root true"])
+})

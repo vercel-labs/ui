@@ -1,4 +1,6 @@
 import {
+  callWithErrorHandling,
+  ErrorCodes,
   Fragment,
   getCurrentInstance,
   getCurrentScope,
@@ -136,7 +138,8 @@ function useBindings() {
   const held = new WeakMap<HTMLElement, Map<string, PartRef>>()
   const outside = {}
   return (ref: PartRef, slot: string) => {
-    const owner = getCurrentInstance() ?? outside
+    const instance = getCurrentInstance()
+    const owner = instance ?? outside
     let own = refs.get(owner)
     if (!own) {
       refs.set(owner, (own = new WeakMap()))
@@ -151,8 +154,10 @@ function useBindings() {
     let mine: HTMLElement | null = null
     const bindMine = () => {
       const el = mine
+      // Vue's post-flush loop calls jobs bare, so a bind that throws would
+      // skip the app's error handler and stop every job after it.
       if (!isReleased && el && bound.get(ref) === el) {
-        ref(el)
+        callWithErrorHandling(ref, instance, ErrorCodes.FUNCTION_REF, [el])
       }
     }
     wrapped = (value) => {
