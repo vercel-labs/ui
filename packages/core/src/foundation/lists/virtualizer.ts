@@ -519,10 +519,17 @@ function createVirtualizer(options: VirtualizerOptions) {
       } else if (start + size > offset + viewport) {
         to = start + size - viewport
       }
-      if (to === offset) {
+      const end = options.horizontal
+        ? scroller.scrollWidth - scroller.clientWidth
+        : scroller.scrollHeight - scroller.clientHeight
+      const target = Math.max(0, Math.min(to, end))
+      if (target === offset) {
         return
       }
-      const target = Math.max(0, to)
+      const smooth =
+        behavior === "smooth" ||
+        (behavior !== "instant" &&
+          getComputedStyle(scroller).scrollBehavior === "smooth")
       scroller.scrollTo({
         [options.horizontal ? "left" : "top"]: target,
         behavior,
@@ -531,7 +538,7 @@ function createVirtualizer(options: VirtualizerOptions) {
       // The row it scrolled to stays where it put it as the rows above measure.
       scrolled = false
       landed = false
-      aimed = Math.abs(offset - target) < 1 ? undefined : target
+      aimed = smooth && Math.abs(offset - target) >= 1 ? target : undefined
       update()
     },
     /** Reads the list again, like after its rows change without a scroll. Find in page sees the new text. */

@@ -16,6 +16,7 @@ function scroller(contentHeight: () => number) {
   Object.defineProperties(el, {
     clientHeight: { get: () => 720 },
     clientWidth: { get: () => 300 },
+    scrollHeight: { get: () => Math.max(720, contentHeight()) },
     scrollTop: {
       get: () => top,
       set: (value: number) => {
@@ -173,4 +174,21 @@ test("a smooth scrollToIndex keeps its row at the top through a large step on th
   scrollTo(el, target)
   renderRows(rows, rendered)
   expect(topOf(rows, 500)).toBe(el.scrollTop)
+})
+
+test("a scrollToIndex that can't go past the end leaves a later jump a jump", () => {
+  const rows = createVirtualizer({ count: () => 1000, estimate: () => 64 })
+  const el = scroller(() => rows.size())
+  cleanups.push(rows.connect(el))
+  const rendered = new Set<string>()
+  while (el.scrollTop < rows.size() - 720) {
+    scrollTo(el, rows.size() - 720)
+    renderRows(rows, rendered)
+  }
+  const bottom = el.scrollTop
+  rows.scrollToIndex(999, { align: "start" })
+  expect(el.scrollTop).toBe(bottom)
+  scrollTo(el, 2500)
+  renderRows(rows, rendered)
+  expect(el.scrollTop).toBe(2500)
 })
