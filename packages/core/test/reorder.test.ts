@@ -448,20 +448,26 @@ describe("createReorder with the keyboard", () => {
     expect(rendered.every((order) => order[0] === "b")).toBe(true)
   })
 
-  test("a controlled list whose parent keeps the old value shows it again", async () => {
+  test("a controlled list whose parent keeps the old value shows it again a second later", async () => {
     const { instance, els, press, shownOrder } = render({
       value: ["a", "b", "c", "d"],
       onValueChange: () => {},
     })
     await tick()
-    els.get("a")!.focus()
-    press(" ")
-    press("ArrowDown")
-    press(" ")
-    await tick()
-    await tick()
-    expect(instance.get().moving).toBeNull()
-    expect(shownOrder()).toEqual(["a", "b", "c", "d"])
+    vi.useFakeTimers()
+    try {
+      els.get("a")!.focus()
+      press(" ")
+      press("ArrowDown")
+      press(" ")
+      await vi.advanceTimersByTimeAsync(999)
+      expect(shownOrder()).toEqual(["b", "a", "c", "d"])
+      await vi.advanceTimersByTimeAsync(1)
+      expect(instance.get().moving).toBeNull()
+      expect(shownOrder()).toEqual(["a", "b", "c", "d"])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   test("a controlled list whose new value also drops an item lets go of the dropped one", async () => {

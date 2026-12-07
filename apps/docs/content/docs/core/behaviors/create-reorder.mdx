@@ -291,7 +291,7 @@ A drop that leaves the item where it started changes nothing. Return `false` fro
 
 ## Keep the Draft Until the Value Arrives
 
-When a parent controls the order, its new value can arrive after the drop. `createReorder` keeps the dropped order on screen until it does, so the list never flashes its old order in between. A parent that keeps the old value shows it again a moment later.
+When a parent controls the order, its new value can arrive after the drop, like once a save answers. `createReorder` keeps the dropped order on screen until it does, so the list never flashes its old order in between. A parent that keeps the old value shows it again a second later. To refuse a move at once, call `details.cancel()`.
 
 The owner can also change the order while an item is up. The draft picks up the new order and keeps the moving item where the person put it. If the picked-up item is gone, the move ends.
 
@@ -433,9 +433,9 @@ While an item moves, the `draft` field holds a `ReorderDraft`:
 
 `settleDraft(store, value, before, clear)` clears a draft once the value it committed arrives.
 
-| Argument | What It Is                                                                 |
-| -------- | -------------------------------------------------------------------------- |
-| `store`  | Anything with `subscribe`, such as the primitive's store.                  |
-| `value`  | A getter for the committed value.                                          |
-| `before` | The value from before the commit.                                          |
-| `clear`  | Clears the draft. Runs once: now, when the value changes, or a task later. |
+| Argument | What It Is                                                                   |
+| -------- | ---------------------------------------------------------------------------- |
+| `store`  | Anything with `subscribe`, such as the primitive's store.                    |
+| `value`  | A getter for the committed value.                                            |
+| `before` | The value from before the commit.                                            |
+| `clear`  | Clears the draft. Runs once: now, when the value changes, or a second later. |
