@@ -41,7 +41,10 @@ const recipe = definePrimitive({
         const { focused, moving } = store.get()
         if (action === "grab" && focused) {
           reorder.grab(focused)
-        } else if (moving && (action === "up" || action === "down")) {
+        } else if (
+          moving?.keys.length &&
+          (action === "up" || action === "down")
+        ) {
           const index = moving.order.indexOf(moving.key)
           reorder.moveTo(index + (action === "up" ? -1 : 1))
         } else if (action === "drop") {
