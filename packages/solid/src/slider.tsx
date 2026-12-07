@@ -14,7 +14,12 @@ import {
   useContext,
   type ComponentProps,
 } from "solid-js"
-import { joinField, useFieldControl, useFieldControlId } from "./field-context"
+import {
+  joinField,
+  useFieldControl,
+  useFieldControlId,
+  withLabel,
+} from "./field-context"
 import { createParts, usePart, type PartProps } from "./use-primitive"
 
 const parts = createParts(slider, {
@@ -178,7 +183,7 @@ function SliderThumb(props: DivProps<SliderThumbState> & SliderThumbProps) {
           thumb,
           // A thumb's `aria-label` tells a range's thumbs apart, so a single
           // thumb still takes the field's label.
-          joinField(field, named, "input", { label: undefined }),
+          joinField(withLabel(field, {}), named, "input"),
           "input"
         )
       }

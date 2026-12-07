@@ -11,6 +11,7 @@ import {
   controlRender,
   useFieldControl,
   useFieldControlId,
+  withLabel,
 } from "./field-context"
 import {
   createParts,
@@ -201,7 +202,7 @@ function ThumbInput({
     // A thumb's `aria-label` tells a range's thumbs apart, so a single thumb
     // still takes the field's label.
     const { value, ...rest }: Record<string, any> = field
-      ? field.props(input, { label: undefined })
+      ? withLabel(field, {}).props(input)
       : input
     return <input {...rest} defaultValue={value} />
   }

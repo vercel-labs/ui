@@ -30,8 +30,8 @@ function useFieldControl(own?: Record<string, unknown>) {
     disabled: field.disabled,
     // Merges the field's attributes for its control into the control's props,
     // keeping the control's own description ahead of the field's. The field
-    // decides the id. `named.label` replaces the `aria-label` the field yields to.
-    props: (props: Record<string, any>, named?: { label?: string }) => {
+    // decides the id.
+    props: (props: Record<string, any>) => {
       const id = (own ?? props).id as string | undefined
       const label = props["aria-labelledby"]
       const merged = field.slot(
@@ -39,7 +39,7 @@ function useFieldControl(own?: Record<string, unknown>) {
         {
           id,
           describedBy: props["aria-describedby"],
-          label: named ? named.label : props["aria-label"],
+          label: props["aria-label"],
         },
         {
           ...props,
@@ -59,9 +59,30 @@ function useFieldControl(own?: Record<string, unknown>) {
   }
 }
 
+// The field yielding to the author's `aria-label` in `own`, not the one the
+// control renders, like a read-only rating's score.
+function withLabel(
+  field: NonNullable<ReturnType<typeof useFieldControl>>,
+  own: Record<string, unknown>
+) {
+  return {
+    ...field,
+    props: (props: Record<string, any>) => ({
+      ...field.props({ ...props, "aria-label": own["aria-label"] }),
+      "aria-label": props["aria-label"],
+    }),
+  }
+}
+
 function useFieldControlId() {
   const field = inject(FieldKey, null)
   return field ? fieldControlId(field.api.id) : undefined
 }
 
-export { type FieldContext, FieldKey, useFieldControl, useFieldControlId }
+export {
+  type FieldContext,
+  FieldKey,
+  useFieldControl,
+  useFieldControlId,
+  withLabel,
+}

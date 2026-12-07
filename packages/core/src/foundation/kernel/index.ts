@@ -45,7 +45,7 @@ export {
   dispatch,
   inputSource,
 } from "./input-source"
-export { applyAttrs, direct, live, releaseAttrs } from "./live"
+export { applyAttrs, direct, isAuthored, live, releaseAttrs } from "./live"
 export {
   focusedBefore,
   isFocusFromKeyboard,
