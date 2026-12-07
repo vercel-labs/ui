@@ -10,7 +10,7 @@ import type {
 import { createPointerDriver } from "../src/foundation/popups/sheet-pointer"
 import { createScrollSnapDriver } from "../src/foundation/popups/sheet-scroll-snap"
 
-const startTimes: { value: number; writtenAt: number }[] = []
+const startTimes: { value: number | null; writtenAt: number }[] = []
 let pauses = 0
 Element.prototype.animate = function () {
   let startTime: number | null = null
@@ -21,7 +21,7 @@ Element.prototype.animate = function () {
     get startTime() {
       return startTime
     },
-    set startTime(value: number) {
+    set startTime(value: number | null) {
       startTimes.push({ value, writtenAt: performance.now() })
       startTime = value
     },
@@ -100,8 +100,10 @@ describe.each([
     runFrame()
     const frameTime = runFrame()
     expect(startTimes.map(({ value }) => value)).toEqual([frameTime])
-    expect(startTimes.every(({ value, writtenAt }) => value <= writtenAt)).toBe(
-      true
-    )
+    expect(
+      startTimes.every(
+        ({ value, writtenAt }) => value !== null && value <= writtenAt
+      )
+    ).toBe(true)
   })
 })
