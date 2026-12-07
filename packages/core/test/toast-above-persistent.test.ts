@@ -73,6 +73,7 @@ function popup() {
   })
   cleanups.push(pop)
   return Object.assign(el, {
+    pop,
     close: () => {
       el.hidePopover()
       pop()
@@ -131,6 +132,18 @@ test("a toast that arrives while a popup is open raises the region above it", as
   const opened = popup()
   opened.showPopover()
   await settle()
+  toaster("Saved")
+  await settle()
+  expect(topLayer.at(-1)).toBe(region)
+})
+
+test("a toast that arrives while a popup animates out raises the region above it", async () => {
+  const toaster = createToaster()
+  const region = mountRegion(toaster)
+  const opened = popup()
+  opened.showPopover()
+  await settle()
+  opened.pop()
   toaster("Saved")
   await settle()
   expect(topLayer.at(-1)).toBe(region)

@@ -70,7 +70,7 @@ const realm = ((globalThis as Record<symbol, unknown>)[
   persistent?: Set<Element>
   onTop?: Set<Element>
   idle?: WeakMap<Element, () => boolean>
-  passedOver?: WeakSet<Element>
+  passedOver?: WeakMap<Element, Element[]>
   escapeAt?: number
   closed?: HTMLElement
 }
@@ -116,23 +116,22 @@ function idleLayers() {
 }
 
 function passedOver() {
-  return (realm.passedOver ??= new WeakSet())
+  return (realm.passedOver ??= new WeakMap())
 }
 
 // A persistent layer with nothing to show, like an empty toast region, stays
 // where it is while popups open. `wake` raises it once it has something, if
-// what opened over it meanwhile is still open.
+// what opened over it meanwhile is still shown, even only to animate out.
 function raiseWhenBusy(el: Element, idle: () => boolean) {
   idleLayers().set(el, idle)
   return {
     wake: () => {
-      if (idle() || !passedOver().delete(el) || !(el instanceof HTMLElement)) {
+      const over = passedOver().get(el)
+      if (idle() || !over || !(el instanceof HTMLElement)) {
         return
       }
-      if (
-        active().length ||
-        persistentLayers().some((other) => covers(other, el))
-      ) {
+      passedOver().delete(el)
+      if (over.some(isShown)) {
         showAgain(el)
       }
     },
@@ -143,23 +142,19 @@ function raiseWhenBusy(el: Element, idle: () => boolean) {
   }
 }
 
-// Whether another persistent layer is shown, with something to show, so it
-// may have gone above `el` while `el` was idle.
-function covers(other: Element, el: Element) {
-  return (
-    other !== el &&
-    other.matches(":popover-open") &&
-    !idleLayers().get(other)?.()
-  )
+function isShown(el: Element) {
+  return el.matches(":popover-open")
 }
 
-// Shows a persistent layer again, unless it has nothing to show.
-function raise(el: Element) {
+// Shows a persistent layer again above `opened`. One with nothing to show stays
+// where it is, and keeps what went over it for `wake`.
+function raise(el: Element, opened: Element) {
   if (!(el instanceof HTMLElement)) {
     return
   }
   if (idleLayers().get(el)?.()) {
-    passedOver().add(el)
+    const over = passedOver().get(el) ?? []
+    passedOver().set(el, [...over.filter(isShown), opened])
     return
   }
   showAgain(el)
@@ -178,7 +173,7 @@ function raiseOnTop(shown: Element) {
   }
   for (const el of onTop()) {
     if (persistent().has(el)) {
-      raise(el)
+      raise(el, shown)
     }
   }
 }
@@ -230,7 +225,7 @@ function raiseAbovePopups(doc: Document) {
         ...layers.filter((el) => !onTop().has(el)),
         ...layers.filter((el) => onTop().has(el)),
       ]) {
-        raise(el)
+        raise(el, opened)
       }
     }
     // Toggle events don't bubble, so the document hears them while capturing.
