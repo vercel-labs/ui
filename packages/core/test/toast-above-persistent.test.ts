@@ -24,7 +24,10 @@ HTMLElement.prototype.showPopover = function (this: HTMLElement) {
   topLayer.push(this)
   toggle(this, "open")
 }
+// Every element hidden, which `showAgain` does before showing it again.
+const hidden: HTMLElement[] = []
 HTMLElement.prototype.hidePopover = function (this: HTMLElement) {
+  hidden.push(this)
   topLayer.splice(topLayer.indexOf(this), 1)
   toggle(this, "closed")
 }
@@ -40,6 +43,7 @@ afterEach(() => {
   cleanups.forEach((cleanup) => cleanup())
   cleanups = []
   topLayer.length = 0
+  hidden.length = 0
   document.body.replaceChildren()
 })
 
@@ -61,15 +65,19 @@ function floatingWindow() {
 
 function popup() {
   const el = floatingWindow()
-  cleanups.push(
-    pushLayer({
-      el,
-      contains: (target) => el.contains(target),
-      active: () => true,
-      modal: false,
-    })
-  )
-  return el
+  const pop = pushLayer({
+    el,
+    contains: (target) => el.contains(target),
+    active: () => true,
+    modal: false,
+  })
+  cleanups.push(pop)
+  return Object.assign(el, {
+    close: () => {
+      el.hidePopover()
+      pop()
+    },
+  })
 }
 
 test("the toast region stays above a persistent window shown after it", async () => {
@@ -97,12 +105,24 @@ test("the toast region stays above a persistent window bound, then shown", async
 test("an empty toast region stays where it is when a popup opens", async () => {
   const region = mountRegion()
   await settle()
-  const shown = topLayer.length
   const opened = popup()
   opened.showPopover()
   await settle()
   expect(topLayer.at(-1)).toBe(opened)
-  expect(topLayer.indexOf(region)).toBe(shown - 1)
+  expect(hidden).not.toContain(region)
+})
+
+test("a toast that arrives after the popup closed leaves the region where it is", async () => {
+  const toaster = createToaster()
+  const region = mountRegion(toaster)
+  const opened = popup()
+  opened.showPopover()
+  await settle()
+  opened.close()
+  await settle()
+  toaster("Saved")
+  await settle()
+  expect(hidden).not.toContain(region)
 })
 
 test("a toast that arrives while a popup is open raises the region above it", async () => {

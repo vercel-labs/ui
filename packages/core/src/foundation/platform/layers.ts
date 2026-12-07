@@ -120,13 +120,19 @@ function passedOver() {
 }
 
 // A persistent layer with nothing to show, like an empty toast region, stays
-// where it is while popups open. `wake` raises it once it has something, if a
-// popup opened meanwhile.
+// where it is while popups open. `wake` raises it once it has something, if
+// what opened over it meanwhile is still open.
 function raiseWhenBusy(el: Element, idle: () => boolean) {
   idleLayers().set(el, idle)
   return {
     wake: () => {
-      if (!idle() && passedOver().delete(el) && el instanceof HTMLElement) {
+      if (idle() || !passedOver().delete(el) || !(el instanceof HTMLElement)) {
+        return
+      }
+      if (
+        active().length ||
+        persistentLayers().some((other) => covers(other, el))
+      ) {
         showAgain(el)
       }
     },
@@ -135,6 +141,16 @@ function raiseWhenBusy(el: Element, idle: () => boolean) {
       passedOver().delete(el)
     },
   }
+}
+
+// Whether another persistent layer is shown, with something to show, so it
+// may have gone above `el` while `el` was idle.
+function covers(other: Element, el: Element) {
+  return (
+    other !== el &&
+    other.matches(":popover-open") &&
+    !idleLayers().get(other)?.()
+  )
 }
 
 // Shows a persistent layer again, unless it has nothing to show.
