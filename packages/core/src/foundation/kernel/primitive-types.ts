@@ -173,8 +173,9 @@ type SlotFields<State extends object, Api, Props, Public> = {
   selects?: Selects<State, Api, Props>
   /**
    * Activation: a click, which keys and screen readers send too. A `button`
-   * role on an element that isn't a native button or a link presses on Enter
-   * and Space, as a native button does. `{ none: "why" }` for a role that
+   * role, or no role and an element with `role="button"`, presses on Enter and
+   * Space when the element isn't a native button, field or link, as a native
+   * button does. `{ none: "why" }` for a role that
    * activates when another handler does it, like the author's own click.
    */
   press?:

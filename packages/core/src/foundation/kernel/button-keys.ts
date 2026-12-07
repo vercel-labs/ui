@@ -1,11 +1,12 @@
 // Enter presses a button as it goes down and Space as it comes up, as a native
 // button does, for a part rendered as anything else. Space never scrolls the
-// page. A button presses itself, and a link follows itself on Enter.
+// page. A button or a field handles its own keys, and a link follows on Enter.
 import { withSource } from "./details"
 import { trusted } from "./trusted"
 
 const pressesItself = (el: Element, key: string) =>
-  el.tagName === "BUTTON" ||
+  ["BUTTON", "INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) ||
+  (el as HTMLElement).isContentEditable ||
   (el.matches("a[href]") &&
     (key === "Enter" || el.getAttribute("role") !== "button"))
 

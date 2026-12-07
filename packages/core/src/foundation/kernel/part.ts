@@ -599,17 +599,18 @@ function pressByKey(
   result: Partial<Record<keyof EventMap, (event: Event) => void>>
 ) {
   const { keydown, keyup } = result
-  const leavesRole =
-    (definitionOf(part) as AnySlot & RoleFields<any, any, any>).role ===
-    undefined
-  const button = (event: Event) => {
-    const role = part.el?.getAttribute("role")
-    return (
-      event.target === part.el &&
-      !ignoredKey(event) &&
-      (role === "button" || (role === null && leavesRole))
-    )
+  // The role the slot declares, not the element's attribute, which a framework
+  // may not have rendered yet. A slot that leaves it, like a disclosure trigger,
+  // is a button only once its element says so.
+  const role = () => {
+    const declared = (definitionOf(part) as AnySlot & RoleFields<any, any, any>)
+      .role
+    return typeof declared === "function"
+      ? declared(part.store.get(), view(part, part.props))
+      : (declared ?? part.el?.getAttribute("role"))
   }
+  const button = (event: Event) =>
+    event.target === part.el && !ignoredKey(event) && role() === "button"
   let spaceDown = false
   result.keydown = (event) => {
     keydown?.(event)

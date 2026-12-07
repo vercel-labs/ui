@@ -3,6 +3,7 @@
 // presses on Enter and Space the way a native button does.
 import { afterEach, expect, test } from "vitest"
 import { collapsible } from "../src/components/collapsible/collapsible"
+import { popover } from "../src/components/popover/popover"
 import { attrs, bind } from "../src/foundation/kernel/part"
 import { definePrimitive } from "../src/foundation/kernel/primitive"
 
@@ -163,4 +164,71 @@ test("a disabled collapsible's div trigger ignores Enter and Space", () => {
   key(el, "keydown", " ")
   key(el, "keyup", " ")
   expect(instance.api.isOpen()).toBe(false)
+})
+
+const hint = definePrimitive({
+  name: "hint",
+  state: () => ({}),
+  api: () => ({}),
+  slots: (slot) => ({
+    trigger: slot({ press: () => pressed.push("hint") }),
+  }),
+})
+
+function renderHint(tag: string) {
+  const el = document.body.appendChild(document.createElement(tag))
+  bind(hint({ id: "h" }).part("trigger"), el)
+  return el
+}
+
+test("a part that leaves its role keeps Enter and Space from a text field", () => {
+  const el = renderHint("input")
+  el.setAttribute("role", "button")
+  key(el, "keydown", "Enter")
+  expect(key(el, "keydown", " ").defaultPrevented).toBe(false)
+  key(el, "keyup", " ")
+  expect(pressed).toEqual([])
+})
+
+test("a part that leaves its role presses only once its element says it's a button", () => {
+  const el = renderHint("div")
+  expect(key(el, "keydown", " ").defaultPrevented).toBe(false)
+  key(el, "keyup", " ")
+  key(el, "keydown", "Enter")
+  expect(pressed).toEqual([])
+  el.setAttribute("role", "button")
+  key(el, "keydown", "Enter")
+  expect(pressed).toEqual(["hint"])
+})
+
+test("a declared role presses before its attribute renders", () => {
+  const el = document.body.appendChild(document.createElement("span"))
+  bind(card({ id: "c" }).part("root"), el)
+  expect(el.hasAttribute("role")).toBe(false)
+  key(el, "keydown", "Enter")
+  expect(pressed).toEqual(["card"])
+})
+
+test("a popover trigger leaves a link's Enter to it, and a div button opens on Enter once", () => {
+  const instance = popover({ id: "p" })
+  const content = Object.assign(document.createElement("div"), {
+    getAnimations: () => [],
+  })
+  content.setAttribute("aria-label", "Details")
+  const el = document.body.appendChild(document.createElement("div"))
+  el.setAttribute("role", "button")
+  const link = document.body.appendChild(document.createElement("a"))
+  link.href = "#details"
+  document.body.append(content)
+  bind(instance.part("trigger", { id: "a" }), el)
+  bind(instance.part("trigger", { id: "b" }), link)
+  bind(instance.part("content"), content)
+  expect(key(link, "keydown", "Enter").defaultPrevented).toBe(false)
+  expect(instance.api.isOpen()).toBe(false)
+  key(el, "keydown", "Enter")
+  el.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Enter", repeat: true, bubbles: true })
+  )
+  expect(instance.api.isOpen()).toBe(true)
+  instance.destroy()
 })
