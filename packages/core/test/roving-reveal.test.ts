@@ -133,6 +133,20 @@ test("a press on the page after the row focus left is removed gives the move up"
   expect(document.activeElement).toBe(document.body)
 })
 
+test("a key pressed on the page after the row focus left is removed gives the move up", async () => {
+  const { add, press } = list()
+  const row = add("4")
+  row.focus()
+  press(row)
+  row.remove()
+  document.body.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "PageDown", bubbles: true })
+  )
+  add("5")
+  await later()
+  expect(document.activeElement).toBe(document.body)
+})
+
 test("a group destroyed while a move waits leaves focus alone", async () => {
   const { add, press, destroy } = list()
   const row = add("4")
