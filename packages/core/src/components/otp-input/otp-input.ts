@@ -1,6 +1,6 @@
 import { warn } from "#dev"
 import { css } from "../../foundation/kernel/inline-style"
-import { inputBase } from "./otp-input-style"
+import { inputBase, rootStyle } from "./otp-input-style"
 import {
   badgeSpace,
   cleanCode,
@@ -235,7 +235,7 @@ const otpInputPrimitive = /* @__PURE__ */ definePrimitive({
     // Holds the slots and the input over them.
     root: slot<{}, OTPInputState>({
       state: rootState,
-      attrs: (state) => ({ ...rootAttrs(state), style: "position:relative" }),
+      attrs: (state) => ({ ...rootAttrs(state), style: rootStyle }),
     }),
 
     // The real input, which takes focus, holds the code and submits it.

@@ -20,6 +20,8 @@ const rangeInputStyle = css({
   "clip-path": "inset(50%)",
   "white-space": "nowrap",
 })
-const rangeInputRule = `@layer ui-sdk{:where([data-slot="slider-thumb-input"]){${rangeInputStyle}}}`
+// A thumb placed by its inline style holds its input. Without that style the
+// thumb still does, so the input can't reach past the slider for presses.
+const rangeInputRule = `@layer ui-sdk{:where([data-slot="slider-thumb"]){position:relative}:where([data-slot="slider-thumb-input"]){${rangeInputStyle}}}`
 
 export { edgeRule, rangeInputRule, rangeInputStyle }

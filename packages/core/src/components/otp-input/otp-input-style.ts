@@ -20,6 +20,8 @@ const inputBase = {
   "font-family": "monospace",
   "letter-spacing": "-0.5em",
 }
-const inputRule = `@layer ui-sdk{:where([data-slot="otp-input-control"]){${css(inputBase)}}}`
+// The root holds the input, so it can't reach past the component for presses.
+const rootStyle = "position:relative"
+const inputRule = `@layer ui-sdk{:where([data-slot="otp-input"]){${rootStyle}}:where([data-slot="otp-input-control"]){${css(inputBase)}}}`
 
-export { inputBase, inputRule }
+export { inputBase, inputRule, rootStyle }
