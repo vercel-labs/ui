@@ -53,8 +53,7 @@ function pastedFiles(event: ClipboardEvent) {
 // a file manager carries no HTML, and a copied image no text.
 function pastesText(event: ClipboardEvent) {
   const data = event.clipboardData
-  // A clipboard built by a script may hold only files.
-  if (!isField(event.target) || typeof data?.getData !== "function") {
+  if (!isField(event.target) || !data) {
     return false
   }
   return !!data.getData("text/html") && !!data.getData("text/plain").trim()
