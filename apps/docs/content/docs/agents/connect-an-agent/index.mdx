@@ -121,7 +121,7 @@ const [region] = found
 import { agentTools } from "@ui-sdk/core/agent"
 ```
 
-It comes from core, so you can import it where your model runs, on the server or in the browser. Use these definitions when setting up your agent's tools. Route each tool call to the matching method on `agent` and return its result to the model. Your model SDK determines how you register and handle those calls.
+It comes from `@ui-sdk/core`, so install that package too, and you can import it where your model runs, on the server or in the browser. Use these definitions when setting up your agent's tools. Route each tool call to the matching method on `agent` and return its result to the model. Your model SDK determines how you register and handle those calls.
 
 What the tools return comes from the page, so it can include text your users wrote, like a name in a table row. Their descriptions tell the model to treat it as data. Before an agent changes something that matters, have a person confirm it with [Permissions](./permissions).
 
