@@ -210,6 +210,10 @@ const listContent = /* @__PURE__ */ listContentPart<
   ComboboxApi
 >()
 
+// Inputs that bound outside the content. A sheet moves one into the content
+// while it's open, binding it again there, and it stays the field's control.
+const besideTrigger = /* @__PURE__ */ new WeakSet<Element>()
+
 const both = (one: () => void, other: () => void) => () => {
   one()
   other()
@@ -322,6 +326,7 @@ const comboboxSlots = (slot: SlotFactory<ComboboxState, ComboboxApi>) => ({
         inline = bound && !el.closest('[data-slot="combobox-content"]')
         if (inline) {
           draft.inlineInput = true
+          besideTrigger.add(el)
         }
       })
       const offInline = () => {
@@ -364,17 +369,15 @@ const comboboxSlots = (slot: SlotFactory<ComboboxState, ComboboxApi>) => ({
   content: slot<ComboboxContentProps, ComboboxContentState>({
     ...listContent,
     state: contentState,
-    connect: (el) => both(listContent.connect(el), closeToFields(el)),
-    // An input beside the trigger that a sheet moves into the popup stays the field's.
+    connect: (el) =>
+      both(
+        listContent.connect(el),
+        closeToFields(el, (control) => besideTrigger.has(control))
+      ),
     bind: (el, part) =>
       both(
         listContent.bind(el, part),
-        closeToFields(
-          el,
-          (control) =>
-            control === part.api.internal.inputElement() &&
-            part.store.get().inlineInput
-        )
+        closeToFields(el, (control) => besideTrigger.has(control))
       ),
   }),
 
