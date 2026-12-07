@@ -318,11 +318,14 @@ function fieldsetDisabled(el: Element) {
   return false
 }
 
-// Hidden, but still able to take focus, so the browser can point its validation
-// message at it, next to the control. Without a size, it adds no overflow to a
-// scroller around an unpositioned scroll area, which doesn't clip it.
-const hiddenInputStyle =
-  "position:absolute;width:0;height:0;margin:0;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;opacity:0;pointer-events:none"
+// Pinned outside its containing block's start: at its static position, an
+// unpositioned scroll area doesn't clip it and the scroller around grows. 1px,
+// since WebKit has refused focus to an empty form control, and autofill may skip it.
+const visuallyHiddenStyle =
+  "position:absolute;top:0;inset-inline-start:0;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap"
+
+// Focusing it, like on an invalid submit, focuses the control, which scrolls to it.
+const hiddenInputStyle = `${visuallyHiddenStyle};opacity:0;pointer-events:none`
 
 type Association = {
   // Runs after a form reset, once the form has reset its own controls.
@@ -757,6 +760,7 @@ export {
   takeTypedText,
   validityChanged,
   valueMissingMessage,
+  visuallyHiddenStyle,
   watchFieldsets,
   watchFormDisabled,
 }
