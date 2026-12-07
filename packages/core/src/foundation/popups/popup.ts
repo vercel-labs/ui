@@ -930,7 +930,7 @@ function createPopupLayer<
         }
       })
     }
-    const off = on(window, "pointerup", settle, { capture: true })
+    const off = on(el.ownerDocument, "pointerup", settle, { capture: true })
     const fallback = setTimeout(settle, 1000)
   })
 
