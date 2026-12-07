@@ -241,16 +241,18 @@ type Covered = {
 }
 let covered: Covered[] = []
 
-// The one a hover close or a takeover is closing, which passes on what it covered.
-let handingOn: PopupCore | undefined
+type Close = Parameters<PopupCore["control"]["hide"]>[0]
 
-function hideHandingOn(
-  core: PopupCore,
-  close: Parameters<PopupCore["control"]["hide"]>[0]
-) {
-  handingOn = core
+// Closed by a hover close or a takeover, which pass on what it covered. A
+// controlled one closes later, once its owner says so.
+const handingOn = new WeakSet<PopupCore>()
+
+function hideHandingOn(core: PopupCore, close: Close) {
+  handingOn.add(core)
   const hidden = core.control.hide(close)
-  handingOn = undefined
+  if (!hidden) {
+    handingOn.delete(core)
+  }
   return hidden
 }
 
@@ -265,12 +267,11 @@ function release(core: PopupCore) {
   }
 }
 
-// `core`, opening on `target`, closes `other`.
 function takeOver(
   other: PopupCore,
   core: PopupCore,
   target: EventTarget | null | undefined,
-  close: Parameters<PopupCore["control"]["hide"]>[0]
+  close: Close
 ) {
   const trigger = other.triggerElement()
   const { trigger: key, payload } = other.store.get()
@@ -297,7 +298,7 @@ function takeOver(
     return
   }
   for (const entry of covered) {
-    if (entry.by === other) {
+    if (entry.by === other && entry.core !== core) {
       entry.by = core
     }
   }
@@ -415,9 +416,10 @@ function hoverOpening(core: PopupCore, group?: ReturnType<typeof warmGroup>) {
     // Shown, it's no longer covered. Closed by Escape, a press or focus
     // leaving, what it covered stays closed.
     change(open: boolean) {
+      const handed = handingOn.delete(core)
       if (open) {
         covered = covered.filter((entry) => entry.core !== core)
-      } else if (handingOn !== core) {
+      } else if (!handed) {
         release(core)
       }
     },

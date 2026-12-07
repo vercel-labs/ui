@@ -2202,6 +2202,7 @@ function definePartElement(tagName: string, config: SlotConfig) {
       // Watches the children for the element the part binds, which can come
       // later or be replaced, like a framework's conditional content.
       #children?: MutationObserver
+      #undefinedTags = new Set<string>()
 
       connectedCallback() {
         if (inDragPreview(this)) {
@@ -2215,6 +2216,9 @@ function definePartElement(tagName: string, config: SlotConfig) {
         ) {
           this.#children = new MutationObserver(() => this.#retarget())
           this.#children.observe(this, { childList: true })
+        }
+        if (config.target) {
+          this.#retargetOnceDefined()
         }
         const owner = findOwner(this, config.owner) ?? this.#owner
         if (!owner) {
@@ -2283,6 +2287,21 @@ function definePartElement(tagName: string, config: SlotConfig) {
           config.alone(boundElement(this, config.target) ?? this, this)
         } else if (!this.hasAttribute("for")) {
           warn(`<${tagName}> must be inside ${config.owner}.`)
+        }
+      }
+
+      // A component inside, defined after this part, may bind the element
+      // `target` picked, like a nested popover's trigger button.
+      #retargetOnceDefined() {
+        for (const inner of this.querySelectorAll(":not(:defined)")) {
+          const tag = inner.localName
+          if (!this.#undefinedTags.has(tag)) {
+            this.#undefinedTags.add(tag)
+            customElements.whenDefined(tag).then(() => {
+              this.#undefinedTags.delete(tag)
+              this.#retarget()
+            })
+          }
         }
       }
 
