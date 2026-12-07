@@ -421,6 +421,11 @@ function watchInert(el: HTMLElement) {
   })
 }
 
+// Whether a modal made `el` inert, which it takes back once it closes.
+function inertByModal(el: Element) {
+  return shared.inert.has(el)
+}
+
 // Makes everything inert except the given elements, their ancestors and live
 // regions. Works without portals: siblings along each ancestor path become
 // inert, across shadow roots. `keep` exempts another element later, like a
@@ -487,6 +492,7 @@ function inertOutside(keep: HTMLElement[]) {
 }
 
 export {
+  inertByModal,
   inertOutside,
   lockScroll,
   measureScrollerEarly,
