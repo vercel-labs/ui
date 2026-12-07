@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test } from "vitest"
+import { button } from "../src/components/button/button"
 import { popover } from "../src/components/popover/popover"
 import { applyAttrs } from "../src/foundation/kernel/live"
 import { attrs, bind } from "../src/foundation/kernel/part"
@@ -65,4 +66,18 @@ test("a trigger swapped from a link to a button in a form gets its type back, so
   expect(submitted).toBe(false)
   unbindButton()
   form.remove()
+})
+
+test("a button bound to a custom element keeps its type, and one bound to a link drops it", async () => {
+  for (const [as, type] of [
+    ["md-filled-button", "button"],
+    ["a", null],
+  ] as const) {
+    const view = mount(button, {}, `<form><root as="${as}">Save</root></form>`)
+    mounts.push(view)
+    await view.settle()
+    const el = document.querySelector<HTMLElement>('[data-slot="button"]')!
+    expect(el.getAttribute("type")).toBe(type)
+    mounts.splice(0).forEach((mounted) => mounted.unmount())
+  }
 })

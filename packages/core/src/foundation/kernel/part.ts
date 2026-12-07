@@ -4,6 +4,7 @@
 // calls.
 import { afterBind } from "./after-bind"
 import { checkFocus, checkRole, dev, warn } from "#dev"
+import { takesButtonType } from "../platform/button"
 import { enforceHidden } from "../platform/style"
 import { isComposing, on } from "./events"
 import type {
@@ -354,10 +355,11 @@ function attrs(part: Part, props = part.props, state = part.store.get()) {
     const known = slotFlags.get(definition)
     if (known === undefined) {
       slotFlags.set(definition, flagsIn(own))
-    } else if (!(known & canMakeId) && "id" in own) {
-      slotFlags.set(definition, known | canMakeId)
-    } else if (!(known & writesButtonType) && isButtonType(own.type)) {
-      slotFlags.set(definition, known | writesButtonType)
+    } else {
+      const flags = known | flagsIn(own)
+      if (flags !== known) {
+        slotFlags.set(definition, flags)
+      }
     }
   }
   // A slot renders an author's id as it is, so any other id is one it made.
@@ -381,7 +383,7 @@ function attrs(part: Part, props = part.props, state = part.store.get()) {
   if (
     part.el?.localName &&
     isButtonType(result.type) &&
-    !takesButtonType(part.el)
+    !takesButtonType(part.el.localName)
   ) {
     result.type = undefined
   }
@@ -701,15 +703,11 @@ const flagsIn = (own: Attrs) =>
 // element may submit a form by default without one.
 const isButtonType = (type: unknown) =>
   type === "button" || type === "submit" || type === "reset"
-const takesButtonType = (el: HTMLElement) =>
-  el.localName === "button" ||
-  el.localName === "input" ||
-  el.localName.includes("-")
 
 // Binding settles the type for the element bound now. One rendered while the
 // part still held a link, like a close swapped for a <button>, gets it back.
 function settleButtonType(part: Part, el: HTMLElement) {
-  if (!takesButtonType(el)) {
+  if (!takesButtonType(el.localName)) {
     const own = (el as { type?: unknown }).type
     if (own === undefined || isButtonType(own)) {
       el.removeAttribute("type")

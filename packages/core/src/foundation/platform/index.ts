@@ -10,6 +10,7 @@ export {
   buttonKeyup,
   buttonRole,
   opensElsewhere,
+  takesButtonType,
 } from "./button"
 export { isAndroid, isBrowser, isIOS, isRTL } from "./env"
 export { measureViewportEarly, trackKeyboard } from "./keyboard"

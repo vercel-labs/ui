@@ -1,6 +1,7 @@
 // Renders an element with no primitive behind it, and merges props and refs.
 // Nothing here uses hooks or context, so the build ships this module without
 // "use client" and a Server Component can call `renderElement` itself.
+import { takesButtonType } from "@ui-sdk/core/renderer"
 import * as React from "react"
 
 // Whether a handler marked its event handled, on React's events and the DOM's.
@@ -175,14 +176,11 @@ function renderElement<State>(
   const element = resolveLazy(render)
   if (element) {
     // A button-like part writes `type="button"` until its element binds, as on
-    // the server, but the element's tag already says whether it takes one, like
-    // core's check once it binds. A custom element keeps it.
+    // the server, but the element's tag already says whether it takes one.
     if (
       buttonTypes.has(props.type) &&
       typeof element.type === "string" &&
-      element.type !== "button" &&
-      element.type !== "input" &&
-      !element.type.includes("-")
+      !takesButtonType(element.type)
     ) {
       props = { ...props, type: undefined }
     }

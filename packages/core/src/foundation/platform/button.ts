@@ -7,6 +7,16 @@ import { trusted } from "../kernel/trusted"
 /** What a button-like part is rendered as, `unknown` until it binds. */
 type ButtonElement = "button" | "link" | "other" | "unknown"
 
+/**
+ * Whether an element takes a button's `type`: a `<button>`, an `<input>`, or
+ * a custom element, which may submit a form by default without one.
+ */
+function takesButtonType(localName: string) {
+  return (
+    localName === "button" || localName === "input" || localName.includes("-")
+  )
+}
+
 function buttonElement(el: HTMLElement) {
   if (el.tagName === "BUTTON") {
     return "button"
@@ -51,7 +61,9 @@ function buttonElementAttrs(
       ? "0"
       : undefined
   return {
-    type: mayBeNative ? options.type : undefined,
+    // The kernel leaves it off once the part binds to an element that doesn't
+    // take it (`takesButtonType`), like a link or a <div>.
+    type: options.type,
     disabled: mayBeNative && unfocusable ? "" : undefined,
     "aria-disabled":
       options.disabled && (unknown || !(native && unfocusable))
@@ -136,4 +148,5 @@ export {
   buttonKeyup,
   buttonRole,
   opensElsewhere,
+  takesButtonType,
 }

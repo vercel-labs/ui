@@ -58,3 +58,10 @@ test("a trigger rendered as a custom element keeps its type, which may submit a 
   )
   expect(html).toMatch(/<md-filled-button[^>]* type="button"/)
 })
+
+test("a button rendered as a custom element keeps its type on the server", () => {
+  const html = renderToString(
+    <Button render={createElement("md-filled-button")}>Save</Button>
+  )
+  expect(html).toMatch(/<md-filled-button[^>]* type="button"/)
+})

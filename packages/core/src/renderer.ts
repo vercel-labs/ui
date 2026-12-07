@@ -149,5 +149,6 @@ export {
   portalTarget,
   renderedAt,
 } from "./foundation/platform/platform"
+export { takesButtonType } from "./foundation/platform/button"
 export { writeStyle } from "./foundation/platform/style"
 export { parseRange } from "./foundation/number/parse"
