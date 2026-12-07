@@ -50,6 +50,9 @@ const overscrollRoom = 24
 
 const closedSlack = 2
 
+// A scroll that starts this soon after a wheel event is the wheel's.
+const wheelGap = 100
+
 function createScrollSnapDriver(options: SheetDriverOptions) {
   const { sheet, host } = options
   const doc = sheet.ownerDocument
@@ -64,6 +67,8 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
     startTime: number
   } | null = null
   let touching = false
+  let wheelAt = -Infinity
+  let scrolledByGesture = false
   // The browser's scroll ended before the page heard the finger lift.
   let restMissed = false
   let dragging = false
@@ -122,6 +127,9 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
     ),
     on(host, "touchend", onTouchEnd, { passive: true }),
     on(host, "touchcancel", onTouchEnd, { passive: true }),
+    on(host, "wheel", (event) => (wheelAt = event.timeStamp), {
+      passive: true,
+    }),
   ]
   // Only iOS draws the page under its toolbar, so elsewhere the sheet closes
   // at the screen's edge. A sheet touching the edge still counts as intersecting.
@@ -181,9 +189,12 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
     return el
   }
 
-  function onScroll() {
+  function onScroll(event: Event) {
     if (flip || closing) {
       return
+    }
+    if (touching || event.timeStamp - wheelAt < wheelGap) {
+      scrolledByGesture = true
     }
     if (caught && touching && Math.abs(host.scrollTop - caught.offsetTop) > 1) {
       releaseCatch()
@@ -246,6 +257,18 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
       return
     }
     const config = options.config()
+    // A scroll from code, like `scrollIntoView`, never closes the sheet or
+    // moves it to another snap point.
+    const resting = config.snapPoints.find((point) => point.id === targetId)
+    if (
+      !scrolledByGesture &&
+      resting &&
+      Math.abs(scrollExtent() - resting.extent) >= 1
+    ) {
+      return animateTo(resting.extent, scrollExtent(), performance.now(), () =>
+        settle(resting.id)
+      )
+    }
     // iOS momentum can stop a swipe a pixel or two short of closed, where the
     // sheet is below the screen but the visibility check still counts it as shown.
     if (
@@ -272,6 +295,7 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
     const entry = entries[entries.length - 1]
     if (
       entry.isIntersecting ||
+      !scrolledByGesture ||
       flip ||
       closing ||
       targetId === null ||
@@ -380,6 +404,7 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
     const index = config.snapPoints.findIndex((point) => point.id === id)
     state = initialState(config.snapPoints[index].extent, index)
     targetId = id
+    scrolledByGesture = false
     host.style.pointerEvents = options.isInteractive(id) ? "none" : "auto"
     const atLargest = index === config.snapPoints.length - 1
     for (const [area, [value, priority]] of scrollAreas) {

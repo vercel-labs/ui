@@ -608,6 +608,21 @@ test.describe("scroll-snap driver", { tag: "@enhancement" }, () => {
     expect(lowestOpenTop).toBeLessThan(height + 40)
   })
 
+  test("a scroll no finger drove, like scrollIntoView, leaves it open where it rested", async ({
+    page,
+  }) => {
+    const rested = await sheetRect(page)
+    await drawerDialog(page).evaluate((sheet) =>
+      sheet
+        .querySelector('[data-slot="drawer-title"]')!
+        .scrollIntoView({ block: "end" })
+    )
+    await expect.poll(async () => (await sheetRect(page)).top).toBe(rested.top)
+    await waitForRest(page)
+    await expect(drawerDialog(page)).toHaveAttribute("data-open", "")
+    expect(await drawerLog(page)).not.toContain("drawer:false:swipe")
+  })
+
   test("the handle moves it with a spring, like the pointer driver", async ({
     page,
   }) => {
