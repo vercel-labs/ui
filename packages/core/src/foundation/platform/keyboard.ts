@@ -230,7 +230,6 @@ function measureViewportEarly(view: Window | null | undefined) {
 
 export {
   followViewport,
-  isField,
   keyboardHeight,
   keyboardInset,
   measureViewport,

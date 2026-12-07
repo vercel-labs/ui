@@ -12,7 +12,7 @@ export {
   opensElsewhere,
 } from "./button"
 export { isAndroid, isBrowser, isIOS, isRTL } from "./env"
-export { isField, measureViewportEarly, trackKeyboard } from "./keyboard"
+export { measureViewportEarly, trackKeyboard } from "./keyboard"
 export {
   activeLayers,
   bindPersistentLayer,
