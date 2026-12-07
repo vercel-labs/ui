@@ -25,7 +25,9 @@ function supportsHiddenUntilFound() {
  * Keeps a closed panel findable with `hidden="until-found"`, and calls
  * `reveal` when find in page matches text in it. Frameworks render `hidden` as
  * a boolean, and find in page removes it even when the opening is canceled;
- * either way, the value goes back, and back to plain `hidden` once it isn't findable. Returns a cleanup with a `check()` to call
+ * either way, the value goes back, and back to plain `hidden` once it isn't findable.
+ * A closed panel that lost `hidden`, like one closed in the task it opened in,
+ * gets it back. Returns a cleanup with a `check()` to call
  * when the panel's state changes. `bindPanel` calls it for you.
  * @stable
  */
@@ -46,7 +48,7 @@ function bindFindable(
       if (hidden !== "until-found") {
         el.setAttribute("hidden", "until-found")
       }
-    } else if (hidden === "until-found") {
+    } else if (hidden === null || hidden === "until-found") {
       el.setAttribute("hidden", "")
     }
   }
