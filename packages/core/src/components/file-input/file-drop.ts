@@ -57,15 +57,16 @@ function pastesText(event: ClipboardEvent) {
     return false
   }
   const text = data.getData("text/plain").trim()
-  const html = data
-    .getData("text/html")
-    .replace(/<!--[\s\S]*?-->|<\/?(?:html|head|body|meta)\b[^>]*>/gi, "")
-    .trim()
+  const html = data.getData("text/html").trim()
   if (!text || !html) {
     return false
   }
-  return !/^[a-z][\w+.-]*:\S+$/i.test(text) || !/^<img\b[^>]*>$/i.test(html)
+  return !/^[a-z][\w+.-]*:\S+$/i.test(text) || !loneImage.test(html)
 }
+
+// Markup that holds only an image, in the comments and wrappers a browser adds.
+const wrappers = String.raw`(?:\s|<!--(?:[^-]|-(?!->))*-->|<\/?(?:html|head|body|meta)\b[^>]*>)*`
+const loneImage = new RegExp(`^${wrappers}<img\\b[^>]*>${wrappers}$`, "i")
 
 const systemFiles = new Set([".DS_Store", "Thumbs.db", "desktop.ini"])
 

@@ -38,6 +38,15 @@ test("an image Firefox copied, with its URL as text, pastes as the image", () =>
   ).toBe(false)
 })
 
+test("an image copied inside a browser's comments and wrappers pastes as the image", () => {
+  expect(
+    paste(
+      "https://example.com/photo.png",
+      '<html><body>\n<!--StartFragment--><img src="https://example.com/photo.png"><!--EndFragment-->\n</body></html>'
+    )
+  ).toBe(false)
+})
+
 test("a link copied with its picture pastes as text", () => {
   expect(
     paste(
