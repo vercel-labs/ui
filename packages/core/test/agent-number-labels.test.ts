@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test } from "vitest"
+import { afterEach, expect, test, vi } from "vitest"
 import { command } from "../src/components/command/command"
 import { select } from "../src/components/select/select"
 import { tabs } from "../src/components/tabs/tabs"
@@ -142,4 +142,26 @@ test("a press of a tab by its label works when its value is another tab's label"
   })
   expect(outcome.ok).toBe(true)
   expect(mounted.state.value).toBe("billing")
+})
+
+test("a run with no command runs the highlighted one when its value is another command's label", async () => {
+  const onAction = vi.fn()
+  const mounted = mount(
+    command,
+    {
+      items: [
+        { value: "2", label: "Website" },
+        { value: "3", label: "2" },
+      ],
+      onAction,
+    },
+    `<root><input aria-label="Search commands"><list><item value="2">Website</item><item value="3">2</item></list></root>`
+  )
+  cleanups.push(() => mounted.unmount())
+  mounted.api.setValue("2")
+  const outcome = await createAgent().act({
+    steps: [{ ref: "Search commands", action: "run" }],
+  })
+  expect(outcome.ok).toBe(true)
+  expect(onAction.mock.calls[0][0]).toBe("2")
 })

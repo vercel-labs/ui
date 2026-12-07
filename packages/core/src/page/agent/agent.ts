@@ -2442,8 +2442,9 @@ function createAgent(
       throw covered(`${entry.label ?? entry.component} (${entry.ref})`)
     }
     const { actions, disabled, items } = describe(entry, instance, parts)
-    // Whether the first argument is already an item's value, found by its label.
-    let byItemLabel = false
+    // Whether the first argument is already an item's value, like the tab a
+    // label named or the command highlighted, so no label lookup applies.
+    let isItemValue = false
     // A step that names a section or tab and no value means that one, like
     // { ref: "Email", action: "open" }, and so does a press with its label.
     if (entry.agent?.reveals) {
@@ -2457,7 +2458,7 @@ function createAgent(
         (item) => label !== undefined && fold(item.label) === fold(label)
       )
       if (named?.length === 1) {
-        byItemLabel = true
+        isItemValue = true
         args = [named[0].value]
         if (action === "press" || !can(entry, instance, action)) {
           action = Array.isArray((instance.get() as { value?: unknown }).value)
@@ -2594,6 +2595,7 @@ function createAgent(
           )
         }
         args = [highlighted, ...args.slice(1)]
+        isItemValue = true
       }
       // The api reads a list as the command whose value is its text, so only that
       // text names the command whose marks are read.
@@ -2819,7 +2821,7 @@ function createAgent(
         const labelled = items.find(
           (item) => item !== keyed && fold(item.label) === label
         )
-        if (keyed && labelled && !byItemLabel && action !== "setQuery") {
+        if (keyed && labelled && !isItemValue && action !== "setQuery") {
           throw new Error(
             `"${args[0]}" names 2 items in ${entry.label ?? entry.component} (${entry.ref}): ${keyed.value} by its value and ${labelled.value} by its label. Use "${keyed.label}" or ${labelled.value}.`
           )
