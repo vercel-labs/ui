@@ -65,6 +65,7 @@ import {
   radioGroup,
   tabbables,
 } from "../focus/tabbable"
+import { focusLost } from "../focus/keep-focus"
 
 /** How a popup was last opened. Decides where focus goes. */
 type PopupOpener =
@@ -403,8 +404,6 @@ function usable(el: HTMLElement) {
   return el.isConnected && !el.closest("[inert]")
 }
 
-// Whether focus rests on nothing a person can use: the body, or an element
-// that's gone, inert or no longer rendered, before the browser moves it away.
 // A Range has no direction, so a selection made backwards notes it to keep its caret end.
 function readCaret(selection: Selection) {
   const range = selection.getRangeAt(0).cloneRange()
@@ -417,12 +416,7 @@ function readCaret(selection: Selection) {
 
 function focusIsLost() {
   const active = activeElement()
-  return (
-    !active ||
-    active === active.ownerDocument.body ||
-    !usable(active) ||
-    active.checkVisibility?.() === false
-  )
+  return !active || focusLost(active)
 }
 
 // Where focus goes on the next close. `true` returns it, `false` leaves it,
@@ -1488,31 +1482,54 @@ function createPopupLayer<
       )
     }
     if (behavior.movesFocus) {
-      // A focused element that leaves the page drops focus on the body. A task
-      // later, so a list that recovers focus to an item of its own goes first.
-      // A field can focus as the content mounts, like with React's `autoFocus`.
-      const current = activeElement()
-      let focused: Element | null =
-        current && composedContains(el, current) ? current : null
-      const lost = new MutationObserver(() => {
-        if (!focused || focused.isConnected) {
-          return
-        }
-        focused = null
+      // Focus falls to the page when the element holding it is removed,
+      // disabled, hidden or made inert. A task later, so a list that recovers
+      // focus to an item of its own goes first.
+      let focused: Element | undefined
+      const recover = (from: Element) =>
         setTimeout(() => {
-          const active = activeElement()
+          const active = activeElement(el.ownerDocument)
           if (
             store.get().open &&
-            (!active || active === el.ownerDocument.body)
+            focusLost(from) &&
+            (!active || focusLost(active))
           ) {
             moveFocus(el)
           }
         })
+      // Firefox and Safari fire no focusout for a focused element that's removed.
+      const removal = new MutationObserver(() => {
+        if (focused && !focused.isConnected) {
+          recover(focused)
+          focused = undefined
+        }
       })
-      lost.observe(el, { childList: true, subtree: true })
+      const watched = { childList: true, subtree: true }
+      const track = (target: Element) => {
+        focused = target
+        for (
+          let root = target.getRootNode();
+          root instanceof ShadowRoot && root !== el.getRootNode();
+          root = root.host.getRootNode()
+        ) {
+          removal.observe(root, watched)
+        }
+      }
+      removal.observe(el, watched)
+      // A field can focus as the content mounts, like with React's `autoFocus`.
+      const current = activeElement(el.ownerDocument)
+      if (current && composedContains(el, current)) {
+        track(current)
+      }
       cleanups.push(
-        on(el, "focusin", (event) => (focused = event.target as Element)),
-        () => lost.disconnect()
+        on(el, "focusin", (event) => track(event.composedPath()[0] as Element)),
+        on(el, "focusout", (event) => {
+          focused = undefined
+          if (!event.relatedTarget) {
+            recover(event.composedPath()[0] as Element)
+          }
+        }),
+        () => removal.disconnect()
       )
     }
     cleanups.push(guardFrames(el, () => tabMode() === "trap"))

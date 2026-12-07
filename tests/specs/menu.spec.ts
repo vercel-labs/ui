@@ -14,6 +14,7 @@ import {
 import {
   addScroller,
   composingEscape,
+  dropFocus,
   emulateAndroidBack,
   moveIntoShadowRoot,
   openCloseWatchers,
@@ -60,6 +61,15 @@ test.describe("trigger", () => {
     await page.getByRole("button", { name: "File" }).click()
     await expect(menuNamed(page, "File")).toBeVisible()
     await expect.poll(() => focusIsWithin(page, "menu")).toBe(true)
+  })
+
+  test("focus stays in the menu when its focused element leaves the page", async ({
+    page,
+  }) => {
+    await page.getByRole("button", { name: "File" }).click()
+    await dropFocus(menuNamed(page, "File"), "remove")
+    await expect.poll(() => focusIsWithin(page, "menu")).toBe(true)
+    await expect(menuNamed(page, "File")).toBeVisible()
   })
 
   test("click on the open trigger closes the menu", async ({ page }) => {

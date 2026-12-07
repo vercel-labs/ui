@@ -10,6 +10,7 @@ import {
   slowTransitions,
   test,
 } from "../fixtures"
+import { dropFocus, holdsFocus } from "../fixtures/popup"
 
 // A modal dialog and an alert dialog, following the WAI-ARIA patterns:
 // https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/ and
@@ -1199,21 +1200,14 @@ test("inline content and its backdrop stay where they render", async ({
   await expect(trigger(page)).toBeFocused()
 })
 
-test("focus stays in the dialog when the focused element leaves the page", async ({
-  page,
-}) => {
-  await trigger(page).click()
-  await expect(field(page)).toBeFocused()
-  await dialog(page).evaluate((el) => {
-    const button = el.appendChild(document.createElement("button"))
-    button.textContent = "Remove me"
-    button.focus()
-    button.remove()
+for (const how of ["remove", "disable", "hide", "shadow"] as const) {
+  test(`focus stays in the dialog when its focused element can't keep it (${how})`, async ({
+    page,
+  }) => {
+    await trigger(page).click()
+    await expect(field(page)).toBeFocused()
+    await dropFocus(dialog(page), how)
+    await expect.poll(() => holdsFocus(dialog(page))).toBe(true)
+    await expect(dialog(page)).toBeVisible()
   })
-  await expect
-    .poll(() =>
-      dialog(page).evaluate((el) => el.contains(document.activeElement))
-    )
-    .toBe(true)
-  await expect(dialog(page)).toBeVisible()
-})
+}

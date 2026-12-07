@@ -142,6 +142,37 @@ async function moveIntoShadowRoot(el: Locator) {
   })
 }
 
+// Focuses a button added to `popup`, then takes focus from it the way a
+// page can: removing it, disabling it, hiding it or removing it from inside a shadow root.
+async function dropFocus(
+  popup: Locator,
+  how: "remove" | "disable" | "hide" | "shadow"
+) {
+  await popup.evaluate((el, how) => {
+    const button = document.createElement("button")
+    button.textContent = "Leaves"
+    if (how === "shadow") {
+      const host = el.appendChild(document.createElement("div"))
+      host.attachShadow({ mode: "open" }).append(button)
+    } else {
+      el.append(button)
+    }
+    button.focus()
+    if (how === "disable") {
+      button.disabled = true
+    } else if (how === "hide") {
+      button.style.display = "none"
+    } else {
+      button.remove()
+    }
+  }, how)
+}
+
+// Whether focus is in `popup`, on it or on an element inside it.
+async function holdsFocus(popup: Locator) {
+  return popup.evaluate((el) => el.contains(document.activeElement))
+}
+
 // Clips a list's popup to a few items, scrolling either the content or the list
 // inside it, the two ways authors style a scrolling list.
 async function scrollIn(listbox: Locator, part: "content" | "list") {
@@ -183,7 +214,9 @@ export {
   addScroller,
   addShadowButton,
   composingEscape,
+  dropFocus,
   emulateAndroidBack,
+  holdsFocus,
   moveIntoShadowRoot,
   openCloseWatchers,
   pressBack,

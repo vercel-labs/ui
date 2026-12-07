@@ -16,7 +16,9 @@ import {
   addScroller,
   addShadowButton,
   composingEscape,
+  dropFocus,
   emulateAndroidBack,
+  holdsFocus,
   openCloseWatchers,
   pressBack,
 } from "../fixtures/popup"
@@ -1153,23 +1155,16 @@ test("inline content stays where it renders, and the page places it", async ({
   await expect(trigger(page)).toBeFocused()
 })
 
-test("focus stays in the popover when the focused element leaves the page", async ({
-  page,
-}) => {
-  await openWithKeyboard(page)
-  await dialog(page).evaluate((el) => {
-    const button = el.appendChild(document.createElement("button"))
-    button.textContent = "Remove me"
-    button.focus()
-    button.remove()
+for (const how of ["remove", "disable", "hide", "shadow"] as const) {
+  test(`focus stays in the popover when its focused element can't keep it (${how})`, async ({
+    page,
+  }) => {
+    await openWithKeyboard(page)
+    await dropFocus(dialog(page), how)
+    await expect.poll(() => holdsFocus(dialog(page))).toBe(true)
+    await expect(dialog(page)).toBeVisible()
   })
-  await expect
-    .poll(() =>
-      dialog(page).evaluate((el) => el.contains(document.activeElement))
-    )
-    .toBe(true)
-  await expect(dialog(page)).toBeVisible()
-})
+}
 
 test("a popover shown as a sheet renders no arrow, which would point at nothing", async ({
   page,
