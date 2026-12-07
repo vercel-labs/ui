@@ -5,7 +5,7 @@
 import { afterBind } from "../kernel/after-bind"
 import { moveIndex, rovingStop, stepFor } from "./collection"
 import type { Part, PrimitiveContext } from "../kernel/primitive-types"
-import { isRTL } from "../platform/env"
+import { isBrowser, isRTL } from "../platform/env"
 import { createOrder } from "../kernel/order"
 import { onProps } from "../kernel/part"
 
@@ -75,14 +75,20 @@ type RovingFocusOptions<State extends object, Props = any> = {
    * or a grid's rows. Shift is never swallowed, so a list can extend a range.
    * A press with Alt never reaches it, since Alt with an arrow is often a
    * browser or system shortcut, like going back a page. The key may be one that isn't rendered or focusable yet, like the first
-   * day of next month in a calendar: the stop moves to it at once, and focus
-   * follows when its item can take it, as long as focus is still where the
-   * press left it.
+   * day of next month in a calendar or a row a virtualized list renders
+   * later: the stop moves to it at once, and focus follows when its item can
+   * take it, as long as focus is still where the press left it.
    */
   move?: (
     event: KeyboardEvent,
     context: RovingFocusMoveContext<Props>
   ) => string | undefined
+  /**
+   * Shows an item that isn't rendered yet, like
+   * `(key) => virtualizer.scrollToIndex(Number(key))`, when focus moves to it.
+   * Focus follows once its item binds, unless focus has gone elsewhere first.
+   */
+  reveal?: (key: string) => void
   /** Runs once after items join or leave, however many did, once the stop has moved to where the rules put it. */
   onItemsChange?: () => void
 }
@@ -227,9 +233,8 @@ function createRovingFocus<State extends object, Props = any>(
   }
 
   // Moves the stop to an item that hasn't bound yet, or can't take focus yet,
-  // and focus with it once it can. Frameworks render a key press's update
-  // before the next task, so an item that can't by then never will, and the
-  // group's rules take over.
+  // and focus with it once it can, however late it renders. Focus going
+  // anywhere else first gives the move up, so the group keeps a tab stop.
   function moveTo(itemKey: string, from: Element | null) {
     const move = (pending = { key: itemKey, from })
     const before = remembered
@@ -237,18 +242,26 @@ function createRovingFocus<State extends object, Props = any>(
       remembered = itemKey
     }
     setStop(itemKey)
-    setTimeout(() => {
-      // An item the framework kept, which only now renders its tabindex, takes focus here.
-      focusPending()
+    options.reveal?.(itemKey)
+    // An item the framework kept, which only now renders its tabindex, takes focus here.
+    setTimeout(focusPending)
+    if (!isBrowser) {
+      return
+    }
+    const doc = from?.ownerDocument ?? document
+    const focusIn = (event: FocusEvent) => {
+      doc.removeEventListener("focusin", focusIn, true)
       if (pending !== move) {
         return
       }
       pending = null
-      if (remembered === itemKey) {
+      const inGroup = order.list().some(({ el }) => el === event.target)
+      if (!inGroup && remembered === itemKey) {
         remembered = before
       }
       queue(false)
-    })
+    }
+    doc.addEventListener("focusin", focusIn, true)
   }
 
   // Focuses an item's element, and says whether it took focus: one whose
