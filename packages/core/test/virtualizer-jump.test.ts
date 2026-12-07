@@ -1,0 +1,82 @@
+// @vitest-environment jsdom
+import { afterEach, expect, test } from "vitest"
+import { createVirtualizer } from "../src/index"
+
+let cleanups: (() => void)[] = []
+afterEach(() => {
+  cleanups.forEach((cleanup) => cleanup())
+  cleanups = []
+  document.body.innerHTML = ""
+})
+
+// A 720px scroller whose scroll position can be set, as jsdom has no layout.
+function scroller(contentHeight: () => number) {
+  const el = document.createElement("div")
+  let top = 0
+  Object.defineProperties(el, {
+    clientHeight: { get: () => 720 },
+    clientWidth: { get: () => 300 },
+    scrollTop: {
+      get: () => top,
+      set: (value: number) => {
+        top = Math.max(0, Math.min(value, contentHeight() - 720))
+      },
+    },
+  })
+  el.scrollTo = ((options: ScrollToOptions) => {
+    el.scrollTop = options.top ?? top
+  }) as typeof el.scrollTo
+  document.body.append(el)
+  return el
+}
+
+// Rows estimated at 64px that measure 100px, each rendered as it shows.
+function setup() {
+  const rows = createVirtualizer({ count: () => 1000, estimate: () => 64 })
+  const el = scroller(() => rows.size())
+  cleanups.push(rows.connect(el))
+  const rendered = new Map<number, HTMLElement>()
+  const render = () => {
+    let next = rows.items().find(({ index }) => !rendered.has(index))
+    while (next) {
+      const row = document.createElement("div")
+      row.getBoundingClientRect = () => ({ height: 100, width: 300 }) as DOMRect
+      rendered.set(next.index, row)
+      cleanups.push(rows.measure(next.index, row))
+      next = rows.items().find(({ index }) => !rendered.has(index))
+    }
+  }
+  const scrollTo = (top: number) => {
+    el.scrollTop = top
+    el.dispatchEvent(new Event("scroll"))
+    render()
+  }
+  render()
+  return { rows, el, render, scrollTo }
+}
+
+const topOf = (rows: ReturnType<typeof createVirtualizer>, index: number) =>
+  rows.items().find((item) => item.index === index)!.start
+
+test("rows measured after a jump leave the scroller where the jump put it", () => {
+  const { el, scrollTo } = setup()
+  scrollTo(2500)
+  expect(el.scrollTop).toBe(2500)
+})
+
+test("rows measured above the fold while scrolling back up keep the rows in view still", () => {
+  const { rows, el, scrollTo } = setup()
+  scrollTo(2500)
+  const shown = rows.items().find((item) => item.start >= el.scrollTop)!
+  const before = shown.start - el.scrollTop
+  scrollTo(el.scrollTop - 200)
+  expect(el.scrollTop).toBeGreaterThan(2300)
+  expect(topOf(rows, shown.index) - el.scrollTop).toBe(before + 200)
+})
+
+test("scrollToIndex keeps its row at the top as the rows above it measure", () => {
+  const { rows, el, render } = setup()
+  rows.scrollToIndex(500, { align: "start" })
+  render()
+  expect(topOf(rows, 500)).toBe(el.scrollTop)
+})
