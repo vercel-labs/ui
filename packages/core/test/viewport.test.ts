@@ -542,6 +542,44 @@ describe("trackKeyboard on a panned page", () => {
   })
 })
 
+describe("the keyboard on a window", () => {
+  test("a Dialog's mark and bindViewport's agree, and both drop as the field loses focus", () => {
+    const { move } = phone(664)
+    const dialog = document.createElement("div")
+    const composer = document.createElement("div")
+    cleanups.push(trackKeyboard(dialog), bindViewport(composer))
+    const field = type()
+    move({ height: 352, offsetTop: 312, layoutHeight: 352 })
+    expect(dialog.hasAttribute("data-keyboard")).toBe(true)
+    expect(composer.hasAttribute("data-keyboard")).toBe(true)
+    field.blur()
+    expect(dialog.hasAttribute("data-keyboard")).toBe(false)
+    expect(composer.hasAttribute("data-keyboard")).toBe(false)
+  })
+
+  test("a desktop window made shorter while a field has focus opens no keyboard", () => {
+    Object.defineProperty(window, "matchMedia", {
+      value: (query: string) => ({ media: query, matches: false }),
+      configurable: true,
+    })
+    cleanups.push(() => delete (window as { matchMedia?: unknown }).matchMedia)
+    const { move } = phone(800)
+    const dialog = document.createElement("div")
+    const onChange = vi.fn()
+    cleanups.push(
+      trackKeyboard(dialog),
+      bindViewport(document.createElement("div"), { onChange })
+    )
+    type()
+    move({ height: 500, layoutHeight: 500 })
+    expect(dialog.hasAttribute("data-keyboard")).toBe(false)
+    expect(onChange.mock.lastCall?.[0]).toMatchObject({
+      keyboard: 0,
+      height: 500,
+    })
+  })
+})
+
 describe("trackKeyboard after an early read", () => {
   test("measures again when the early read saw a covered strip with no keyboard", () => {
     phone(664)
