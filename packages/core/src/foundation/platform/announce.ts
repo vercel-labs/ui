@@ -15,12 +15,13 @@ const regions = new WeakMap<
   Partial<Record<AnnouncePriority, HTMLElement>>
 >()
 let announcer: ((text: string, priority: AnnouncePriority) => void) | undefined
-const pending: Partial<
-  Record<AnnouncePriority, ReturnType<typeof setTimeout>>
-> = {}
-const clearing: Partial<
-  Record<AnnouncePriority, ReturnType<typeof setTimeout>>
-> = {}
+const timers = new WeakMap<
+  HTMLElement,
+  {
+    pending?: ReturnType<typeof setTimeout>
+    clearing?: ReturnType<typeof setTimeout>
+  }
+>()
 
 /**
  * Replaces how text is announced, like in unit tests, which run without a
@@ -95,14 +96,16 @@ function announce(
   region.textContent = ""
   // Screen readers only notice text that changes after the region exists, and
   // the same text twice only after it was cleared. A newer text replaces one
-  // still waiting at the same priority.
-  clearTimeout(pending[priority])
-  clearTimeout(clearing[priority])
-  pending[priority] = setTimeout(() => {
+  // still waiting in the same region.
+  const waiting = timers.get(region) ?? {}
+  timers.set(region, waiting)
+  clearTimeout(waiting.pending)
+  clearTimeout(waiting.clearing)
+  waiting.pending = setTimeout(() => {
     region.textContent = text
     // Text left in the region is read again later as page content, by a
     // virtual cursor or read-all, so it goes once there was time to read it.
-    clearing[priority] = setTimeout(() => {
+    waiting.clearing = setTimeout(() => {
       region.textContent = ""
     }, 7000)
   }, 100)
