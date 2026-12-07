@@ -15,6 +15,7 @@ import {
   isNativeButton,
   itemData,
   itemState,
+  memberKey,
   type radioGroupApi,
   type RadioGroupStore,
 } from "./radio-api"
@@ -117,12 +118,12 @@ function radioSlots<Api extends RadioSlotsApi, Public extends object>(
       focus: "roving",
       keys: ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", " "],
       props: { value: "string", disabled: "boolean" },
-      // Until there's a stop, the checked item holds it, or with nothing
-      // checked, the first enabled one claims it: those hear a change to null.
-      // Radios never read which indicators are exiting.
+      // Until there's a stop, the checked item or the first enabled one claims
+      // it, so those hear a change to null. In a toolbar, the stop holds the
+      // item's key there.
       selects: selects({
         value: ({ key }) => [key, null],
-        stop: ({ key }) => [key, null],
+        stop: ({ id, key }) => [key, memberKey(id, key), null],
         exiting: [],
       }),
       state: (state, { key, props }) => itemState(state, key, props),
@@ -138,7 +139,7 @@ function radioSlots<Api extends RadioSlotsApi, Public extends object>(
             ? props.disabled
               ? undefined
               : "-1"
-            : api.internal.roving.tabIndex(state, { key, props }),
+            : api.internal.tabIndex(state, { key, props }),
           ...itemData(state, key, props),
           ...radioAttrs(state, key, api),
         }
@@ -160,7 +161,8 @@ function radioSlots<Api extends RadioSlotsApi, Public extends object>(
             event.preventDefault()
           }
         },
-        keydown: (event, { api, el }) => api.internal.onKeyDown(event, el!),
+        keydown: (event, { api, el, key }) =>
+          api.internal.onKeyDown(event, el!, key),
         keyup: (event, { api, el, key, props }) => {
           if (event.key === " " && !isNativeButton(el) && !props.disabled) {
             api.internal.check(key, { reason: "item-press", event })
@@ -168,7 +170,7 @@ function radioSlots<Api extends RadioSlotsApi, Public extends object>(
         },
       },
       bind(el, part) {
-        const unregister = part.api.internal.roving.bind(el, part)
+        const unregister = part.api.internal.bindItem(el, part)
         const unname = nameFromLabels(el)
         return () => {
           unname()

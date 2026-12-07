@@ -4,6 +4,7 @@ import {
   radioStep,
 } from "../../foundation/focus/collection"
 import { createRovingFocus } from "../../foundation/focus/roving-focus"
+import type { RovingScope } from "../../foundation/focus/roving-scope"
 import {
   dispatchChange,
   formInternals,
@@ -11,9 +12,13 @@ import {
   submitImplicitly,
 } from "../../foundation/forms/form"
 import { deriveFromOptions } from "../../foundation/kernel/derive"
-import type { PrimitiveContext } from "../../foundation/kernel/primitive-types"
+import type {
+  Part,
+  PrimitiveContext,
+} from "../../foundation/kernel/primitive-types"
 import { createChange } from "../../foundation/kernel/input-source"
 import { elements } from "../../foundation/kernel/elements"
+import { onProps } from "../../foundation/kernel/part"
 import type {
   RadioGroupChangeOptions,
   RadioGroupOptions,
@@ -23,7 +28,14 @@ import { keepsValueOnReset } from "../../foundation/forms/value"
 
 type ItemProps = RadioProps
 
+type Item = { key: string; props: ItemProps }
+
 type Details = RadioGroupChangeOptions
+
+// A toolbar around the group, whose arrow keys and tab stop its items join.
+type RadioGroupApiOptions = RadioGroupOptions & {
+  toolbar?: () => RovingScope | undefined
+}
 
 type RadioGroupStore = {
   value: string | null
@@ -36,7 +48,7 @@ type RadioGroupStore = {
   form: string | undefined
   formDisabled: boolean
   // The item Tab lands on: the checked one, or the first enabled one when that
-  // can't take focus. Null until items bind.
+  // can't take focus. In a toolbar, the toolbar's stop. Null until items bind.
   stop: string | null
   // Indicators animating out.
   exiting: string[]
@@ -86,6 +98,9 @@ function syncRadioGroup(options: RadioGroupOptions) {
 const isNativeButton = (el: HTMLElement | undefined) =>
   el instanceof HTMLButtonElement
 
+// An item's key in a toolbar's roving group, unique among the toolbar's items.
+const memberKey = (id: string, key: string) => `${id}:${key}`
+
 type RadioSlotNames = { group: string; item: string }
 
 /**
@@ -96,7 +111,7 @@ type RadioSlotNames = { group: string; item: string }
 interface RadioGroupApi extends ReturnType<typeof radioGroupApiBody> {}
 
 function radioGroupApiBody(
-  context: PrimitiveContext<RadioGroupOptions, RadioGroupStore, string>,
+  context: PrimitiveContext<RadioGroupApiOptions, RadioGroupStore, string>,
   slots: RadioSlotNames = { group: "group", item: "root" }
 ) {
   const { id, store, options, element, props } = context
@@ -105,6 +120,36 @@ function radioGroupApiBody(
 
   const enabled = (item: { props: ItemProps | undefined }) =>
     !item.props?.disabled && !isDisabled(store.get())
+  const toolbar = () => options().toolbar?.()
+  const member = (item: Item) => ({
+    key: memberKey(id, item.key),
+    props: {
+      disabled: () => !enabled(item),
+      focusable: () => enabled(item),
+    },
+  })
+
+  // In a toolbar, items take its tab stop and arrow keys, and only a press,
+  // Space or Enter checks one. The store's stop follows the toolbar's.
+  function joinToolbar(el: HTMLElement, part: Part, scope: RovingScope) {
+    const joined = member(part)
+    const follow = () => store.set({ stop: scope.stop() })
+    let was = enabled(part)
+    const recheck = () => {
+      if (enabled(part) !== was) {
+        was = !was
+        scope.queueCheck()
+      }
+    }
+    const cleanups = [
+      scope.bind(el, joined),
+      scope.follow(joined.key, follow),
+      onProps(part, recheck),
+      store.subscribe(recheck),
+    ]
+    follow()
+    return () => cleanups.forEach((cleanup) => cleanup())
+  }
   // Like native radios: both axes move, disabled items are skipped, and Tab
   // lands on the checked item, or with nothing checked, the first enabled one.
   // Disabling the group is a change of state, which moves the stop on its own.
@@ -212,7 +257,16 @@ function radioGroupApiBody(
       return done
     },
     // Moves focus to the item that holds the tab stop, the checked one if it is enabled.
-    focus: () => roving.focus(),
+    focus() {
+      if (!toolbar()) {
+        return roving.focus()
+      }
+      const { value } = store.get()
+      ;(
+        (value === null ? undefined : element(slots.item, value)) ??
+        elements(context, slots.item)[0]?.el
+      )?.focus()
+    },
     form: () =>
       formInternals(element(slots.group))?.form ??
       (elements(context, "input")[0]?.el as HTMLInputElement | undefined)
@@ -240,14 +294,35 @@ function radioGroupApiBody(
         })
       },
       roving,
+      bindItem: (el: HTMLElement, part: Part) => {
+        const scope = toolbar()
+        return scope ? joinToolbar(el, part, scope) : roving.bind(el, part)
+      },
+      tabIndex(state: RadioGroupStore, item: Item) {
+        const scope = toolbar()
+        if (!scope) {
+          return roving.tabIndex(state, item)
+        }
+        const joined = member(item)
+        if (state.stop === null) {
+          return scope.claim(joined) ? "0" : "-1"
+        }
+        return state.stop === joined.key ? "0" : "-1"
+      },
       group: () => element(slots.group),
       radio: (key: string) => element(slots.item, key),
       // The props its item rendered with, for parts inside an item.
       itemProps: (key: string) =>
         (props(slots.item, key) ?? {}) as { disabled?: boolean },
       anchor: () => (roving.items()[0] ?? elements(context, slots.item)[0])?.el,
-      onKeyDown(event: KeyboardEvent, el: HTMLElement) {
+      onKeyDown(event: KeyboardEvent, el: HTMLElement, key: string) {
         if (event.altKey || event.ctrlKey || event.metaKey) {
+          return
+        }
+        const scope = toolbar()
+        if (scope && event.key === "Enter") {
+          event.preventDefault()
+          api.internal.check(key, { reason: "item-press", event })
           return
         }
         if (event.key === "Enter") {
@@ -262,6 +337,10 @@ function radioGroupApiBody(
           if (!isNativeButton(el)) {
             event.preventDefault()
           }
+          return
+        }
+        if (scope) {
+          scope.keydown(event, el)
           return
         }
         const moved = roving.keydown(event, el)
@@ -311,6 +390,7 @@ export {
   isNativeButton,
   itemData,
   itemState,
+  memberKey,
   radioGroupApi,
   type RadioGroupApi,
   radioGroupState,
