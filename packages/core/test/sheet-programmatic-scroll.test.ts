@@ -91,6 +91,7 @@ test("a scroll from code that hides the sheet springs it back where it rested", 
 test("a swipe that hides the sheet dismisses it", () => {
   const { host, seen } = setup()
   host.dispatchEvent(new Event("touchstart"))
+  host.dispatchEvent(new Event("touchmove"))
   scrollClosed(host)
   expect(seen.dismissed).toBe(1)
 })
@@ -98,6 +99,15 @@ test("a swipe that hides the sheet dismisses it", () => {
 test("a wheel scroll that hides the sheet dismisses it", () => {
   const { host, seen } = setup()
   host.dispatchEvent(new WheelEvent("wheel"))
+  scrollClosed(host)
+  expect(seen.dismissed).toBe(1)
+})
+
+test("a flick whose finger lifts before its first scroll event dismisses it", () => {
+  const { host, seen } = setup()
+  host.dispatchEvent(new Event("touchstart"))
+  host.dispatchEvent(new Event("touchmove"))
+  host.dispatchEvent(new Event("touchend"))
   scrollClosed(host)
   expect(seen.dismissed).toBe(1)
 })
