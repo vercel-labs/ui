@@ -350,7 +350,7 @@ function createSpans<State extends object, S extends Span = Span>(
   ) {
     const span =
       spans.find((other) => other.id === details.id) ??
-      value().find((other) => other.id === details.id)
+      latest().find((other) => other.id === details.id)
     if (!options.set(spans, details)) {
       return false
     }

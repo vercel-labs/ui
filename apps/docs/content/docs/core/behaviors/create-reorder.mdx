@@ -303,7 +303,11 @@ context.onDestroy(() => stopSettling())
 
 function drop(event: PointerEvent) {
   const { value: before, moving } = store.get()
-  if (!moving || !change("value", moving.order, { reason: "drag", event })) {
+  if (!moving?.key) {
+    return
+  }
+  if (!change("value", moving.order, { reason: "drag", event })) {
+    store.set({ moving: null })
     return
   }
   const dropped = { key: null, order: moving.order }
@@ -322,7 +326,7 @@ function drop(event: PointerEvent) {
 }
 ```
 
-When the value has already changed, as in a store you own, the cleanup runs at once. Otherwise it runs when the new value arrives, or a second later if it never does, and only once. The dropped draft keeps its order but moves no item, so nothing shows as moving while it waits. Start the next move from `moving?.order ?? value`, the order on screen, and let a draft with no `key` be picked up again. `settleDraft` returns a function that stops the wait without clearing, so call it when your component is destroyed. Check that the draft is still the one you dropped, since another move can start before the value arrives. To keep focus on an element your own move put somewhere new, use [`keepFocus`](./keep-focus).
+When the value has already changed, as in a store you own, the cleanup runs at once. Otherwise it runs when the new value arrives, or a second later if it never does, and only once. The dropped draft keeps its order but moves no item, so nothing shows as moving while it waits. Start the next move from `moving?.order ?? value`, the order on screen, and let a draft with no `key` be picked up again. The recipe settles one drop at a time: when a second drop lands before the first value arrives, that value briefly shows the first drop's order. `createReorder` keeps the second order on screen. `settleDraft` returns a function that stops the wait without clearing, so call it when your component is destroyed. Check that the draft is still the one you dropped, since another move can start before the value arrives. To keep focus on an element your own move put somewhere new, use [`keepFocus`](./keep-focus).
 
 ## What's Read Out
 
