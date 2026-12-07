@@ -23,8 +23,13 @@ function scroller(contentHeight: () => number) {
       },
     },
   })
+  // A smooth scroll only notes where it's headed, and the test moves it.
   el.scrollTo = ((options: ScrollToOptions) => {
-    el.scrollTop = options.top ?? top
+    if (options.behavior === "smooth") {
+      el.dataset.smoothTo = String(options.top)
+    } else {
+      el.scrollTop = options.top ?? top
+    }
   }) as typeof el.scrollTo
   document.body.append(el)
   return el
@@ -53,6 +58,26 @@ function setup() {
   }
   render()
   return { rows, el, render, scrollTo }
+}
+
+// Renders the rows not rendered yet, by key, each 100px.
+function renderRows(
+  rows: ReturnType<typeof createVirtualizer>,
+  rendered: Set<string>
+) {
+  let next = rows.items().find(({ key }) => !rendered.has(key))
+  while (next) {
+    const row = document.createElement("div")
+    row.getBoundingClientRect = () => ({ height: 100, width: 300 }) as DOMRect
+    rendered.add(next.key)
+    cleanups.push(rows.measure(next.index, row))
+    next = rows.items().find(({ key }) => !rendered.has(key))
+  }
+}
+
+const scrollTo = (el: HTMLElement, top: number) => {
+  el.scrollTop = top
+  el.dispatchEvent(new Event("scroll"))
 }
 
 const topOf = (rows: ReturnType<typeof createVirtualizer>, index: number) =>
@@ -106,4 +131,46 @@ test("a measured row above the fold that resizes after a jump moves the scroller
     next = rows.items().find(({ index }) => !measured.has(index))
   }
   expect(el.scrollTop).toBe(2550)
+})
+
+test("rows measured at a position restored before connect leave the scroller there", () => {
+  const rows = createVirtualizer({ count: () => 1000, estimate: () => 64 })
+  const el = scroller(() => rows.size())
+  el.scrollTop = 2500
+  cleanups.push(rows.connect(el))
+  renderRows(rows, new Set())
+  expect(el.scrollTop).toBe(2500)
+})
+
+test("rows a filter puts in view are new, so a scroll among them still lands where it was put", () => {
+  let keys = Array.from({ length: 1000 }, (_, index) => `a${index}`)
+  const rows = createVirtualizer({
+    count: () => keys.length,
+    estimate: () => 64,
+    key: (index) => keys[index],
+  })
+  const el = scroller(() => rows.size())
+  cleanups.push(rows.connect(el))
+  const rendered = new Set<string>()
+  scrollTo(el, 2500)
+  renderRows(rows, rendered)
+  keys = keys.map((key) => key.replace("a", "b"))
+  rows.refresh()
+  scrollTo(el, 2400)
+  renderRows(rows, rendered)
+  expect(el.scrollTop).toBe(2400)
+})
+
+test("a smooth scrollToIndex keeps its row at the top through a large step on the way", () => {
+  const rows = createVirtualizer({ count: () => 1000, estimate: () => 64 })
+  const el = scroller(() => rows.size())
+  cleanups.push(rows.connect(el))
+  const rendered = new Set<string>()
+  renderRows(rows, rendered)
+  rows.scrollToIndex(500, { align: "start", behavior: "smooth" })
+  const target = Number(el.dataset.smoothTo)
+  scrollTo(el, target / 2)
+  scrollTo(el, target)
+  renderRows(rows, rendered)
+  expect(topOf(rows, 500)).toBe(el.scrollTop)
 })
