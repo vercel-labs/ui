@@ -22,6 +22,7 @@ import { presentationOption } from "tests/fixtures/presentation.ts"
 function Fixture() {
   return (
     <div class="fixture">
+      <button>Before</button>
       <Field>
         <FieldLabel>{f.project.label}</FieldLabel>
         <Combobox {...presentationOption()}>

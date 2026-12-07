@@ -23,6 +23,7 @@ const presentation = presentationOption()
 
 <template>
   <div class="fixture">
+    <button>Before</button>
     <Field>
       <FieldLabel>{{ f.project.label }}</FieldLabel>
       <Combobox v-bind="presentation">

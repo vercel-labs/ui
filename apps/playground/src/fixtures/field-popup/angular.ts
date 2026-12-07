@@ -44,6 +44,7 @@ import { mountAngular } from "../../angular-mount"
   ],
   template: `
     <div class="fixture">
+      <button>Before</button>
       <div uiField>
         <label uiFieldLabel>{{ f.project.label }}</label>
         <ng-container uiCombobox [presentation]="presentation">

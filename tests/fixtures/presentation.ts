@@ -3,7 +3,9 @@
 // Its own module, since specs import some fixture modules in Node.
 function presentationOption() {
   const presentation = new URLSearchParams(location.search).get("presentation")
-  return presentation ? { presentation: presentation as "auto" | "sheet" } : {}
+  return presentation === "auto" || presentation === "sheet"
+    ? { presentation: presentation as "auto" | "sheet" }
+    : {}
 }
 
 export { presentationOption }
