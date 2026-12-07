@@ -405,6 +405,7 @@ type MenuNode = {
       options?: { focus?: boolean; scroll?: boolean }
     ) => void
     childOpenChanged: (childId: string, open: boolean) => void
+    escapeAsked: () => boolean
     hoverItem: (el: HTMLElement, event: PointerEvent) => void
     cancelHoverOpen: () => void
     trackPointer: (event: PointerEvent) => void
@@ -438,6 +439,9 @@ function menuApiBody(
   // Counts closes, so an item's Promise that settles after the menu closed
   // doesn't close it again once it's reopened.
   let session = 0
+  // Asked to close by Escape since it last opened or closed. A controlled
+  // submenu that stays open then lets its parent take the next Escape.
+  let escapeAsked = false
   // NaN until the pointer first moves, so the first move always counts.
   let pointerX = NaN
   let pointerY = NaN
@@ -539,6 +543,7 @@ function menuApiBody(
               ? "popover"
               : options().presentation,
         onOpenChange(open) {
+          escapeAsked = false
           parent?.internal.childOpenChanged(id, open)
           bar()?.internal.openChanged(id, open)
           if (open) {
@@ -621,7 +626,12 @@ function menuApiBody(
       MenuPayloadChangeReason
     >
   >
-  const { show, hide } = control
+  const { show } = control
+
+  function hide(request: Close = {}) {
+    escapeAsked ||= request.reason === "escape-key"
+    return control.hide(request)
+  }
 
   // check-code: allow return-type recursive, so TypeScript cannot infer it.
   function root(): MenuNode {
@@ -922,6 +932,7 @@ function menuApiBody(
         }
       },
       highlight,
+      escapeAsked: () => escapeAsked,
       childOpenChanged(childId: string, open: boolean) {
         if (open) {
           // Opening one ends the hover wait, which would reopen it after Escape.
@@ -1269,7 +1280,7 @@ function menuApiBody(
           return
         }
         event.preventDefault()
-        if (child) {
+        if (child && !child.internal.escapeAsked()) {
           child.hide({ reason: "escape-key", event, focus: false })
           return
         }
