@@ -2,6 +2,7 @@
 import { renderToString } from "react-dom/server"
 import { expect, test } from "vitest"
 import { Button } from "../src/button"
+import { renderElement } from "../src/render-element"
 import { Popover, PopoverContent, PopoverTrigger } from "../src/popover"
 
 test("a button rendered as a link has no type on the server", () => {
@@ -32,4 +33,15 @@ test("a button element keeps its type, and an element keeps the type it sets", (
   )
   expect(html).toContain('type="button"')
   expect(html).toContain('type="application/rss+xml"')
+})
+
+test("a wrapper's own type that isn't a button's stays on its render element", () => {
+  const html = renderToString(
+    renderElement(
+      "script",
+      { type: "application/ld+json", children: "{}" },
+      <script />
+    )
+  )
+  expect(html).toContain('type="application/ld+json"')
 })

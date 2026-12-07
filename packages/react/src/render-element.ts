@@ -120,7 +120,7 @@ type RenderProp<State = {}> =
   | React.ReactElement<any>
   | ((props: Record<string, any>, state: State) => React.ReactElement)
 
-const typed = new Set(["button", "input"])
+const buttonTypes = new Set(["button", "submit", "reset"])
 
 // React hands a client component a lazy wrapper in place of an element a
 // Server Component passed it while that element's client module loads, two
@@ -174,9 +174,14 @@ function renderElement<State>(
   }
   const element = resolveLazy(render)
   if (element) {
-    // A part writes `type="button"` until its element binds, as on the server,
-    // but the element's tag already says whether it takes one.
-    if (typeof element.type === "string" && !typed.has(element.type)) {
+    // A button-like part writes `type="button"` until its element binds, as on
+    // the server, but the element's tag already says whether it's a button.
+    if (
+      buttonTypes.has(props.type) &&
+      typeof element.type === "string" &&
+      element.type !== "button" &&
+      element.type !== "input"
+    ) {
       props = { ...props, type: undefined }
     }
     // The element's own props merge in: its handlers run before the part's.
