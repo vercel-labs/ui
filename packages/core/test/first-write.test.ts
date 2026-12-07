@@ -51,7 +51,7 @@ test("letting go after a first write puts back the author's value it wrote over"
   expect(el.hasAttribute("role")).toBe(false)
 })
 
-test("a first write takes off the opposite of a state it writes, like server HTML's data-checked on an item that starts unchecked", () => {
+test("a first write takes off the other half of a state it writes, like server HTML's data-checked on an item that starts unchecked", () => {
   const item = element(`<div data-checked="" data-open=""></div>`)
   applyAttrs(item, { ...checkedAttrs(false), ...openAttrs(false) })
   expect(item.outerHTML).toBe(`<div data-unchecked="" data-closed=""></div>`)
@@ -59,6 +59,14 @@ test("a first write takes off the opposite of a state it writes, like server HTM
   applyAttrs(shared, { role: "radio" }, "other")
   applyAttrs(shared, checkedAttrs(true))
   expect(shared.outerHTML).toBe(`<div role="radio" data-checked=""></div>`)
+})
+
+test("letting go puts back the other half a first write took off", () => {
+  const panel = element(`<div data-closed=""></div>`)
+  applyAttrs(panel, openAttrs(true))
+  expect(panel.outerHTML).toBe(`<div data-open=""></div>`)
+  releaseAttrs(panel, "render")
+  expect(panel.outerHTML).toBe(`<div data-closed=""></div>`)
 })
 
 test("a first write keeps a state another part on the element wrote, like an open popover trigger that's also a tooltip trigger", () => {
@@ -72,46 +80,31 @@ test("a first write keeps a state another part on the element wrote, like an ope
   expect(trigger.hasAttribute("data-closed")).toBe(true)
 })
 
-test("a first write takes off a state it names as off, like server HTML's data-checked on a star that's no longer the score", () => {
-  const star = element(`<div data-checked="" data-partial=""></div>`)
+test("a first write keeps a data attribute that isn't the other half of a state, like a star's data-partial or an author's data-disabled", () => {
+  const star = element(
+    `<div data-checked="" data-partial="" data-disabled=""></div>`
+  )
   applyAttrs(star, {
     "data-filled": "",
     "data-partial": undefined,
     "data-checked": undefined,
+    "data-disabled": undefined,
   })
-  expect(star.outerHTML).toBe(`<div data-filled=""></div>`)
-})
-
-test("a first write takes off a progress's stale status, and only the ones it names", () => {
-  const bar = element(`<div data-complete="" data-checked=""></div>`)
-  applyAttrs(bar, {
-    "data-indeterminate": "",
-    "data-progressing": undefined,
-    "data-complete": undefined,
-  })
+  expect(star.outerHTML).toBe(
+    `<div data-checked="" data-partial="" data-disabled="" data-filled=""></div>`
+  )
+  const bar = element(`<div data-checked=""></div>`)
+  applyAttrs(bar, { "data-indeterminate": "", "data-complete": undefined })
   expect(bar.outerHTML).toBe(
     `<div data-checked="" data-indeterminate=""></div>`
   )
-  const track = element(`<div data-complete=""></div>`)
-  applyAttrs(track, { role: "progressbar" }, "other")
-  applyAttrs(track, { "data-complete": undefined })
-  expect(track.hasAttribute("data-complete")).toBe(false)
 })
 
-test("a channel that has written only undefined values leaves a data attribute set later alone", () => {
-  const root = element(`<div></div>`)
-  applyAttrs(root, { role: "region" }, "other")
-  applyAttrs(root, { "data-paused": undefined })
-  applyAttrs(root, { "data-paused": undefined })
-  root.setAttribute("data-paused", "")
-  applyAttrs(root, { "data-paused": undefined })
+test("live attributes never take off an author's attribute", () => {
+  const root = element(`<div data-closed="" data-paused=""></div>`)
+  applyAttrs(root, { ...openAttrs(true), "data-paused": undefined }, "live:1")
+  expect(root.hasAttribute("data-closed")).toBe(true)
   expect(root.hasAttribute("data-paused")).toBe(true)
-})
-
-test("letting go puts back an author's data attribute a first write took off", () => {
-  const item = element(`<div data-disabled="yes"></div>`)
-  applyAttrs(item, { role: "radio", "data-disabled": undefined })
-  expect(item.hasAttribute("data-disabled")).toBe(false)
-  releaseAttrs(item, "render")
-  expect(item.outerHTML).toBe(`<div data-disabled="yes"></div>`)
+  applyAttrs(root, {}, "live:1")
+  expect(root.outerHTML).toBe(`<div data-closed="" data-paused=""></div>`)
 })

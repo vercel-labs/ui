@@ -85,41 +85,6 @@ test.describe("selection", () => {
     await page.getByRole("button", { name: "Rate five" }).click()
     await expect(star(quality(page), "5 stars")).toBeChecked()
   })
-
-  test("a value set as the element upgrades replaces the server's stale star states", async ({
-    page,
-    open,
-    framework,
-  }) => {
-    test.skip(framework !== "web", "Custom elements only.")
-    await open("rating")
-    await page.evaluate(() => {
-      const stage = document.body.appendChild(document.createElement("div"))
-      stage.innerHTML = `<ui-rating id="stale" aria-label="Stale" step="0.5" default-value="3"><ui-rating-item index="1" data-filled></ui-rating-item><ui-rating-item index="2" data-filled></ui-rating-item><ui-rating-item index="3" data-filled data-checked></ui-rating-item><ui-rating-item index="4" data-partial></ui-rating-item><ui-rating-item index="5"></ui-rating-item></ui-rating>`
-      stage.querySelector<HTMLElement & { value: number }>("#stale")!.value =
-        4.5
-    })
-    const stale = page.getByRole("radiogroup", { name: "Stale" })
-    await expect(star(stale, "4.5 stars")).toBeChecked()
-    expect(
-      await items(stale).evaluateAll((els) =>
-        els.map((el) =>
-          el
-            .getAttributeNames()
-            .filter((name) =>
-              ["data-checked", "data-filled", "data-partial"].includes(name)
-            )
-            .sort()
-        )
-      )
-    ).toEqual([
-      ["data-filled"],
-      ["data-filled"],
-      ["data-filled"],
-      ["data-filled"],
-      ["data-checked", "data-partial"],
-    ])
-  })
 })
 
 test.describe("preview", () => {
