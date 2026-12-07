@@ -7,7 +7,7 @@
 // changes, and only the drop commits, so a drag is one change and one undo.
 // From the keyboard each arrow commits at once, as a slider's does.
 import { deriveState } from "../kernel/derive"
-import { settleDraft } from "../kernel/draft"
+import { createSettle } from "../kernel/draft"
 import type { PrimitiveContext } from "../kernel/primitive-types"
 import { announce } from "../platform/announce"
 import {
@@ -44,10 +44,9 @@ type SpansReason = "drag" | "move-key" | "remove-press" | "imperative"
  * @experimental
  */
 type SpansDraft<S extends Span = Span> = {
-  /** The span being drawn, moved or resized. */
+  /** The span being drawn, moved or resized. Empty once dropped, while the draft waits for the owner's spans. */
   id: string
-  /** Unset once the span is dropped, while the draft waits for the owner's spans. */
-  action?: SpanAction
+  action: SpanAction
   /** Every span as it shows now. */
   spans: S[]
 }
@@ -197,6 +196,16 @@ function isSpanFree(spans: readonly Span[], span: Span) {
       other.start >= span.end
   )
 }
+
+const sameSpans = (a: readonly Span[], b: readonly Span[]) =>
+  a.length === b.length &&
+  a.every(
+    (span, i) =>
+      span.id === b[i].id &&
+      span.track === b[i].track &&
+      span.start === b[i].start &&
+      span.end === b[i].end
+  )
 
 /**
  * Lets users draw, move and resize spans on tracks, by dragging and with the
@@ -351,40 +360,26 @@ function createSpans<State extends object, S extends Span = Span>(
     return true
   }
 
-  // A dropped draft waits for its spans put down: not held, so keys and
-  // drags leave it alone, and the next change starts from what it shows.
+  // A dropped draft isn't held, so keys and drags leave it alone.
   let held = false
   let moved = false
-  let settling: SpansDraft<S> | null = null
-  let stale: S[] | undefined
-  let stopSettling: (() => void) | undefined
-  context.onDestroy(() => stopSettling?.())
-  // What shows until the owner answers: the dropped draft over the spans from before it.
-  const onScreen = (now: S[]) =>
-    settling && now === stale ? settling.spans : now
-  const latest = () => onScreen(value())
-
-  // Keeps the draft until a controlled value's new spans arrive.
-  function settle(current: SpansDraft<S>, before: S[]) {
-    stopSettling?.()
-    const resting = { id: current.id, spans: current.spans }
-    settling = resting
-    stale = before
-    setDraft(resting)
-    stopSettling = settleDraft(store, value, before, () => {
-      settling = null
-      if (draft() === resting) {
-        setDraft(null)
-      }
-    })
-  }
+  const { settle, latest, resting, stop } = createSettle({
+    store,
+    value,
+    draft,
+    setDraft,
+    shown: (current: SpansDraft<S>) => current.spans,
+    same: sameSpans,
+    putDown: (current) => ({ ...current, id: "" }),
+  })
+  context.onDestroy(stop)
 
   // The owner can change the spans mid-drag. The draft takes the spans they
   // have now, with the held one where the drag put it, or ends when it's gone
   // or would overlap one the owner put there.
   deriveState(context, [options.draft], (state) => {
     const current = state[options.draft] as SpansDraft<S> | null
-    const now = onScreen(state[options.key] as S[])
+    const now = latest(state[options.key] as S[])
     if (!current || !held) {
       return
     }
@@ -481,7 +476,7 @@ function createSpans<State extends object, S extends Span = Span>(
           }
         }
         if (!current || canceled || !moved) {
-          return setDraft(settling)
+          return setDraft(resting())
         }
         const base = value()
         if (
@@ -492,7 +487,7 @@ function createSpans<State extends object, S extends Span = Span>(
             action,
           })
         ) {
-          setDraft(settling)
+          setDraft(resting())
         } else if (value() !== base) {
           setDraft(null)
         } else {
@@ -784,7 +779,7 @@ function createSpans<State extends object, S extends Span = Span>(
     /** Ends a pointer drag and puts its span back. */
     cancel() {
       drags.cancel()
-      setDraft(settling)
+      setDraft(resting())
     },
   }
   return spans

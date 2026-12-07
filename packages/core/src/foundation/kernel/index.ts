@@ -30,7 +30,7 @@ export {
   type TextChangeDetails,
   withSource,
 } from "./details"
-export { settleDraft } from "./draft"
+export { createSettle, settleDraft } from "./draft"
 export { takeEarlyText } from "./early-text"
 export { elements } from "./elements"
 export { isComposing, isEditing, on, selectEvent } from "./events"

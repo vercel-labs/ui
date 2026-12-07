@@ -6,7 +6,7 @@
 import { keepFocus } from "../focus/keep-focus"
 import { focusables } from "../focus/tabbable"
 import { deriveState } from "../kernel/derive"
-import { settleDraft } from "../kernel/draft"
+import { createSettle } from "../kernel/draft"
 import { on } from "../kernel/events"
 import type { Store } from "../kernel/store"
 
@@ -90,27 +90,15 @@ function createDraftMove<
 }) {
   const stored = () => store.get()[draftKey] as Draft | null
   const value = () => store.get()[valueKey] as Value
-  // A dropped draft waits for its value put down: not held, so keys and
-  // drags leave it alone, and the next move starts from what it shows.
+  // A dropped draft isn't held, so keys and drags leave it alone.
   let held = false
-  let settling: Draft | null = null
-  let stale: Value | undefined
-  let stopSettling: (() => void) | undefined
   const draft = () => (held ? stored() : null)
-  // What shows until the owner answers: the dropped draft over the value from before it.
-  const onScreen = (now: Value) =>
-    settling && now === stale ? shown(settling) : now
-  const latest = () => onScreen(value())
   let moved = false
   // Read when the item is picked up, since a drag can render it as a new element before it ends.
   let grabbedAt: number | undefined
   let stopWatchingFocus: (() => void) | undefined
-  onDestroy(() => {
-    stopWatchingFocus?.()
-    stopSettling?.()
-  })
   const writeDraft = (next: Draft | null) => {
-    const holding = !!next && next !== settling
+    const holding = !!next && next !== resting()
     if (holding && !draft()) {
       grabbedAt = focusIn(element(next.key))
     }
@@ -122,6 +110,21 @@ function createDraftMove<
     held = holding
     store.set({ [draftKey]: next } as Partial<State>)
   }
+  // Keeps the draft until a controlled value's new value arrives. That
+  // renders in the owner's own update, so it skips `step`.
+  const { settle, latest, resting, stop } = createSettle({
+    store,
+    value,
+    draft: stored,
+    setDraft: writeDraft,
+    shown,
+    same,
+    putDown,
+  })
+  onDestroy(() => {
+    stopWatchingFocus?.()
+    stop()
+  })
   // A write inside another, like the draft a drop clears, runs in its step.
   let stepping = false
   const inStep = (write: () => void) => {
@@ -170,7 +173,7 @@ function createDraftMove<
     if (!current || !held) {
       return
     }
-    const next = rebase(current, onScreen(state[valueKey] as Value), moved)
+    const next = rebase(current, latest(state[valueKey] as Value), moved)
     if (next && same(shown(next), shown(current))) {
       return
     }
@@ -188,13 +191,13 @@ function createDraftMove<
     const changed = !same(shown(current), latest())
     inStep(() => {
       if (changed && !commit(current, { reason, event })) {
-        writeDraft(settling)
+        writeDraft(resting())
         say("cancel", current, latest())
         return
       }
       say("drop", current, shown(current))
       if (!changed) {
-        writeDraft(settling)
+        writeDraft(resting())
       } else if (value() !== before) {
         writeDraft(null)
       } else {
@@ -206,28 +209,12 @@ function createDraftMove<
     }
   }
 
-  // Keeps the draft until a controlled value's new value arrives. That
-  // renders in the owner's own update, so it skips `step`.
-  function settle(current: Draft, before: Value) {
-    stopSettling?.()
-    const resting = putDown(current)
-    settling = resting
-    stale = before
-    writeDraft(resting)
-    stopSettling = settleDraft(store, value, before, () => {
-      settling = null
-      if (stored() === resting) {
-        writeDraft(null)
-      }
-    })
-  }
-
   function cancel(refocus = true) {
     const current = draft()
     if (!current) {
       return
     }
-    setDraft(settling)
+    setDraft(resting())
     say("cancel", current, latest())
     if (!current.pointer && refocus) {
       focusLater(current.key)
