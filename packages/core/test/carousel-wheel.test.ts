@@ -1,0 +1,83 @@
+// @vitest-environment jsdom
+// A wheel moves a carousel like a finger: it catches a spring, and its scroll
+// rests once its events stop, since Safari's `scrollend` comes mid-momentum.
+import { afterEach, expect, test, vi } from "vitest"
+import { createCarouselMotion } from "../src/components/carousel/carousel-motion"
+import { sheetPhysics } from "../src/foundation/motion/physics"
+
+Object.defineProperty(HTMLElement.prototype, "onscrollend", {
+  value: null,
+  configurable: true,
+})
+
+let destroy: (() => void) | undefined
+afterEach(() => {
+  destroy?.()
+  document.body.replaceChildren()
+  vi.useRealTimers()
+})
+
+function setup() {
+  vi.useFakeTimers()
+  const viewport = document.createElement("div")
+  document.body.append(viewport)
+  const rests: number[] = []
+  const none = () => {}
+  const motion = createCarouselMotion({
+    viewport,
+    content: () => undefined,
+    axis: () => ({ vertical: false, rtl: false }),
+    positions: () => [0, 500, 1000],
+    maxScroll: () => 1000,
+    viewportSize: () => 500,
+    physics: () => sheetPhysics.ios,
+    canDrag: () => true,
+    dragFree: () => false,
+    reducedMotion: () => false,
+    setSnapping: none,
+    onRelease: none,
+    onScrollRest: (position) => rests.push(position),
+    onDragChange: none,
+    onSettle: none,
+    onScroll: none,
+  })
+  destroy = motion.destroy
+  return { viewport, motion, rests }
+}
+
+function springHalfway(
+  viewport: HTMLElement,
+  motion: { moveTo: (index: number) => void }
+) {
+  motion.moveTo(1)
+  vi.advanceTimersByTime(50)
+  return viewport.scrollLeft
+}
+
+test("a sideways wheel catches a spring where it is", () => {
+  const { viewport, motion } = setup()
+  const caught = springHalfway(viewport, motion)
+  expect(caught).toBeGreaterThan(0)
+  viewport.dispatchEvent(new WheelEvent("wheel", { deltaX: 40 }))
+  vi.advanceTimersByTime(50)
+  expect(viewport.scrollLeft).toBe(caught)
+})
+
+test("a wheel down the page over a sideways carousel leaves its spring running", () => {
+  const { viewport, motion } = setup()
+  const before = springHalfway(viewport, motion)
+  viewport.dispatchEvent(new WheelEvent("wheel", { deltaY: 40 }))
+  vi.advanceTimersByTime(50)
+  expect(viewport.scrollLeft).toBeGreaterThan(before)
+})
+
+test("a scroll that ends while wheel events still come rests once they stop", () => {
+  const { viewport, rests } = setup()
+  viewport.dispatchEvent(new WheelEvent("wheel", { deltaX: 40 }))
+  viewport.scrollLeft = 300
+  viewport.dispatchEvent(new Event("scroll"))
+  viewport.dispatchEvent(new Event("scrollend"))
+  expect(rests).toEqual([])
+  vi.advanceTimersByTime(120)
+  expect(rests).toEqual([300])
+})

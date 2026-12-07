@@ -88,6 +88,7 @@ function createCarouselMotion(options: CarouselMotionOptions) {
   let userScrolled = false
   let restMissed = false
   let restTimer = 0
+  let wheelAt = -Infinity
   let pointerId: number | null = null
   let dragging = false
   let mouseDragged = false
@@ -106,6 +107,7 @@ function createCarouselMotion(options: CarouselMotionOptions) {
     on(viewport, "touchstart", onTouchStart, { passive: true }),
     on(viewport, "touchend", onTouchEnd, { passive: true }),
     on(viewport, "touchcancel", onTouchEnd, { passive: true }),
+    on(viewport, "wheel", onWheel, { passive: true }),
     on(viewport, "pointerdown", onPointerDown),
     // A dragged image or link would start the browser's drag and drop instead.
     on(viewport, "dragstart", (event) => {
@@ -319,6 +321,11 @@ function createCarouselMotion(options: CarouselMotionOptions) {
       restMissed = true
       return
     }
+    // Safari sends `scrollend` while a trackpad's momentum still runs, so a
+    // wheel's scroll rests once its events stop.
+    if (performance.now() - wheelAt < restTimeout) {
+      return
+    }
     userScrolled = false
     const touch = touched
     touched = false
@@ -345,6 +352,21 @@ function createCarouselMotion(options: CarouselMotionOptions) {
       restMissed = false
       onRest()
     }
+  }
+
+  // A wheel along the axis catches a spring like a finger does.
+  function onWheel(event: WheelEvent) {
+    if (!(options.axis().vertical ? event.deltaY : event.deltaX)) {
+      return
+    }
+    wheelAt = performance.now()
+    if (spring) {
+      stopSpring()
+      restHere()
+      userScrolled = true
+    }
+    view.clearTimeout(restTimer)
+    restTimer = view.setTimeout(() => onRest(), restTimeout)
   }
 
   function isHeld() {
