@@ -30,7 +30,7 @@ test("an enter jumps the transitions its starting style starts, inside the eleme
   stop()
 })
 
-test("elements that enter together read their transitions in the next frame, all before any is finished", async () => {
+test("elements that enter together read their transitions after the calls, all before any is finished", async () => {
   const calls: string[] = []
   const els = Array.from({ length: 3 }, (_, index) => {
     const el = document.createElement("span")
@@ -58,7 +58,7 @@ test("elements that enter together read their transitions in the next frame, all
   stops.forEach((stop) => stop())
 })
 
-test("an enter stopped before the next frame finishes nothing", async () => {
+test("an enter stopped in the same task finishes nothing", async () => {
   const el = document.createElement("span")
   const enter = transition(el)
   el.getAnimations = () => [enter]

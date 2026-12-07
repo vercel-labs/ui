@@ -6,9 +6,8 @@ import { dev, measured } from "#dev"
 import { entering } from "../platform/style"
 
 const pendingResets = new WeakMap<HTMLElement, () => void>()
-// Each element whose enter waits for the next frame, with what already ran in it.
+// Enters waiting for the rest of the task, with what already ran in each.
 const starting = new Map<HTMLElement, CSSTransition[]>()
-let startingFrame = 0
 
 /**
  * Starts an element's enter animation: `data-starting-style` for its first
@@ -27,8 +26,10 @@ function animateIn(el: HTMLElement, done?: () => void) {
     : el.getAnimations?.({ subtree: true }).filter(isTransition)
   el.setAttribute("data-starting-style", "")
   if (running?.every((animation) => targetOf(animation) !== el)) {
+    if (!starting.size) {
+      queueMicrotask(jumpToStart)
+    }
     starting.set(el, running)
-    startingFrame ||= requestAnimationFrame(jumpToStart)
   }
   let stopWaiting: (() => void) | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -50,14 +51,14 @@ function animateIn(el: HTMLElement, done?: () => void) {
   }
 }
 
-// Ends the transitions each starting style began, read in the frame after,
-// which computes style anyway: elements that enter together, like the checked
-// items of a menu that opens, flush style once, not once each.
+// Ends the transitions each starting style began, once the calls of this task
+// are done and before any frame: elements that enter together, like the
+// checked items of a menu that opens, flush style once, not once each.
 function jumpToStart() {
-  startingFrame = 0
   const started = [...starting].map(([el, running]) => ({
     running,
-    animations: el.getAnimations({ subtree: true }).filter(isTransition),
+    animations:
+      el.getAnimations?.({ subtree: true }).filter(isTransition) ?? [],
   }))
   starting.clear()
   for (const { running, animations } of started) {
