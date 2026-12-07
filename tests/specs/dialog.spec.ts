@@ -1200,7 +1200,14 @@ test("inline content and its backdrop stay where they render", async ({
   await expect(trigger(page)).toBeFocused()
 })
 
-for (const how of ["remove", "disable", "hide", "shadow"] as const) {
+for (const how of [
+  "remove",
+  "disable",
+  "hide",
+  "invisible",
+  "shadow",
+  "inert-host",
+] as const) {
   test(`focus stays in the dialog when its focused element can't keep it (${how})`, async ({
     page,
   }) => {

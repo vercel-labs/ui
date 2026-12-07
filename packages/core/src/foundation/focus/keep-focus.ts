@@ -1,12 +1,14 @@
 // Focus that follows an element a framework moves or renders anew.
 
+import { composedClosest } from "../platform/platform"
+
 // Chrome moves focus off a disabled, inert or hidden element a frame later.
 const focusLost = (active: Element) =>
   active === active.ownerDocument.body ||
   !active.isConnected ||
   active.matches(":disabled") ||
-  active.closest("[inert]") !== null ||
-  active.checkVisibility?.() === false
+  composedClosest(active, "[inert]") !== null ||
+  active.checkVisibility?.({ visibilityProperty: true }) === false
 
 /**
  * Focuses the element `element()` returns if focus fell to the page, or

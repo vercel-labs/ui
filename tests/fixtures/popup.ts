@@ -142,17 +142,18 @@ async function moveIntoShadowRoot(el: Locator) {
   })
 }
 
-// Focuses a button added to `popup`, then takes focus from it the way a
-// page can: removing it, disabling it, hiding it or removing it from inside a shadow root.
+// Focuses a button added to `popup`, then takes focus from it the way a page
+// can. The shadow ways put it in a shadow root, then remove it or make its host inert.
 async function dropFocus(
   popup: Locator,
-  how: "remove" | "disable" | "hide" | "shadow"
+  how: "remove" | "disable" | "hide" | "invisible" | "shadow" | "inert-host"
 ) {
   await popup.evaluate((el, how) => {
     const button = document.createElement("button")
     button.textContent = "Leaves"
-    if (how === "shadow") {
-      const host = el.appendChild(document.createElement("div"))
+    const host = document.createElement("div")
+    if (how === "shadow" || how === "inert-host") {
+      el.append(host)
       host.attachShadow({ mode: "open" }).append(button)
     } else {
       el.append(button)
@@ -162,6 +163,10 @@ async function dropFocus(
       button.disabled = true
     } else if (how === "hide") {
       button.style.display = "none"
+    } else if (how === "invisible") {
+      button.style.visibility = "hidden"
+    } else if (how === "inert-host") {
+      host.inert = true
     } else {
       button.remove()
     }
