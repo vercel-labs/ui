@@ -97,13 +97,16 @@ const wrappedChild = (selector: string) => (el: HTMLElement) =>
   el.querySelector<HTMLElement>(`:scope > ${selector}`) ??
   (el.firstElementChild as HTMLElement | null)
 
+// Targets a component defined later inside the part can change.
+const deepTargets = new WeakSet<(el: HTMLElement) => HTMLElement | null>()
+
 /**
  * A `target` for a wrapper part around more than a button, like a tooltip's
  * trigger around a table cell: its first element matching `selector` that
  * no component inside it binds, else its first child.
  */
-const wrappedDescendant = (selector: string) => (el: HTMLElement) => {
-  const owned = (target: HTMLElement) => {
+function wrappedDescendant(selector: string) {
+  const owned = (el: HTMLElement, target: HTMLElement) => {
     for (
       let node = target.parentElement;
       node && node !== el;
@@ -118,11 +121,12 @@ const wrappedDescendant = (selector: string) => (el: HTMLElement) => {
     }
     return false
   }
-  return (
+  const target = (el: HTMLElement) =>
     [...el.querySelectorAll<HTMLElement>(selector)].find(
-      (target) => !owned(target)
+      (candidate) => !owned(el, candidate)
     ) ?? (el.firstElementChild as HTMLElement | null)
-  )
+  deepTargets.add(target)
+  return target
 }
 
 /**
@@ -2217,7 +2221,7 @@ function definePartElement(tagName: string, config: SlotConfig) {
           this.#children = new MutationObserver(() => this.#retarget())
           this.#children.observe(this, { childList: true })
         }
-        if (config.target) {
+        if (config.target && deepTargets.has(config.target)) {
           this.#retargetOnceDefined()
         }
         const owner = findOwner(this, config.owner) ?? this.#owner
@@ -2297,9 +2301,14 @@ function definePartElement(tagName: string, config: SlotConfig) {
           const tag = inner.localName
           if (!this.#undefinedTags.has(tag)) {
             this.#undefinedTags.add(tag)
+            // A tag never defined mustn't keep a removed part alive.
+            const ref = new WeakRef(this)
             customElements.whenDefined(tag).then(() => {
-              this.#undefinedTags.delete(tag)
-              this.#retarget()
+              const part = ref.deref()
+              if (part) {
+                part.#undefinedTags.delete(tag)
+                part.#retarget()
+              }
             })
           }
         }

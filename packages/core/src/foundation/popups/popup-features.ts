@@ -243,16 +243,16 @@ let covered: Covered[] = []
 
 type Close = Parameters<PopupCore["control"]["hide"]>[0]
 
-// Closed by a hover close or a takeover, which pass on what it covered. A
-// controlled one closes later, once its owner says so.
-const handingOn = new WeakSet<PopupCore>()
+let handing: PopupCore | undefined
+// Popups whose last close request was a hover close or a takeover, which pass
+// on what it covered. A controlled one's close lands later, if its owner agrees.
+const handedOn = new WeakSet<PopupCore>()
 
 function hideHandingOn(core: PopupCore, close: Close) {
-  handingOn.add(core)
+  const previous = handing
+  handing = core
   const hidden = core.control.hide(close)
-  if (!hidden) {
-    handingOn.delete(core)
-  }
+  handing = previous
   return hidden
 }
 
@@ -413,10 +413,17 @@ function hoverOpening(core: PopupCore, group?: ReturnType<typeof warmGroup>) {
 
   return {
     clear: intent.clear,
+    closing() {
+      if (handing === core) {
+        handedOn.add(core)
+      } else {
+        handedOn.delete(core)
+      }
+    },
     // Shown, it's no longer covered. Closed by Escape, a press or focus
     // leaving, what it covered stays closed.
     change(open: boolean) {
-      const handed = handingOn.delete(core)
+      const handed = handedOn.delete(core)
       if (open) {
         covered = covered.filter((entry) => entry.core !== core)
       } else if (!handed) {
