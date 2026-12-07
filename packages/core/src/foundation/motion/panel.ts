@@ -134,7 +134,7 @@ function bindPanel(el: HTMLElement, panel: PanelBinding) {
 
   const opening = () => {
     halt()
-    unhid = el.hasAttribute("hidden")
+    unhid = false
     const how = panel.opening()
     if (how !== "animate") {
       // Nothing animates on the first paint or for a find in page match, keyframes
@@ -159,6 +159,7 @@ function bindPanel(el: HTMLElement, panel: PanelBinding) {
     }
     // The render that shows the panel comes after this change. Measuring needs
     // it shown now, and keyframes keyed on the state need the state too.
+    unhid = el.hasAttribute("hidden")
     el.removeAttribute("hidden")
     el.removeAttribute("data-closed")
     el.setAttribute("data-open", "")
