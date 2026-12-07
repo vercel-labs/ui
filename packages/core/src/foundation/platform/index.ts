@@ -46,6 +46,7 @@ export {
   prefersReducedMotion,
   rendersInside,
   supportsTopLayer,
+  watchPortals,
 } from "./platform"
 export {
   type Anchor,
