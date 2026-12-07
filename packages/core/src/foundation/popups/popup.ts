@@ -701,6 +701,7 @@ function createPopupLayer<
   let returnMode: ReturnMode = true
   let quiet = false
   let before: HTMLElement | undefined
+  let scrolled: [Element, number, number][] | undefined
   let tabbing = false
   // The caret in a contenteditable it opened from, which focus alone puts back at the start.
   let caret: ReturnType<typeof readCaret> | undefined
@@ -763,6 +764,17 @@ function createPopupLayer<
     upstream = openerLayer?.returnTarget ?? (() => openerTarget)
   }
 
+  // Where the page and each box around `from` is scrolled.
+  function scrollPositions(from: Element | null | undefined) {
+    const positions: [Element, number, number][] = []
+    let at: Element | null | undefined = from ?? document.scrollingElement
+    while (at) {
+      positions.push([at, at.scrollTop, at.scrollLeft])
+      at = at.parentElement ?? (at.getRootNode() as Partial<ShadowRoot>).host
+    }
+    return positions
+  }
+
   let wasOpen = store.get().open
   store.subscribe(() => {
     const { open } = store.get()
@@ -790,6 +802,7 @@ function createPopupLayer<
       enterPending = true
       returnMode = true
       openedFrom(isBrowser ? focusOutside(bound?.el) : undefined)
+      scrolled = isBrowser && !bound ? scrollPositions(from) : undefined
       // A key pressed away from the trigger, like its shortcut in a field,
       // opened it from where focus was, unless that was a popup that just
       // closed, like the last menu of a menubar.
@@ -1179,7 +1192,17 @@ function createPopupLayer<
       try {
         host.showPopover()
       } catch {}
+      // A field that took focus as the content mounted, like with React's
+      // `autoFocus`, scrolled to where the content sat in the page.
+      const active = scrolled && activeElement()
+      if (active && composedContains(el, active)) {
+        for (const [box, top, left] of scrolled!) {
+          box.scrollTop = top
+          box.scrollLeft = left
+        }
+      }
     }
+    scrolled = undefined
     // Content that binds open, or that waited hidden, like a list a closed
     // select mounted for its labels, wasn't showing, so nothing in it is moving.
     if (binding || wasHidden) {

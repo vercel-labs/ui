@@ -1165,3 +1165,27 @@ test("a popover shown as a sheet renders no arrow, which would point at nothing"
     page.locator('.arrow, [data-slot="popover-arrow"]').first()
   ).toBeHidden()
 })
+
+test("a field that focuses as the content mounts doesn't scroll the page", async ({
+  page,
+  open,
+  framework,
+}) => {
+  test.skip(framework !== "react", "autoFocus is React's.")
+  await open("popover", { autofocus: "" })
+  await page.evaluate(() => {
+    const fixture = document.querySelector(".fixture")!
+    const spacer = () => {
+      const div = document.createElement("div")
+      div.style.height = "3000px"
+      return div
+    }
+    fixture.before(spacer())
+    fixture.after(spacer())
+  })
+  await trigger(page).evaluate((el) => el.scrollIntoView({ block: "end" }))
+  const scrollY = await page.evaluate(() => scrollY)
+  await trigger(page).click()
+  await expect(field(page)).toBeFocused()
+  expect(await page.evaluate(() => scrollY)).toBe(scrollY)
+})

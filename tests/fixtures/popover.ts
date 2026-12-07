@@ -53,6 +53,8 @@ function popoverParts() {
     menu: params.has("menu"),
     removable: params.has("removable"),
     shortcut: params.has("shortcut"),
+    // ?autofocus focuses the field as the content mounts, in React.
+    autoFocus: params.has("autofocus"),
   }
 }
 
