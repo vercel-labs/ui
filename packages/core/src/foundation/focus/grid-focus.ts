@@ -114,7 +114,8 @@ function createGridFocus<State extends object>(
   context: Pick<
     PrimitiveContext<any, State, any>,
     "store" | "options" | "parts"
-  >,
+  > &
+    Partial<Pick<PrimitiveContext<any, State, any>, "onDestroy">>,
   options: GridFocusOptions<State>
 ) {
   const { store } = context
@@ -124,6 +125,10 @@ function createGridFocus<State extends object>(
   // The cell to focus once it binds, when it wasn't rendered as focus moved to it.
   let pending: GridCell | null = null
   let unwatchMove: (() => void) | undefined
+  context.onDestroy?.(() => {
+    unwatchMove?.()
+    pending = null
+  })
   // Kept until state or options change, so rendering every cell scans the grid once.
   let first:
     | {

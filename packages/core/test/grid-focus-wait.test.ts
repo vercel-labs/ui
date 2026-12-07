@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // A virtualized grid's move to a row that isn't rendered yet waits for it only
 // while focus stays put.
-import { afterEach, expect, test } from "vitest"
+import { afterEach, expect, test, vi } from "vitest"
 import { createGridFocus, type GridCell } from "../src/index"
 
 afterEach(() => document.body.replaceChildren())
@@ -10,7 +10,9 @@ const settle = () => new Promise((resolve) => setTimeout(resolve))
 
 function grid() {
   let state = { active: null as GridCell | null }
+  const cleanups: (() => void)[] = []
   const context = {
+    onDestroy: (cleanup: () => void) => cleanups.push(cleanup),
     store: {
       get: () => state,
       set: (patch: Partial<typeof state>) => (state = { ...state, ...patch }),
@@ -29,7 +31,8 @@ function grid() {
     focus.bind(el, { row, col: 0 })
     return el
   }
-  return { focus, cell }
+  const destroy = () => cleanups.forEach((cleanup) => cleanup())
+  return { focus, cell, destroy }
 }
 
 test("a row that renders later takes focus while focus stays where the move left it", async () => {
@@ -62,4 +65,18 @@ test("a press on the page before the row renders gives the move up", async () =>
   cell(9)
   await settle()
   expect(document.activeElement).toBe(document.body)
+})
+
+test("a grid destroyed while a move waits stops listening and leaves focus alone", async () => {
+  const { focus, cell, destroy } = grid()
+  const row = cell(4)
+  row.focus()
+  const removed = vi.spyOn(document, "removeEventListener")
+  focus.focus({ row: 9, col: 0 })
+  destroy()
+  expect(removed).toHaveBeenCalledWith("focusin", expect.any(Function), true)
+  removed.mockRestore()
+  cell(9)
+  await settle()
+  expect(document.activeElement).toBe(row)
 })
