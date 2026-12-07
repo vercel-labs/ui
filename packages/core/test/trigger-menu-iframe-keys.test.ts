@@ -7,11 +7,13 @@ import { kept } from "./kept"
 
 afterEach(() => document.body.replaceChildren())
 
-test("in an iframe, Enter in the editor chooses the highlighted item", () => {
+function frameField() {
   const frame = document.body.appendChild(document.createElement("iframe"))
   const doc = frame.contentDocument!
-  const field = doc.body.appendChild(doc.createElement("textarea"))
-  const editor = Object.assign(fakeEditor(), { element: field })
+  return doc.body.appendChild(doc.createElement("textarea"))
+}
+
+function open(editor: ReturnType<typeof fakeEditor>) {
   const onSelect = vi.fn()
   const instance = kept(
     triggerMenu({
@@ -21,9 +23,11 @@ test("in an iframe, Enter in the editor chooses the highlighted item", () => {
       onSelect,
     })
   )
-  editor.type("@")
-  expect((instance.get() as { open: boolean }).open).toBe(true)
-  const view = doc.defaultView as Window & typeof globalThis
+  return { instance, onSelect }
+}
+
+function enter(field: HTMLElement) {
+  const view = field.ownerDocument.defaultView as Window & typeof globalThis
   field.dispatchEvent(
     new view.KeyboardEvent("keydown", {
       key: "Enter",
@@ -31,7 +35,41 @@ test("in an iframe, Enter in the editor chooses the highlighted item", () => {
       cancelable: true,
     })
   )
+}
+
+test("in an iframe, Enter in the editor chooses the highlighted item", () => {
+  const field = frameField()
+  const editor = Object.assign(fakeEditor(), { element: field })
+  const { instance, onSelect } = open(editor)
+  editor.type("@")
+  expect((instance.get() as { open: boolean }).open).toBe(true)
+  enter(field)
   expect(onSelect).toHaveBeenCalledWith("ada", expect.anything())
   expect(editor.text).toBe("@Ada ")
+  release(instance)
+})
+
+test("an editor whose element arrives in an iframe after the menu connects sends its keys from there", () => {
+  const editor = fakeEditor()
+  const { instance, onSelect } = open(editor)
+  const field = frameField()
+  Object.assign(editor, { element: field })
+  editor.type("@")
+  enter(field)
+  expect(onSelect).toHaveBeenCalledWith("ada", expect.anything())
+  release(instance)
+})
+
+test("an editor whose element moves into an iframe sends its keys from there", () => {
+  const editor = fakeEditor()
+  Object.assign(editor, {
+    element: document.body.appendChild(document.createElement("textarea")),
+  })
+  const { instance, onSelect } = open(editor)
+  const field = frameField()
+  Object.assign(editor, { element: field })
+  editor.type("@")
+  enter(field)
+  expect(onSelect).toHaveBeenCalledWith("ada", expect.anything())
   release(instance)
 })

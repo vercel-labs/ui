@@ -92,10 +92,16 @@ type Entry = {
   handler: ShortcutHandler
   options: ShortcutOptions
   id: number
+  doc?: Document
 }
 
 // Each set's matching, for core's components, kept off the public `Shortcuts`.
 const claimants = new WeakMap<object, (event: KeyboardEvent) => boolean>()
+
+// A shortcut hears the keys of its layer element's document, like a trigger's
+// in an iframe, whose keys never reach the page's document.
+const documentOf = (layer: ShortcutOptions["layer"]) =>
+  (typeof layer === "object" && layer?.ownerDocument) || document
 
 const keysOf = (entry: Entry) =>
   (typeof entry.keys === "function" ? entry.keys() : entry.keys) || undefined
@@ -115,7 +121,7 @@ function createShortcuts() {
   const entries: Entry[] = []
   const scopes = new Set<string>()
   let next = 0
-  let off: (() => void) | undefined
+  const listening = new Map<Document, () => void>()
 
   function topBlocking() {
     return activeLayers()
@@ -149,7 +155,12 @@ function createShortcuts() {
     let context: { typing: boolean; blocking: number | undefined } | undefined
     let best: { entry: Entry; order: number } | undefined
     const apple = isApple()
+    const target = event.target as Node | null
+    const from = target?.ownerDocument ?? target
     for (const entry of entries) {
+      if (from && entry.doc && entry.doc !== from) {
+        continue
+      }
       const keys = keysOf(entry)
       const matched = keys && matchedShortcut(event, keys, apple)
       if (!matched) {
@@ -199,13 +210,6 @@ function createShortcuts() {
     }
   }
 
-  function listen() {
-    if (off || !isBrowser) {
-      return
-    }
-    off = on(document, "keydown", onKeydown)
-  }
-
   const shortcuts = {
     /**
      * Registers a shortcut, like `register("mod+k", openSearch)`. Keys are
@@ -236,17 +240,20 @@ function createShortcuts() {
           `The shortcut "${keys}" is registered twice in the same scope. The newest one wins.`
         )
       }
-      const entry = { keys, handler, options, id: next++ }
+      const doc = isBrowser ? documentOf(options.layer) : undefined
+      const entry = { keys, handler, options, id: next++, doc }
       entries.push(entry)
-      listen()
+      if (doc && !listening.has(doc)) {
+        listening.set(doc, on(doc, "keydown", onKeydown))
+      }
       return () => {
         const index = entries.indexOf(entry)
         if (index !== -1) {
           entries.splice(index, 1)
         }
-        if (!entries.length) {
-          off?.()
-          off = undefined
+        if (doc && !entries.some((other) => other.doc === doc)) {
+          listening.get(doc)?.()
+          listening.delete(doc)
         }
       }
     },
@@ -280,8 +287,8 @@ function createShortcuts() {
     destroy() {
       entries.length = 0
       scopes.clear()
-      off?.()
-      off = undefined
+      listening.forEach((stop) => stop())
+      listening.clear()
     },
   }
   claimants.set(shortcuts, (event) => !!shortcutFor(event))
