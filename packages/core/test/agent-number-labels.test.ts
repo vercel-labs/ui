@@ -22,13 +22,18 @@ function mountStepper(
     { value: 1, label: "Account" },
     { value: 2, label: "Team" },
   ],
-  pending = false
+  { pending = false, fails = false } = {}
 ) {
   const stepper = definePrimitive({
     name: "stepper",
     state: () => ({ value: 1, pending: false }),
     api: ({ store }) => ({
-      setValue: (value: number) => store.set({ value, pending }),
+      setValue: (value: number) => {
+        if (fails) {
+          throw new Error("The server is down.")
+        }
+        store.set({ value, pending })
+      },
     }),
     slots: (slot) => ({ root: slot({}) }),
     agent: {
@@ -174,6 +179,36 @@ test("a label that starts with another item's number names its own item on a lis
   expect(instance.get().value).toBe(5)
 })
 
+test("a numeral written another way is a label, not the value it reads as", async () => {
+  const instance = mountStepper([
+    { value: 7, label: "Seven" },
+    { value: 12, label: "007" },
+  ])
+  const outcome = await createAgent().act({
+    steps: [{ ref: "Signup", action: "setValue", args: ["007"] }],
+  })
+  expect(outcome.ok).toBe(true)
+  expect(outcome.steps[0].warning).toBeUndefined()
+  expect(instance.get().value).toBe(12)
+})
+
+test("a step that fails keeps its warning in its error", async () => {
+  mountStepper(
+    [
+      { value: 1, label: "One" },
+      { value: 2, label: "Two" },
+      { value: 3, label: "2" },
+    ],
+    { fails: true }
+  )
+  const outcome = await createAgent().act({
+    steps: [{ ref: "Signup", action: "setValue", args: ["2"] }],
+  })
+  expect(outcome.error?.message).toMatch(
+    /The server is down\. "2" is the value of "Two", which this step chose, and the label of the item with value 3\.$/
+  )
+})
+
 test("a number as text warns on a long list whose items its snapshot leaves out", async () => {
   const items = Array.from({ length: 12 }, (_, index) => ({
     value: index + 1,
@@ -198,7 +233,7 @@ test("a step still running keeps its warning", async () => {
       { value: 2, label: "Two" },
       { value: 3, label: "2" },
     ],
-    true
+    { pending: true }
   )
   const outcome = createAgent().act({
     steps: [{ ref: "Signup", action: "setValue", args: ["2"] }],

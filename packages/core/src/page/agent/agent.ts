@@ -2676,12 +2676,11 @@ function createAgent(
       const askToOpen = () => ask(args, targetsOf(args[0]), "make this change")
       if (action === "setValue" && numeric && typeof args[0] === "string") {
         const number = Number.parseFloat(args[0])
+        const text = args[0].trim()
         // Grouped digits, like "1,499.5", would read as their first group.
-        const rest = args[0]
-          .trim()
-          .replace(/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?/i, "")
+        const rest = text.replace(/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?/i, "")
         // A list of number values, like a select of project ids, leaves other
-        // text, or an item's label when no item has the number alone as its
+        // text, or an item's label when no item has that exact text as its
         // value, to the label lookup below. A popup around a number isn't opened.
         const items = await listItems(
           entry,
@@ -2689,12 +2688,9 @@ function createAgent(
           entry.agent?.closed ? askToOpen : undefined,
           seeOpen
         )
-        const valued =
-          !rest.trim() && items.find((item) => item.value === String(number))
+        const valued = items.find((item) => item.value === text)
         const labelled = items.some(
-          (item) =>
-            fold(item.label) === fold(String(args[0])) &&
-            item.value !== String(number)
+          (item) => fold(item.label) === fold(text) && item.value !== text
         )
         const byLabel =
           (opens && (Number.isNaN(number) || rest.trim())) ||
@@ -3436,10 +3432,7 @@ function createAgent(
           result: `${entry.label ?? entry.component} (${entry.ref}) is already ${held}, so nothing changed.`,
         }
       }
-      return {
-        ref: entry.ref,
-        result: result ?? null,
-      }
+      return { ref: entry.ref, result: result ?? null }
     }
     const pressed = press.opened
       ? `${press.pressed}, after opening ${entry.ref}`
@@ -3610,7 +3603,7 @@ function createAgent(
         const closed = guessed.has(thrown as Error) ? await outline() : ""
         error = {
           step: index,
-          message: `${messageOf(thrown)}${closed}${index ? " The steps before this one stay done." : ""}${rest && !callerSignal?.aborted && !unanswered.has(thrown as Error) ? ` Send it again with the ${rest === 1 ? "step" : `${rest} steps`} after it, ${rest + 1} steps in one call.` : ""}`,
+          message: `${messageOf(thrown)}${warnings.length ? ` ${warnings.join(" ")}` : ""}${closed}${index ? " The steps before this one stay done." : ""}${rest && !callerSignal?.aborted && !unanswered.has(thrown as Error) ? ` Send it again with the ${rest === 1 ? "step" : `${rest} steps`} after it, ${rest + 1} steps in one call.` : ""}`,
         }
         break
       }
