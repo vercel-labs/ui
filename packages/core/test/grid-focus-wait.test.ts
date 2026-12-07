@@ -1,0 +1,65 @@
+// @vitest-environment jsdom
+// A virtualized grid's move to a row that isn't rendered yet waits for it only
+// while focus stays put.
+import { afterEach, expect, test } from "vitest"
+import { createGridFocus, type GridCell } from "../src/index"
+
+afterEach(() => document.body.replaceChildren())
+
+const settle = () => new Promise((resolve) => setTimeout(resolve))
+
+function grid() {
+  let state = { active: null as GridCell | null }
+  const context = {
+    store: {
+      get: () => state,
+      set: (patch: Partial<typeof state>) => (state = { ...state, ...patch }),
+    },
+    options: () => ({}),
+    parts: () => [],
+  }
+  const focus = createGridFocus(context as never, {
+    key: "active",
+    rows: () => 100,
+    cols: () => 1,
+  })
+  const cell = (row: number) => {
+    const el = document.body.appendChild(document.createElement("div"))
+    el.tabIndex = -1
+    focus.bind(el, { row, col: 0 })
+    return el
+  }
+  return { focus, cell }
+}
+
+test("a row that renders later takes focus while focus stays where the move left it", async () => {
+  const { focus, cell } = grid()
+  cell(4).focus()
+  focus.focus({ row: 9, col: 0 })
+  const row = cell(9)
+  await settle()
+  expect(document.activeElement).toBe(row)
+})
+
+test("focus going elsewhere before the row renders gives the move up", async () => {
+  const { focus, cell } = grid()
+  const search = document.body.appendChild(document.createElement("input"))
+  cell(4).focus()
+  focus.focus({ row: 9, col: 0 })
+  search.focus()
+  cell(9)
+  await settle()
+  expect(document.activeElement).toBe(search)
+})
+
+test("a press on the page before the row renders gives the move up", async () => {
+  const { focus, cell } = grid()
+  const row = cell(4)
+  row.focus()
+  focus.focus({ row: 9, col: 0 })
+  row.remove()
+  document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }))
+  cell(9)
+  await settle()
+  expect(document.activeElement).toBe(document.body)
+})

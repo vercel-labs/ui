@@ -5,9 +5,10 @@
 import { afterBind } from "../kernel/after-bind"
 import { moveIndex, rovingStop, stepFor } from "./collection"
 import type { Part, PrimitiveContext } from "../kernel/primitive-types"
-import { isBrowser, isRTL } from "../platform/env"
+import { isRTL } from "../platform/env"
 import { createOrder } from "../kernel/order"
 import { onProps } from "../kernel/part"
+import { watchMoveWait } from "./move-wait"
 
 /**
  * An item of a roving group, as the group's callbacks see it.
@@ -174,7 +175,10 @@ function createRovingFocus<State extends object, Props = any>(
   let unwatchMove: (() => void) | null = null
   // Gives up a move still waiting for its item, for a newer one.
   let cancelMove: (() => void) | null = null
-  context.onDestroy(() => unwatchMove?.())
+  context.onDestroy(() => {
+    unwatchMove?.()
+    pending = null
+  })
 
   const orientation = () => options.orientation?.() ?? "vertical"
   const isDisabled = (item: RovingFocusItem<Props>) =>
@@ -243,7 +247,7 @@ function createRovingFocus<State extends object, Props = any>(
 
   // Moves the stop to an item that hasn't bound yet, or can't take focus yet,
   // and focus with it once it can, however late it renders, like a row a
-  // virtualized list scrolls in. Focus going anywhere else gives the move up.
+  // virtualized list scrolls in, unless the person goes elsewhere first.
   function moveTo(itemKey: string, from: Element | null) {
     const move: NonNullable<typeof pending> = (pending = { key: itemKey, from })
     const before = remembered
@@ -265,11 +269,7 @@ function createRovingFocus<State extends object, Props = any>(
       }
       queue(false)
     })
-    if (!isBrowser) {
-      return
-    }
     unwatchMove?.()
-    const doc = from?.ownerDocument ?? document
     const giveUp = (target: EventTarget | null) => {
       unwatchMove?.()
       cancelMove = null
@@ -283,23 +283,9 @@ function createRovingFocus<State extends object, Props = any>(
       }
       queue(false)
     }
-    const focusIn = (event: FocusEvent) => giveUp(event.target)
-    // A press on the page takes focus to the body and gives the move up too. An
-    // item removed with focus, like a row scrolled out, doesn't.
-    const focusOut = (event: FocusEvent) => {
-      if (from && event.target === from && !event.relatedTarget) {
-        queueMicrotask(() => {
-          if (from.isConnected && doc.activeElement !== from) {
-            giveUp(null)
-          }
-        })
-      }
-    }
-    doc.addEventListener("focusin", focusIn, true)
-    doc.addEventListener("focusout", focusOut, true)
+    const stop = watchMoveWait(from, giveUp)
     unwatchMove = () => {
-      doc.removeEventListener("focusin", focusIn, true)
-      doc.removeEventListener("focusout", focusOut, true)
+      stop()
       unwatchMove = null
     }
     cancelMove = () => giveUp(null)

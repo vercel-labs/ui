@@ -10,8 +10,9 @@ const later = () => new Promise((resolve) => setTimeout(resolve, 20))
 function list() {
   const store = createStore({ focused: null as string | null }, [])
   const reveal = vi.fn()
+  const cleanups: (() => void)[] = []
   const roving = createRovingFocus<{ focused: string | null }>(
-    { store, onDestroy: () => {} },
+    { store, onDestroy: (cleanup) => cleanups.push(cleanup) },
     {
       slot: "row",
       key: "focused",
@@ -32,7 +33,8 @@ function list() {
   }
   const press = (el: HTMLElement, key = "ArrowDown") =>
     roving.keydown(new KeyboardEvent("keydown", { key }), el)
-  return { store, roving, reveal, add, press }
+  const destroy = () => cleanups.forEach((cleanup) => cleanup())
+  return { store, roving, reveal, add, press, destroy }
 }
 
 test("a move to a row that renders after a later task keeps a tab stop meanwhile and focuses the row once it binds", async () => {
@@ -93,4 +95,51 @@ test("a newer key press that stays on the row gives a waiting move up", async ()
   await later()
   expect(document.activeElement).toBe(row)
   expect(store.get().focused).toBe("4")
+})
+
+test("focus() while a move waits gives the move up", async () => {
+  const { roving, add, press } = list()
+  const row = add("4")
+  row.focus()
+  press(row)
+  roving.focus("4")
+  add("5")
+  await later()
+  expect(document.activeElement).toBe(row)
+})
+
+test("focus landing on another row while a move waits keeps the stop there", async () => {
+  const { store, add, press } = list()
+  const other = add("3")
+  const row = add("4")
+  row.focus()
+  press(row)
+  other.focus()
+  add("5")
+  await later()
+  expect(document.activeElement).toBe(other)
+  expect(store.get().focused).toBe("3")
+})
+
+test("a press on the page after the row focus left is removed gives the move up", async () => {
+  const { add, press } = list()
+  const row = add("4")
+  row.focus()
+  press(row)
+  row.remove()
+  document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }))
+  add("5")
+  await later()
+  expect(document.activeElement).toBe(document.body)
+})
+
+test("a group destroyed while a move waits leaves focus alone", async () => {
+  const { add, press, destroy } = list()
+  const row = add("4")
+  row.focus()
+  press(row)
+  destroy()
+  add("5")
+  await later()
+  expect(document.activeElement).toBe(row)
 })

@@ -6,6 +6,7 @@
 // `reveal` scrolls them in and focus lands once their cell binds.
 import type { PrimitiveContext } from "../kernel/primitive-types"
 import { isRTL } from "../platform/env"
+import { watchMoveWait } from "./move-wait"
 
 /**
  * A cell, by its row and column index from 0.
@@ -122,6 +123,7 @@ function createGridFocus<State extends object>(
   const active = () => store.get()[options.key] as GridCell | null
   // The cell to focus once it binds, when it wasn't rendered as focus moved to it.
   let pending: GridCell | null = null
+  let unwatchMove: (() => void) | undefined
   // Kept until state or options change, so rendering every cell scans the grid once.
   let first:
     | {
@@ -226,15 +228,22 @@ function createGridFocus<State extends object>(
   }
 
   function focusElement(cell: GridCell) {
+    unwatchMove?.()
     const el = elementAt(cell)
     if (el?.isConnected) {
       pending = null
       if (el.ownerDocument.activeElement !== el) {
         el.focus({ preventScroll: false })
       }
-    } else {
-      pending = cell
+      return
     }
+    pending = cell
+    const from = typeof document === "undefined" ? null : document.activeElement
+    unwatchMove = watchMoveWait(from, () => {
+      if (pending === cell) {
+        pending = null
+      }
+    })
   }
 
   const api = {
