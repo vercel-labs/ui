@@ -18,6 +18,9 @@ let announcer: ((text: string, priority: AnnouncePriority) => void) | undefined
 const pending: Partial<
   Record<AnnouncePriority, ReturnType<typeof setTimeout>>
 > = {}
+const clearing: Partial<
+  Record<AnnouncePriority, ReturnType<typeof setTimeout>>
+> = {}
 
 /**
  * Replaces how text is announced, like in unit tests, which run without a
@@ -68,7 +71,8 @@ function prepareAnnouncements(doc: Document) {
 
 /**
  * Has screen readers read `text` once they're idle, or at once with
- * `priority: "assertive"`. The same text twice is read twice.
+ * `priority: "assertive"`. The same text twice is read twice. The live region
+ * empties again after seven seconds.
  * @stable
  */
 function announce(
@@ -93,8 +97,14 @@ function announce(
   // the same text twice only after it was cleared. A newer text replaces one
   // still waiting at the same priority.
   clearTimeout(pending[priority])
+  clearTimeout(clearing[priority])
   pending[priority] = setTimeout(() => {
     region.textContent = text
+    // Text left in the region is read again later as page content, by a
+    // virtual cursor or read-all, so it goes once there was time to read it.
+    clearing[priority] = setTimeout(() => {
+      region.textContent = ""
+    }, 7000)
   }, 100)
 }
 
