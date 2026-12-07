@@ -147,7 +147,7 @@ The root: a group around the thumbs, and the hidden input the form submits.
     ? field?.control(
         () => rest.id ?? root.attrs.id,
         () => rest["aria-describedby"],
-        () => rest["aria-label"] != null
+        () => rest["aria-label"]
       )
     : undefined
 </script>

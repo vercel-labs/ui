@@ -209,7 +209,7 @@ function FieldControl({
   const control = {
     id: props.id,
     describedBy: props["aria-describedby"],
-    named: props["aria-label"] != null,
+    label: props["aria-label"],
   }
   const user = { ...props, render: element, name: name ?? field.name }
   return (

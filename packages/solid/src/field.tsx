@@ -198,7 +198,7 @@ function FieldControl(props: PartProps<"input", FieldState>) {
   const control = () => ({
     id: props.id as string | undefined,
     describedBy: props["aria-describedby"] as string | undefined,
-    named: props["aria-label"] != null,
+    label: props["aria-label"] as string | undefined,
   })
   return usePart(field, "control", control, user, "input")
 }

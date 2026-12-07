@@ -95,7 +95,7 @@ Radios that share one value, with one tab stop and arrow keys between them.
   const control = field?.control(
     () => rest.id,
     () => rest["aria-describedby"],
-    () => rest["aria-label"] != null
+    () => rest["aria-label"]
   )
 </script>
 

@@ -97,7 +97,7 @@ function references(state: FieldStore, api: FieldApi) {
 function controlAttrs(
   state: FieldStore,
   api: FieldApi,
-  props: { id?: string; describedBy?: string; named?: boolean },
+  props: { id?: string; describedBy?: string; label?: string },
   fallback: string
 ) {
   const { invalid } = fieldState(state, api)
@@ -109,7 +109,7 @@ function controlAttrs(
   // A label reference wins over a label, so the control's own `aria-label`
   // keeps the field's label off it. A button's own text says what it does,
   // like "Browse files", so it follows the label.
-  const named = props.named
+  const named = props.label?.trim()
     ? []
     : state.namedByContent && labels.length
       ? [...labels, id]
@@ -166,7 +166,7 @@ function bindFoundControl(
       {
         id: control.id,
         describedBy,
-        named: control.hasAttribute("aria-label"),
+        label: control.getAttribute("aria-label") ?? undefined,
       },
       fieldControlId(api.id)
     )

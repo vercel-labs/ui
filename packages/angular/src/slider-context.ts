@@ -27,7 +27,7 @@ class SliderThumbInput {
     const field = useFieldControl(() => ({
       id: field?.controlId(),
       describedBy: thumb.named()["aria-describedby"],
-      named: thumb.named()["aria-label"] != null,
+      label: thumb.named()["aria-label"],
     }))
     bindAttributes(
       el,

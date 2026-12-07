@@ -31,7 +31,7 @@ The button that opens the list: a combobox named by the label. Typing on it sele
   const control = useFieldControl()?.control(
     () => rest.id as string | undefined,
     () => rest["aria-describedby"],
-    () => rest["aria-label"] != null
+    () => rest["aria-label"]
   )
 </script>
 

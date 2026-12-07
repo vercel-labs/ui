@@ -56,3 +56,15 @@ test("a control in a field is named by the label passed to it over the field's l
   )
   expect(attribute(html, "<input", "aria-labelledby")).toBeUndefined()
 })
+
+test("a control in a field with a blank label is named by the field's label", () => {
+  const html = renderToString(
+    <Field>
+      <FieldLabel>Email</FieldLabel>
+      <Input aria-label=" " />
+    </Field>
+  )
+  expect(attribute(html, "<input", "aria-labelledby")).toBe(
+    attribute(html, "<label", "id")
+  )
+})

@@ -96,7 +96,7 @@ each checkbox, sits in a field.
   const control = field?.control(
     () => rest.id,
     () => rest["aria-describedby"],
-    () => rest["aria-label"] != null
+    () => rest["aria-label"]
   )
 </script>
 

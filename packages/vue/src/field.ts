@@ -232,7 +232,7 @@ const FieldControl = withElement(
       const control = () => ({
         id: attrs.id as string | undefined,
         describedBy: attrs["aria-describedby"] as string | undefined,
-        named: attrs["aria-label"] != null,
+        label: attrs["aria-label"] as string | undefined,
       })
       return usePart(
         field,

@@ -113,7 +113,7 @@ The root: a group around the picker's parts, and the hidden input the form submi
   const fieldControl = field?.control(
     () => rest.id,
     () => rest["aria-describedby"],
-    () => rest["aria-label"] != null
+    () => rest["aria-label"]
   )
 </script>
 

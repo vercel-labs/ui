@@ -45,7 +45,7 @@ function useFieldControl(own?: { id?: unknown }) {
         () => ({
           id: untrack(() => (own ?? props).id) as string | undefined,
           describedBy: props["aria-describedby"],
-          named: props["aria-label"] != null,
+          label: props["aria-label"],
         }),
         merge(omit(props, "id", "aria-labelledby"), {
           get "aria-labelledby"() {

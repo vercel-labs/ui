@@ -83,7 +83,7 @@ A control that turns a setting on or off, with the hidden native input that take
   const inField = field?.control(
     () => rest.id,
     () => rest["aria-describedby"],
-    () => rest["aria-label"] != null
+    () => rest["aria-label"]
   )
 </script>
 

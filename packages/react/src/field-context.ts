@@ -62,7 +62,7 @@ function useJoinField(field: FieldContextValue | null, own?: { id?: string }) {
         {
           id: (own ?? props).id,
           describedBy: props["aria-describedby"],
-          named: props["aria-label"] != null,
+          label: props["aria-label"],
         },
         {
           ...props,

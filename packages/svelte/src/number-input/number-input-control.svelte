@@ -20,7 +20,7 @@ The text field, which shows the formatted number and takes typing.
   const field = numberInput.field?.control(
     () => props.id,
     () => props["aria-describedby"],
-    () => props["aria-label"] != null
+    () => props["aria-label"]
   )
 </script>
 

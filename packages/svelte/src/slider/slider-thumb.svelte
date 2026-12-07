@@ -34,7 +34,7 @@ A thumb, with the native range input that takes focus inside it. Its
   const control = field?.control(
     () => input.attrs.id,
     () => describedBy,
-    () => label != null
+    () => label
   )
   const named = $derived({
     "aria-label": label,

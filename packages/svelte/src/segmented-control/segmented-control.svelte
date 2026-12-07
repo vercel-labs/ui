@@ -99,7 +99,7 @@ buttons, with an indicator that slides to the checked item.
   const fieldControl = field?.control(
     () => rest.id,
     () => rest["aria-describedby"],
-    () => rest["aria-label"] != null
+    () => rest["aria-label"]
   )
 </script>
 

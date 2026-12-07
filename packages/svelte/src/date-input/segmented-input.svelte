@@ -94,7 +94,7 @@ names, its segments, and the hidden input the value submits with.
   const group = field?.control(
     () => rest.id as string | undefined,
     () => rest["aria-describedby"] as string | undefined,
-    () => rest["aria-label"] != null
+    () => rest["aria-label"] as string | undefined
   )
 </script>
 

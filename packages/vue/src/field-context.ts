@@ -39,7 +39,7 @@ function useFieldControl(own?: Record<string, unknown>) {
         {
           id,
           describedBy: props["aria-describedby"],
-          named: props["aria-label"] != null,
+          label: props["aria-label"],
         },
         {
           ...props,

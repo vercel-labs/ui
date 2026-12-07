@@ -48,7 +48,7 @@ function controlProps() {
   const props = {
     id: read("id"),
     describedBy: read("aria-describedby"),
-    named: read("aria-label") !== undefined,
+    label: read("aria-label"),
   }
   return () => props
 }
@@ -64,7 +64,7 @@ function useFieldControl(
   props: () => {
     id?: string
     describedBy?: string
-    named?: boolean
+    label?: string
   } = controlProps()
 ) {
   const context = inject(FieldContext, { optional: true })

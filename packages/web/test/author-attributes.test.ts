@@ -88,7 +88,7 @@ test("a control in a field is named by the label written on it over the field's 
   await wait()
   const input = document.querySelector("input")!
   expect(input.hasAttribute("aria-labelledby")).toBe(false)
-  input.removeAttribute("aria-label")
+  input.setAttribute("aria-label", "")
   await wait()
   expect(input.getAttribute("aria-labelledby")).toBe(
     document.querySelector("ui-field-label")!.id
