@@ -45,6 +45,7 @@ import {
 } from "../platform/style"
 import {
   activeElement,
+  composedClosest,
   composedContains,
   rendersInside,
   supportsTopLayer,
@@ -401,7 +402,7 @@ function resolveTarget(target: PopupFocusTarget, root: ParentNode) {
 }
 
 function usable(el: HTMLElement) {
-  return el.isConnected && !el.closest("[inert]")
+  return el.isConnected && !composedClosest(el, "[inert]")
 }
 
 // A Range has no direction, so a selection made backwards notes it to keep its caret end.
@@ -1501,14 +1502,19 @@ function createPopupLayer<
           }
         })
       }
-      // Firefox and Safari fire no focusout for a focused element that's removed.
-      const removal = new MutationObserver(() => {
-        if (focused && !focused.isConnected) {
+      // Firefox and Safari fire no focusout for a focused element that's
+      // removed, disabled, hidden or made inert.
+      const lost = new MutationObserver(() => {
+        if (focused && focusLost(focused)) {
           recover(focused)
           focused = undefined
         }
       })
-      const watched = { childList: true, subtree: true }
+      const watched = {
+        childList: true,
+        subtree: true,
+        attributeFilter: ["disabled", "inert", "hidden", "style", "class"],
+      }
       const track = (target: Element) => {
         focused = target
         for (
@@ -1516,10 +1522,10 @@ function createPopupLayer<
           root instanceof ShadowRoot && root !== el.getRootNode();
           root = root.host.getRootNode()
         ) {
-          removal.observe(root, watched)
+          lost.observe(root, watched)
         }
       }
-      removal.observe(el, watched)
+      lost.observe(el, watched)
       // A field can focus as the content mounts, like with React's `autoFocus`.
       const current = activeElement(el.ownerDocument)
       if (current && composedContains(el, current)) {
@@ -1550,7 +1556,7 @@ function createPopupLayer<
           }
         }),
         () => {
-          removal.disconnect()
+          lost.disconnect()
           clearTimeout(recovering)
         }
       )
