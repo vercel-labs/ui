@@ -300,7 +300,7 @@ const probe = definePrimitive({
 })
 const Probe = createParts(probe, { root: "div", item: "span" })
 
-test("every part binds once its element is in the page", async () => {
+test("every part binds once its element is in the page, items before their root", async () => {
   binds.length = 0
   const shown = ref(false)
   mount(() => [
@@ -311,8 +311,8 @@ test("every part binds once its element is in the page", async () => {
         ])
       : null,
   ])
-  expect(binds.toSorted()).toEqual(["item true", "root true"])
+  expect(binds).toEqual(["item true", "root true"])
   shown.value = true
   await nextTick()
-  expect(binds.slice(2).toSorted()).toEqual(["item true", "root true"])
+  expect(binds.slice(2)).toEqual(["item true", "root true"])
 })

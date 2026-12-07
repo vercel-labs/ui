@@ -34,6 +34,25 @@ function useKeptAway() {
 
 type PartRef = (el: HTMLElement | null) => void
 
+let pending: (() => void)[] | null = null
+
+// Vue hands refs over children first, before it inserts the new subtree, so
+// a part binds the first time after Vue's flush, in the order Vue gave.
+function bindAfterFlush(bind: () => void) {
+  if (pending) {
+    pending.push(bind)
+    return
+  }
+  const binds = (pending = [bind])
+  // The id Vue gives its own template refs: before mounted hooks, and within
+  // a flush already running, like a deferred Teleport's.
+  const flush = () => {
+    pending = null
+    binds.forEach((next) => next())
+  }
+  queuePostFlushCb(Object.assign(flush, { id: -1 }))
+}
+
 // A component whose root is a fragment, like a `<slot>`, has an empty text
 // node for its `$el` unless it exposes one. The part's element is then the
 // one in the fragment that got the part's `data-slot`, or the first one.
@@ -130,6 +149,12 @@ function useBindings() {
     const suspense = (owner as { suspense?: SuspenseBoundary | null }).suspense
     // The element this component handed over.
     let mine: HTMLElement | null = null
+    const bindMine = () => {
+      const el = mine
+      if (!isReleased && el && bound.get(ref) === el) {
+        ref(el)
+      }
+    }
     wrapped = (value) => {
       // Components hand refs their instance. Parts need the element.
       const el = elementOf(value)
@@ -161,6 +186,7 @@ function useBindings() {
           previous(null)
         }
       }
+      const isFirst = mine !== el
       mine = el
       bound.set(ref, el)
       if (isReleased) {
@@ -171,12 +197,10 @@ function useBindings() {
       // the effects Vue holds back until the branch shows.
       if (suspense?.pendingBranch) {
         suspense.effects.push(() => bound.get(ref) === el && ref(el))
-      } else if (el.isConnected) {
-        ref(el)
+      } else if (isFirst) {
+        bindAfterFlush(bindMine)
       } else {
-        // Vue calls refs before it inserts the new subtree, so a part below
-        // its first element binds once Vue's flush has put it in the page.
-        queuePostFlushCb(() => !isReleased && bound.get(ref) === el && ref(el))
+        ref(el)
       }
     }
     own.set(ref, wrapped)
