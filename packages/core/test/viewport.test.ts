@@ -557,6 +557,55 @@ describe("the keyboard on a window", () => {
     expect(composer.hasAttribute("data-keyboard")).toBe(false)
   })
 
+  test("a Dialog and bindViewport keep the mark together while the keyboard closes after a blur", () => {
+    const { move } = phone(800)
+    const dialog = document.createElement("div")
+    const composer = document.createElement("div")
+    cleanups.push(trackKeyboard(dialog), bindViewport(composer))
+    const field = type()
+    move({ height: 500 })
+    field.blur()
+    expect(dialog.hasAttribute("data-keyboard")).toBe(true)
+    expect(composer.hasAttribute("data-keyboard")).toBe(true)
+    move({ height: 800 })
+    expect(dialog.hasAttribute("data-keyboard")).toBe(false)
+    expect(composer.hasAttribute("data-keyboard")).toBe(false)
+  })
+
+  test("a touch laptop's window made shorter while a field has focus opens no keyboard", () => {
+    Object.defineProperty(window, "matchMedia", {
+      value: (query: string) => ({ media: query, matches: true }),
+      configurable: true,
+    })
+    const outer = Object.getOwnPropertyDescriptor(window, "outerHeight")
+    Object.defineProperty(window, "outerHeight", {
+      value: 900,
+      configurable: true,
+    })
+    cleanups.push(() => {
+      delete (window as { matchMedia?: unknown }).matchMedia
+      delete (window as { outerHeight?: unknown }).outerHeight
+      if (outer) {
+        Object.defineProperty(window, "outerHeight", outer)
+      }
+    })
+    const { move } = phone(800)
+    const dialog = document.createElement("div")
+    const onChange = vi.fn()
+    cleanups.push(
+      trackKeyboard(dialog),
+      bindViewport(document.createElement("div"), { onChange })
+    )
+    type()
+    Object.defineProperty(window, "outerHeight", {
+      value: 600,
+      configurable: true,
+    })
+    move({ height: 500, layoutHeight: 500 })
+    expect(dialog.hasAttribute("data-keyboard")).toBe(false)
+    expect(onChange.mock.lastCall?.[0]).toMatchObject({ keyboard: 0 })
+  })
+
   test("a desktop window made shorter while a field has focus opens no keyboard", () => {
     Object.defineProperty(window, "matchMedia", {
       value: (query: string) => ({ media: query, matches: false }),

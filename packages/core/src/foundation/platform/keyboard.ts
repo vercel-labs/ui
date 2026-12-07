@@ -45,10 +45,16 @@ function keyboardHeight(view: Window) {
   // Without a touch screen there's no on-screen keyboard, and a window made
   // shorter only looks like one.
   const touch = view.matchMedia?.("(any-pointer: coarse)")
+  let outer = view.outerHeight
   return (size: ViewportSize, event?: Event) => {
     const now = {
       width: size.width * size.scale,
       height: size.height * size.scale,
+    }
+    // The window itself resized, like a touch laptop's: the page without a keyboard.
+    if (view.outerHeight !== outer) {
+      outer = view.outerHeight
+      before = now
     }
     // Focus going from one field to the next keeps the keyboard open.
     const moving =
@@ -72,6 +78,12 @@ function keyboardHeight(view: Window) {
 }
 
 const pageZoom = new WeakMap<Window, number>()
+
+// Whether the on-screen keyboard is open: it covers part of the layout
+// viewport, or a field has it open, like after iOS pans the page.
+function isKeyboardOpen(view: Window, size: ViewportSize, keyboard: number) {
+  return keyboard > 0 || keyboardInset(view, size, 0) > 0
+}
 
 // How much of the layout viewport's bottom the keyboard covers: what lies
 // below what's on screen, up to a measured keyboard. Unmeasured, a pinch-zoomed
@@ -121,9 +133,7 @@ function trackKeyboard(
       "--visual-viewport-top",
       `${Math.round(size.offsetTop)}px`
     )
-    // iOS pans the page to a field focused from code, so the keyboard covers
-    // none of the layout viewport while it's open.
-    el.toggleAttribute("data-keyboard", inset > 0 || height > 0)
+    el.toggleAttribute("data-keyboard", isKeyboardOpen(view, size, height))
     if (changed) {
       onChange?.after()
     }
@@ -312,6 +322,7 @@ function measureViewportEarly(view: Window | null | undefined) {
 
 export {
   followKeyboard,
+  isKeyboardOpen,
   keyboardInset,
   measureViewportEarly,
   trackKeyboard,

@@ -2,7 +2,7 @@
 // layout viewport's bottom, the visual viewport iOS pans to keep a field in
 // view, and the safe areas around a notch or home indicator.
 
-import { followKeyboard, keyboardInset } from "./keyboard"
+import { followKeyboard, isKeyboardOpen, keyboardInset } from "./keyboard"
 
 /**
  * What `bindViewport` reports, in CSS pixels.
@@ -57,7 +57,8 @@ function safeAreaOf(view: Window, probe: HTMLElement) {
 /**
  * Follows the viewport on `el`: `--keyboard-inset`, `--visual-viewport-width`,
  * `--visual-viewport-height` and `--visual-viewport-top`, plus `data-keyboard`
- * while the keyboard covers part of the page. `onChange` hears every change,
+ * while the on-screen keyboard is open, as on a Dialog or a Drawer: it covers
+ * part of the page, or a field has it open. `onChange` hears every change,
  * and once at the start. Returns a cleanup that removes what it wrote.
  * @experimental
  */
@@ -98,7 +99,7 @@ function bindViewport(
     write("--visual-viewport-width", viewport.width)
     write("--visual-viewport-height", viewport.height)
     write("--visual-viewport-top", viewport.offsetTop)
-    el.toggleAttribute("data-keyboard", keyboard > 0)
+    el.toggleAttribute("data-keyboard", isKeyboardOpen(view, size, keyboard))
     const key = JSON.stringify(viewport)
     if (key === last) {
       return
