@@ -41,7 +41,8 @@ function createAlertDialogController<Payload = unknown, Result = string>() {
  * `AlertDialog`, pass it `confirm.controller` and give the Close part that
  * agrees `value="confirm"`. Without one, the overlay host renders an alert
  * dialog from the options, one question at a time. Any other close, like
- * Cancel or Escape, resolves `false`.
+ * Cancel or Escape, resolves `false`, and so does an abort of the `signal`
+ * passed as `confirm(payload, { signal })`.
  * @stable
  */
 function createConfirm<Payload = ConfirmOptions>({
@@ -60,7 +61,7 @@ function createConfirm<Payload = ConfirmOptions>({
   let hosted = false
   const own = () => isControllerAttached(controller) && !hosted
 
-  const ask = (payload?: Payload) =>
+  const ask = (payload: Payload | undefined, signal?: AbortSignal) =>
     new Promise<boolean>((resolve) => {
       let opened = false
       const id = overlays.mount("confirm", {
@@ -73,7 +74,7 @@ function createConfirm<Payload = ConfirmOptions>({
           }
           opened = true
           controller
-            .open({ payload })
+            .open({ payload, signal })
             .then(({ returnValue }) => resolve(returnValue === "confirm"))
         },
         done: () => {
@@ -87,29 +88,68 @@ function createConfirm<Payload = ConfirmOptions>({
         },
       } satisfies ConfirmEntry<Payload>)
       hosted = true
+      signal?.addEventListener(
+        "abort",
+        () => {
+          if (!opened) {
+            hosted = false
+            overlays.unmount(id)
+            resolve(false)
+          }
+        },
+        { once: true }
+      )
     })
 
-  const answer = (payload?: Payload) =>
-    own()
+  const answer = (payload: Payload | undefined, signal?: AbortSignal) => {
+    if (signal?.aborted) {
+      return Promise.resolve(false)
+    }
+    return own()
       ? controller
-          .open({ payload })
+          .open({ payload, signal })
           .then(({ returnValue }) => returnValue === "confirm")
-      : ask(payload)
+      : ask(payload, signal)
+  }
 
-  const confirm = (payload?: Payload) => {
+  const withdrawable = (asked: Promise<boolean>, signal: AbortSignal) =>
+    new Promise<boolean>((resolve) => {
+      if (signal.aborted) {
+        resolve(false)
+        return
+      }
+      const withdraw = () => resolve(false)
+      signal.addEventListener("abort", withdraw, { once: true })
+      asked.then((answered) => {
+        signal.removeEventListener("abort", withdraw)
+        resolve(answered)
+      })
+    })
+
+  const confirm = (
+    payload?: Payload,
+    {
+      signal,
+    }: {
+      /** Withdraws the question when it aborts: an open dialog closes, a waiting one never opens, and it resolves `false`. */
+      signal?: AbortSignal
+    } = {}
+  ) => {
     // Your idle alert dialog opens at once, in the press that asked.
     const asked =
       !unanswered && own()
-        ? answer(payload)
-        : previous.then(() => answer(payload))
+        ? answer(payload, signal)
+        : previous.then(() => answer(payload, signal))
     unanswered++
     asked.then(() => unanswered--)
     previous = asked
-    return asked
+    return signal ? withdrawable(asked, signal) : asked
   }
   return Object.assign(confirm, {
     /** The alert dialog's controller. Pass it as the `controller` option of your own alert dialog. */
     controller,
+    /** Whether anything will show a question: your alert dialog with `controller`, or a mounted overlay host. */
+    canAsk: () => isControllerAttached(controller) || overlays.hasHost(),
   })
 }
 

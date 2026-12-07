@@ -1,10 +1,12 @@
 import { describe, expect, test } from "vitest"
 import {
   alertDialog,
+  type ConfirmEntry,
   createConfirm,
 } from "../src/components/dialog/alert-dialog"
 import { attachController } from "../src/foundation/kernel/controller"
 import { press } from "../src/foundation/kernel/part"
+import { createOverlays } from "../src/page/overlays/overlays"
 
 describe("confirm with your own alert dialog", () => {
   function setup() {
@@ -42,5 +44,89 @@ describe("confirm with your own alert dialog", () => {
     })
     press(instance.part("close"))?.()
     expect(await second).toBe(false)
+  })
+})
+
+describe("confirm with a signal", () => {
+  function setup() {
+    const confirm = createConfirm<{ name: string }>()
+    const instance = alertDialog({ id: "a", controller: confirm.controller })
+    attachController(confirm.controller, instance.api)
+    return { confirm, instance }
+  }
+
+  test("an abort closes the open question and resolves false", async () => {
+    const { confirm, instance } = setup()
+    const stop = new AbortController()
+    const answer = confirm({ name: "Acme" }, { signal: stop.signal })
+    expect(instance.get().open).toBe(true)
+    stop.abort()
+    expect(await answer).toBe(false)
+    expect(instance.get().open).toBe(false)
+  })
+
+  test("a waiting question that aborts resolves false at once, and the next one is asked", async () => {
+    const { confirm, instance } = setup()
+    const first = confirm({ name: "Acme" })
+    const stop = new AbortController()
+    const second = confirm({ name: "Globex" }, { signal: stop.signal })
+    const third = confirm({ name: "Initech" })
+    stop.abort()
+    expect(await second).toBe(false)
+    press(instance.part("close"))?.()
+    expect(await first).toBe(false)
+    await expect.poll(() => instance.get().open).toBe(true)
+    expect(instance.get()).toMatchObject({ payload: { name: "Initech" } })
+    press(instance.part("close", { value: "confirm" }))?.()
+    expect(await third).toBe(true)
+  })
+
+  test("an already aborted signal never asks", async () => {
+    const { confirm, instance } = setup()
+    expect(
+      await confirm({ name: "Acme" }, { signal: AbortSignal.abort() })
+    ).toBe(false)
+    expect(instance.get().open).toBe(false)
+  })
+
+  test("with no host, an abort takes the question off the overlays and resolves false", async () => {
+    const overlays = createOverlays()
+    const confirm = createConfirm({ overlays })
+    const stop = new AbortController()
+    const answer = confirm({ title: "Delete it?" }, { signal: stop.signal })
+    await expect.poll(() => overlays.entries()).toHaveLength(1)
+    stop.abort()
+    expect(await answer).toBe(false)
+    expect(overlays.entries()).toHaveLength(0)
+  })
+  test("an abort closes the question a host opened", async () => {
+    const overlays = createOverlays()
+    const confirm = createConfirm({ overlays })
+    overlays.attachHost()
+    const stop = new AbortController()
+    const answer = confirm({ title: "Delete it?" }, { signal: stop.signal })
+    await expect.poll(() => overlays.entries()).toHaveLength(1)
+    const entry = overlays.entries()[0].data as ConfirmEntry
+    const instance = alertDialog({ id: "a", controller: entry.controller })
+    attachController(entry.controller, instance.api)
+    entry.open()
+    expect(instance.get().open).toBe(true)
+    stop.abort()
+    expect(await answer).toBe(false)
+    expect(instance.get().open).toBe(false)
+  })
+})
+
+describe("confirm.canAsk", () => {
+  test("is false until an alert dialog takes the controller or a host mounts", () => {
+    const overlays = createOverlays()
+    const confirm = createConfirm({ overlays })
+    expect(confirm.canAsk()).toBe(false)
+    const release = overlays.attachHost()
+    expect(confirm.canAsk()).toBe(true)
+    release()
+    const instance = alertDialog({ id: "a", controller: confirm.controller })
+    attachController(confirm.controller, instance.api)
+    expect(confirm.canAsk()).toBe(true)
   })
 })
