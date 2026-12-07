@@ -47,7 +47,7 @@ const rating = definePrimitive({
   slots: (slot) => ({
     root: slot({
       role: "radiogroup",
-      keys: { none: "Each star handles its own keys." },
+      keys: { none: "The group itself never handles keys." },
     }),
   }),
 })
@@ -88,7 +88,7 @@ star: slot<{ value: string }>({
 ```
 
 - `props` gives each star a `value`, such as `"3"`. That becomes its key. We use `Number(key)` to pass it to `rate` as a number. [Option Kinds](./kernel/define-a-primitive#option-kinds) lists the kinds a prop can take.
-- `role` goes on the slot, never in `attrs`, and core writes it. The root and stars form a radio group: one choice from several. A role asks the slot what it needs: a star says how it takes focus, here as a native button, and the root says its stars handle the keys.
+- `role` goes on the slot, never in `attrs`, and core writes it. The root and stars form a radio group: one choice from several. A role asks the slot what it needs: a star says how it takes focus, here as a native button, and the root says it never handles keys itself.
 - `aria-checked` marks the selected star.
 - `data-filled` marks every star up to the selection, so choosing three can fill the first three stars.
 
@@ -519,7 +519,7 @@ const rating = definePrimitive({
   slots: (slot) => ({
     root: slot({
       role: "radiogroup",
-      keys: { none: "Each star handles its own keys." },
+      keys: { none: "The group itself never handles keys." },
     }),
     star: slot<{ value: string }>({
       role: "radio",
