@@ -53,12 +53,11 @@ function pastedFiles(event: ClipboardEvent) {
 // a file manager carries no HTML, and a copied image no text.
 function pastesText(event: ClipboardEvent) {
   const data = event.clipboardData
-  return (
-    !!data &&
-    isField(event.target) &&
-    data.types.includes("text/html") &&
-    !!data.getData("text/plain").trim()
-  )
+  // A clipboard built by a script may hold only files.
+  if (!isField(event.target) || typeof data?.getData !== "function") {
+    return false
+  }
+  return !!data.getData("text/html") && !!data.getData("text/plain").trim()
 }
 
 const systemFiles = new Set([".DS_Store", "Thumbs.db", "desktop.ini"])
