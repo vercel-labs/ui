@@ -1,5 +1,6 @@
 // Attributes core writes to a bound element itself, so a change to them
 // re-renders nothing: a slot's `live` attributes, and its `direct` ones.
+import { stateSets } from "./attrs"
 import {
   attrs,
   authorOwned,
@@ -197,10 +198,25 @@ function writeChannel(
   writeAgain(el, attrs, channel, release, channels)
 }
 
+// After its first write, a channel removes only the states it wrote itself.
+function dropOtherStates(el: HTMLElement, attrs: Attrs) {
+  for (const names of stateSets) {
+    if (!names.some((name) => attrs[name] !== undefined)) {
+      continue
+    }
+    for (const name of names) {
+      if (attrs[name] === undefined) {
+        el.removeAttribute(name)
+      }
+    }
+  }
+}
+
 // No channel has written to the element yet, so there's nothing to remove
 // or compare against, only an author's values to keep. Most writes are first
 // writes, as parts mount.
 function writeFirst(el: HTMLElement, attrs: Attrs, channel: string) {
+  dropOtherStates(el, attrs)
   const written = new Map<string, string>()
   if (attrs.style !== undefined) {
     for (const [property, value] of styleDeclarations(attrs.style)) {
@@ -267,6 +283,9 @@ function writeAgain(
   }
   if (!channels) {
     applied.set(el, (channels = {}))
+  }
+  if (!previous) {
+    dropOtherStates(el, attrs)
   }
   const written = new Map<string, string>()
   const styles =

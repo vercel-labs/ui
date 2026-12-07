@@ -2,6 +2,7 @@
 // The first write to an element takes a shorter path. It keeps what the
 // element's author gave it, and remembers what it wrote for the writes after.
 import { expect, test } from "vitest"
+import { checkedAttrs, openAttrs } from "../src/foundation/kernel/attrs"
 import { applyAttrs, releaseAttrs } from "../src/foundation/kernel/live"
 
 const element = (html: string) => {
@@ -48,4 +49,14 @@ test("letting go after a first write puts back the author's value it wrote over"
   expect(el.getAttribute("title")).toBe("Author")
   expect(el.getAttribute("tabindex")).toBe("0")
   expect(el.hasAttribute("role")).toBe(false)
+})
+
+test("a first write takes off the opposite of a state it writes, like server HTML's data-checked on an item that starts unchecked", () => {
+  const item = element(`<div data-checked="" data-open=""></div>`)
+  applyAttrs(item, { ...checkedAttrs(false), ...openAttrs(false) })
+  expect(item.outerHTML).toBe(`<div data-unchecked="" data-closed=""></div>`)
+  const shared = element(`<div data-unchecked=""></div>`)
+  applyAttrs(shared, { role: "radio" }, "other")
+  applyAttrs(shared, checkedAttrs(true))
+  expect(shared.outerHTML).toBe(`<div role="radio" data-checked=""></div>`)
 })
