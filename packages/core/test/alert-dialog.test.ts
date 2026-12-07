@@ -81,6 +81,27 @@ describe("confirm with a signal", () => {
     expect(await third).toBe(true)
   })
 
+  test("an abort after the answer leaves the answer and the next question alone", async () => {
+    const { confirm, instance } = setup()
+    const stop = new AbortController()
+    const first = confirm({ name: "Acme" }, { signal: stop.signal })
+    press(instance.part("close", { value: "confirm" }))?.()
+    expect(await first).toBe(true)
+    const second = confirm({ name: "Globex" })
+    expect(instance.get()).toMatchObject({
+      open: true,
+      payload: { name: "Globex" },
+    })
+    stop.abort()
+    expect(await first).toBe(true)
+    expect(instance.get()).toMatchObject({
+      open: true,
+      payload: { name: "Globex" },
+    })
+    press(instance.part("close"))?.()
+    expect(await second).toBe(false)
+  })
+
   test("an already aborted signal never asks", async () => {
     const { confirm, instance } = setup()
     expect(
