@@ -32,8 +32,22 @@ test.each(["--ui-input", "--ui-ring", "--ui-ring-border"])(
   }
 )
 
-test("a highlighted item has an outline in the ring color, since its fill stays faint", () => {
+test("a highlighted item's outline reaches 3:1 on the item's own fill", () => {
+  const ring = luminance("--ui-ring")
+  const fill = luminance("--ui-muted")
+  expect(contrast(ring.light, fill.light)).toBeGreaterThanOrEqual(3)
+  expect(contrast(ring.dark, fill.dark)).toBeGreaterThanOrEqual(3)
   expect(css).toMatch(
-    /&\[data-highlighted\]:not\(\[data-open\]\) \{\s*outline: 2px solid var\(--ui-ring\);/
+    /&\[data-highlighted\]:not\(\[data-open\], :focus, \[data-modality="pointer"\] \*\) \{\s*outline: 2px solid var\(--ui-ring\);/
   )
+})
+
+test("every option that can be highlighted is styled as an item", () => {
+  for (const slot of [
+    "select-select-all",
+    "combobox-select-all",
+    "combobox-create",
+  ]) {
+    expect(css).toContain(`[data-slot="${slot}"],`)
+  }
 })

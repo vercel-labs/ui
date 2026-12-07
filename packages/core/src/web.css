@@ -1012,7 +1012,10 @@
     [data-slot="menu-checkbox-item"],
     [data-slot="menu-radio-item"],
     [data-slot="select-item"],
+    [data-slot="select-select-all"],
     [data-slot="combobox-item"],
+    [data-slot="combobox-select-all"],
+    [data-slot="combobox-create"],
     [data-slot="autocomplete-item"],
     [data-slot="command-item"],
     [data-slot="listbox-item"],
@@ -1033,8 +1036,9 @@
       background: var(--ui-muted);
     }
 
-    /* The fill alone is too faint to show the current item. An open submenu's trigger stays highlighted, so it goes without. */
-    &[data-highlighted]:not([data-open]) {
+    /* The fill alone is too faint, so keyboard use outlines the item. An open submenu's trigger keeps its fill while focus is inside. */
+    &:focus-visible,
+    &[data-highlighted]:not([data-open], :focus, [data-modality="pointer"] *) {
       outline: 2px solid var(--ui-ring);
       outline-offset: -2px;
     }
@@ -1240,6 +1244,10 @@
 
     &:is(:hover, [data-open], [data-current]) {
       background: var(--ui-muted);
+    }
+
+    &[data-current] {
+      box-shadow: inset 0 -2px var(--ui-ring);
     }
   }
 
@@ -2426,6 +2434,9 @@
     &[data-range-middle] {
       border-radius: 0;
       background: var(--ui-muted);
+      box-shadow:
+        inset 0 2px var(--ui-ring),
+        inset 0 -2px var(--ui-ring);
     }
 
     &:is(
@@ -3432,7 +3443,10 @@
       [data-slot="menu-checkbox-item"],
       [data-slot="menu-radio-item"],
       [data-slot="select-item"],
+      [data-slot="select-select-all"],
       [data-slot="combobox-item"],
+      [data-slot="combobox-select-all"],
+      [data-slot="combobox-create"],
       [data-slot="autocomplete-item"],
       [data-slot="command-item"],
       [data-slot="listbox-item"],
