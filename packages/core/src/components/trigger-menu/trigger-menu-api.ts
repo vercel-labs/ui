@@ -3,7 +3,6 @@
 // match and its levels live in trigger-menu-levels.ts, and choosing in
 // trigger-menu-select.ts.
 import { isComposing } from "../../foundation/kernel/events"
-import { modalityOf, trackModality } from "../../foundation/kernel/modality"
 import {
   createAsyncOptions,
   type AsyncOptionsStatus,
@@ -165,7 +164,6 @@ function triggerMenuApiBody(
   let kept = false
   let connected: { editor: TextEditorAdapter; cleanup: () => void } | undefined
   let mountsQueued = false
-  let openedBy: PopupOpener = "keyboard"
   // The query a loader is loading for, so results for anything else never land.
   let requested: string | null = null
   // The level shown last, to tell a new level from a new query.
@@ -275,14 +273,6 @@ function triggerMenuApiBody(
           store.set({ highlighted: null, navigated: false })
         }
       },
-      onShow() {
-        const el = element("content")
-        if (el) {
-          return trackModality(el, modalityOf(openedBy), () => [
-            editor()?.element,
-          ])
-        }
-      },
     }),
   }).internal
   context.onDestroy(() => loader.cancel())
@@ -296,7 +286,6 @@ function triggerMenuApiBody(
     by: PopupOpener = "keyboard"
   ) {
     if (!store.get().open) {
-      openedBy = by
       moved = control.attempt({ reason, event, by }).opened
     }
   }

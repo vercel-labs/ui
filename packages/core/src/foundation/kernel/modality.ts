@@ -244,19 +244,17 @@ function moveFocus(el: HTMLElement) {
   }
 }
 
-// The modality a popup starts in, from how it opened. Anything but a pointer,
-// like a key or a screen reader's virtual click, counts as the keyboard.
+// The modality a popup starts in, from how it opened or an input source.
+// Anything but a pointer, like a key or a screen reader's virtual click,
+// counts as the keyboard.
 const modalityOf = (opener: string) =>
-  opener === "pointer" || opener === "touch" || opener === "hover"
+  /^(pointer|touch|hover|mouse|pen)$/.test(opener)
     ? ("pointer" as const)
     : ("keyboard" as const)
 
-// Writes data-modality, "keyboard" or "pointer", on a popup for how the user
-// works in it now, so highlighted items can be styled by it. Virtual focus
-// never matches :focus-visible, so this is the hook. It starts from how the
-// popup opened, then follows key presses on the popup or `keys` (like a
-// combobox input that keeps focus), and pointer presses or moves of more than
-// 2px on the popup. Returns a cleanup.
+// Virtual focus never matches :focus-visible, so data-modality is the hook.
+// `keys`, like a combobox's input, is read at each press, so a trigger that
+// took the popup over counts. A move counts past 2px.
 function trackModality(
   el: HTMLElement,
   initial: "keyboard" | "pointer",
@@ -279,7 +277,10 @@ function trackModality(
     ) {
       return
     }
-    write("keyboard")
+    const path = event.composedPath()
+    if (path.includes(el) || keys().some((key) => key && path.includes(key))) {
+      write("keyboard")
+    }
   }
   const onDown = () => write("pointer")
   const onMove = (event: PointerEvent) => {
@@ -290,19 +291,12 @@ function trackModality(
       write("pointer")
     }
   }
-  const targets = [
-    el,
-    ...keys().filter((target): target is HTMLElement => !!target),
-  ]
-  for (const target of targets) {
-    target.addEventListener("keydown", onKey, true)
-  }
+  const doc = el.ownerDocument
+  doc.addEventListener("keydown", onKey, true)
   el.addEventListener("pointerdown", onDown, true)
   el.addEventListener("pointermove", onMove, true)
   return () => {
-    for (const target of targets) {
-      target.removeEventListener("keydown", onKey, true)
-    }
+    doc.removeEventListener("keydown", onKey, true)
     el.removeEventListener("pointerdown", onDown, true)
     el.removeEventListener("pointermove", onMove, true)
     el.removeAttribute("data-modality")
@@ -313,7 +307,7 @@ function trackModality(
 // user works now, and again each time focus comes in from outside, like a Tab.
 function trackInlineModality(el: HTMLElement) {
   install()
-  const now = () => (modality === "keyboard" ? "keyboard" : "pointer")
+  const now = () => modalityOf(currentSource())
   let stop = trackModality(el, now())
   const onFocus = (event: FocusEvent) => {
     if (!el.contains(event.relatedTarget as Node | null)) {

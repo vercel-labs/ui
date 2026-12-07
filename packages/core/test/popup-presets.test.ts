@@ -152,6 +152,37 @@ describe.each([
   })
 })
 
+describe("modality", () => {
+  test("is written only with the preset's `modality`", async () => {
+    const view = open(popoverPreset)
+    await settle()
+    expect(view.part("content")!.hasAttribute("data-modality")).toBe(false)
+  })
+
+  test("follows keys on the trigger that took the popup over", async () => {
+    const view = mount(
+      popupOn({ ...popoverPreset, modality: true }),
+      {},
+      `<div><trigger>A</trigger><trigger>B</trigger><content><button>Save</button></content></div>`
+    )
+    mounts.push(view)
+    const [first, second] = view.root.querySelectorAll<HTMLElement>(
+      '[data-slot="own-trigger"]'
+    )
+    await view.click(first!)
+    await settle()
+    const content = view.part("content")!
+    expect(content.getAttribute("data-modality")).toBe("pointer")
+    await view.click(second!)
+    await settle()
+    expect(view.state.open).toBe(true)
+    second!.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "F2", bubbles: true })
+    )
+    expect(content.getAttribute("data-modality")).toBe("keyboard")
+  })
+})
+
 describe("dialogPreset", () => {
   test("names and marks an untitled dialog the way Dialog does", async () => {
     // One at a time: an open modal dialog makes the other's trigger inert.

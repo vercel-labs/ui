@@ -6,7 +6,7 @@ import { command } from "../src/components/command/command"
 import { listbox } from "../src/components/listbox/listbox-root"
 import { menu } from "../src/components/menu/menu"
 import { triggerMenu } from "../src/components/trigger-menu/trigger-menu"
-import { modalityOf } from "../src/foundation/kernel/modality"
+import { modalityOf, sourceOf } from "../src/foundation/kernel/modality"
 import { bind } from "../src/foundation/kernel/part"
 import { mount } from "../src/testing/mount"
 import { fakeEditor } from "./fake-editor"
@@ -33,6 +33,24 @@ async function rest(el: Element) {
     )
   }
   await tick()
+}
+
+// A press on the page before the list mounts, so it starts in pointer
+// modality and only the focus coming in can make it keyboard. A press with no
+// size and no pressure is a screen reader's.
+function pressPage({ virtual = false } = {}) {
+  sourceOf()
+  const size = virtual ? 0 : 1
+  document.body.dispatchEvent(
+    new PointerEvent("pointerdown", {
+      bubbles: true,
+      pointerType: "mouse",
+      width: size,
+      height: size,
+      pressure: virtual ? 0 : 0.5,
+    })
+  )
+  expect(sourceOf()).toBe(virtual ? "virtual" : "mouse")
 }
 
 test("a menu opened from the keyboard is keyboard until the pointer moves on it", async () => {
@@ -78,18 +96,23 @@ test("ArrowRight into a submenu the pointer opened makes it keyboard", async () 
   expect(content.getAttribute("data-modality")).toBe("keyboard")
 })
 
-test("a submenu opened by hover starts in pointer modality", () => {
+test("a hover, a mouse or a pen is pointer, and a screen reader's press is keyboard", () => {
   expect(modalityOf("hover")).toBe("pointer")
+  expect(modalityOf("mouse")).toBe("pointer")
+  expect(modalityOf("pen")).toBe("pointer")
   expect(modalityOf("keyboard")).toBe("keyboard")
+  expect(modalityOf("virtual")).toBe("keyboard")
 })
 
 test("a command follows the keyboard in its search field and the pointer on its list", async () => {
+  pressPage()
   const view = mount(
     command,
     {},
     `<root><input aria-label="Search commands"><list><item value="calendar">Calendar</item><item value="emoji">Emoji</item></list></root>`
   )
   cleanups.push(view.unmount)
+  expect(view.root.getAttribute("data-modality")).toBe("pointer")
   await view.keys("Tab")
   expect(document.activeElement).toBe(view.part("input"))
   expect(view.root.getAttribute("data-modality")).toBe("keyboard")
@@ -100,12 +123,14 @@ test("a command follows the keyboard in its search field and the pointer on its 
 })
 
 test("a virtual focus listbox is keyboard when tabbed into and pointer when pressed into", async () => {
+  pressPage()
   const view = mount(
     listbox,
     { virtualFocus: true },
     `<root aria-label="Letter"><item value="a">A</item><item value="b">B</item></root>`
   )
   cleanups.push(view.unmount)
+  expect(view.root.getAttribute("data-modality")).toBe("pointer")
   await view.keys("Tab")
   expect(document.activeElement).toBe(view.root)
   expect(view.root.getAttribute("data-modality")).toBe("keyboard")
@@ -116,6 +141,20 @@ test("a virtual focus listbox is keyboard when tabbed into and pointer when pres
   view.root.blur()
   await view.click(view.part("item", "a")!)
   expect(view.root.getAttribute("data-modality")).toBe("pointer")
+})
+
+test("a listbox focused after a screen reader's press is keyboard", async () => {
+  pressPage()
+  const view = mount(
+    listbox,
+    { virtualFocus: true },
+    `<root aria-label="Letter"><item value="a">A</item></root>`
+  )
+  cleanups.push(view.unmount)
+  expect(view.root.getAttribute("data-modality")).toBe("pointer")
+  pressPage({ virtual: true })
+  view.root.focus()
+  expect(view.root.getAttribute("data-modality")).toBe("keyboard")
 })
 
 test("a trigger menu follows keys in its editor and the pointer on its list", async () => {
