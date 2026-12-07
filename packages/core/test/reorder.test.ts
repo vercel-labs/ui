@@ -561,6 +561,40 @@ describe("createReorder with the keyboard", () => {
     }
   })
 
+  test("a pickup during two drops' saves keeps the order on screen when the first drop's value arrives", async () => {
+    const onValueChange = vi.fn()
+    const { instance, els, press } = render({
+      value: ["a", "b", "c", "d"],
+      onValueChange,
+    })
+    const { reorder } = instance.api
+    await tick()
+    vi.useFakeTimers()
+    try {
+      els.get("a")!.focus()
+      press(" ")
+      press("ArrowDown")
+      press(" ")
+      await vi.advanceTimersByTimeAsync(100)
+      els.get("c")!.focus()
+      press(" ")
+      press("ArrowUp")
+      press(" ")
+      await vi.advanceTimersByTimeAsync(100)
+      els.get("d")!.focus()
+      press(" ")
+      const [[first]] = onValueChange.mock.calls
+      instance.setOptions({ value: [...first], onValueChange })
+      expect(instance.get().moving?.key).toBe("d")
+      expect(reorder.order(instance.get())).toEqual(["b", "c", "a", "d"])
+      press("ArrowUp")
+      press(" ")
+      expect(onValueChange.mock.calls.at(-1)![0]).toEqual(["b", "c", "d", "a"])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   test("a list destroyed while its dropped draft waits leaves its store alone", async () => {
     const { instance, els, press } = render({
       value: ["a", "b", "c", "d"],

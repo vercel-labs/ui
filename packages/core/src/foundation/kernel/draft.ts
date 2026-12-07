@@ -67,7 +67,10 @@ function createSettle<Draft, Value>({
   let stopWaiting = () => {}
 
   const latest = (now = value()) =>
-    resting && now === stale ? shown(resting) : now
+    resting &&
+    (now === stale || earlier.some((earlierValue) => same(earlierValue, now)))
+      ? shown(resting)
+      : now
 
   function wait(before: Value) {
     stale = before
