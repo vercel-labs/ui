@@ -3,6 +3,7 @@ import {
   ownsEvent,
   registerPopupElement,
 } from "../../foundation/popups/popup-elements"
+import { popupShownAttrs } from "../../foundation/popups/popup"
 import {
   type PortalProps,
   type PositionProps,
@@ -562,10 +563,11 @@ const navigationMenuPrimitive = /* @__PURE__ */ definePrimitive({
       attrs: (state, { id }) => ({
         id: `${id}-viewport`,
         tabindex: "-1",
-        hidden: state.mounted ? undefined : "",
+        ...popupShownAttrs({
+          open: state.value !== null,
+          mounted: state.mounted,
+        }),
         "data-orientation": state.orientation,
-        ...openAttrs(state.value !== null),
-        ...exitAttrs(state.value === null && state.mounted),
       }),
       bind: (el, part) => part.api.internal.bindViewport(el, part),
     }),

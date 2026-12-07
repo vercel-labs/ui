@@ -207,8 +207,9 @@ function writeOpen(el: HTMLElement, open: boolean) {
  * it animates out, then `done`, once every running animation has finished or
  * a timeout from the computed durations has passed. Unmount the element in
  * `done`: after an animation it keeps `data-ending-style` until then, and
- * loses it and `inert` two frames later if it stays mounted. Returns a
- * cleanup that stops it.
+ * loses it and `inert` two frames later if it stays mounted. Keep the part
+ * rendered with its closed state until `done`, so a framework render before
+ * then doesn't bring back its open look. Returns a cleanup that stops it.
  * @stable
  */
 function animateOut(el: HTMLElement, done: () => void) {
