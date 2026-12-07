@@ -127,9 +127,10 @@ function Combobox<T = string, Multiple extends boolean | undefined = false>({
   useControllerEntry(options.controller, combobox)
   learnLabels(combobox.api.internal, children)
   const header = React.useState<HTMLElement | null>(null)
-  // A data combobox renders its list, unless the app placed a ComboboxContent:
-  // in the markup, or inside a component of its own.
-  const found = hasChild(children, ComboboxContent)
+  // A data combobox renders its list, unless the app placed a ComboboxContent
+  // or a ComboboxList: in the markup, or inside a component of its own.
+  const found =
+    hasChild(children, ComboboxContent) || hasChild(children, ComboboxList)
   const [place, own] = usePlacedContent(!!options.items && !found)
   return (
     <HandleScope handle={combobox}>
@@ -246,6 +247,7 @@ function ComboboxList({
   children = listItems,
   ...props
 }: PartProps<"div", ComboboxContentState>) {
+  usePlaceContent()
   return usePart(comboboxPrimitive, "list", {}, { ...props, children })
 }
 
