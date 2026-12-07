@@ -17,7 +17,11 @@ function list() {
       key: "focused",
       reveal,
       move: (event, { from }) =>
-        event.key === "ArrowDown" ? String(Number(from.key) + 1) : undefined,
+        event.key === "ArrowDown"
+          ? String(Number(from.key) + 1)
+          : event.key === "Home"
+            ? from.key
+            : undefined,
     }
   )
   const add = (itemKey: string) => {
@@ -26,8 +30,8 @@ function list() {
     roving.bind(el, { key: itemKey, props: {} })
     return el
   }
-  const press = (el: HTMLElement) =>
-    roving.keydown(new KeyboardEvent("keydown", { key: "ArrowDown" }), el)
+  const press = (el: HTMLElement, key = "ArrowDown") =>
+    roving.keydown(new KeyboardEvent("keydown", { key }), el)
   return { store, roving, reveal, add, press }
 }
 
@@ -77,4 +81,16 @@ test("focus leaving a row for the page while a move waits gives the move up", as
   add("5")
   await later()
   expect(document.activeElement).toBe(document.body)
+})
+
+test("a newer key press that stays on the row gives a waiting move up", async () => {
+  const { store, add, press } = list()
+  const row = add("4")
+  row.focus()
+  press(row)
+  press(row, "Home")
+  add("5")
+  await later()
+  expect(document.activeElement).toBe(row)
+  expect(store.get().focused).toBe("4")
 })

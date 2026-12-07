@@ -172,6 +172,8 @@ function createRovingFocus<State extends object, Props = any>(
   // The item element that has focus, which keeps it until it blurs.
   let holder: HTMLElement | null = null
   let unwatchMove: (() => void) | null = null
+  // Gives up a move still waiting for its item, for a newer one.
+  let cancelMove: (() => void) | null = null
   context.onDestroy(() => unwatchMove?.())
 
   const orientation = () => options.orientation?.() ?? "vertical"
@@ -270,6 +272,7 @@ function createRovingFocus<State extends object, Props = any>(
     const doc = from?.ownerDocument ?? document
     const giveUp = (target: EventTarget | null) => {
       unwatchMove?.()
+      cancelMove = null
       if (pending !== move) {
         return
       }
@@ -299,6 +302,7 @@ function createRovingFocus<State extends object, Props = any>(
       doc.removeEventListener("focusout", focusOut, true)
       unwatchMove = null
     }
+    cancelMove = () => giveUp(null)
   }
 
   // Focuses an item's element, and says whether it took focus: one whose
@@ -507,6 +511,7 @@ function createRovingFocus<State extends object, Props = any>(
           return
         }
         event.preventDefault()
+        cancelMove?.()
         if (next !== from && !focusOn(next.el)) {
           moveTo(next.key, el)
         }
@@ -522,6 +527,7 @@ function createRovingFocus<State extends object, Props = any>(
         return
       }
       event.preventDefault()
+      cancelMove?.()
       const next = list.find((item) => item.key === to)
       // A key no item can take focus for yet, like next month's day, renders before it does.
       if (!next || (next !== from && !focusOn(next.el))) {
@@ -536,6 +542,7 @@ function createRovingFocus<State extends object, Props = any>(
      * isn't rendered or focusable yet takes the stop now and focus once it can.
      */
     focus(itemKey?: string) {
+      cancelMove?.()
       if (itemKey !== undefined) {
         const item = order.list().find(({ part }) => part.key === itemKey)
         if (item && isFocusable(item.part) && focusOn(item.el)) {
