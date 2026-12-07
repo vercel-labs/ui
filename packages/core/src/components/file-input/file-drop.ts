@@ -1,4 +1,5 @@
 import { setRelativePath } from "../../foundation/forms/files"
+import { isField } from "../../foundation/platform/keyboard"
 
 // Drags that started in this document: text, links, images and draggable
 // elements. They can carry "Files" too, like an image in Chromium, but they're
@@ -45,6 +46,18 @@ function pastedFiles(event: ClipboardEvent) {
     .filter((item) => item.kind === "file")
     .map((item) => item.getAsFile())
     .filter((file): file is File => !!file)
+}
+
+// Cells copied from a spreadsheet carry a picture of themselves beside their
+// text and HTML, so a paste into a text field is the text's. A file copied in
+// a file manager carries at most its name as text, and no HTML.
+function pastesText(event: ClipboardEvent) {
+  const types = event.clipboardData?.types ?? []
+  return (
+    isField(event.target) &&
+    types.includes("text/plain") &&
+    types.includes("text/html")
+  )
 }
 
 const systemFiles = new Set([".DS_Store", "Thumbs.db", "desktop.ini"])
@@ -275,5 +288,6 @@ export {
   isClaimed,
   isFileInput,
   pastedFiles,
+  pastesText,
   readEntries,
 }
