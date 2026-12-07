@@ -380,6 +380,18 @@ function attrs(part: Part, props = part.props, state = part.store.get()) {
   if (declared !== undefined) {
     result.role = role as Attrs[string]
   }
+  // A roving group's item keeps the tabindex the group gives it. Any other
+  // part's is a default the author's own replaces.
+  if (own?.tabindex !== undefined) {
+    const focus = definition.focus
+    const roving =
+      rovingSlots.get(part.store)?.has(part.slot) ||
+      (typeof focus === "function" ? focus(state, context!) : focus) ===
+        "roving"
+    if (!roving) {
+      ;(result as Record<symbol, boolean>)[authorsTabindex] = true
+    }
+  }
   if (
     part.el?.localName &&
     isButtonType(result.type) &&
@@ -406,11 +418,34 @@ const authorOwned = new Set([
   "enterkeyhint",
 ])
 
+const authorsTabindex = Symbol("authorsTabindex")
+const rovingSlots = new WeakMap<object, Set<string>>()
+
+/** Makes a slot's parts the items of a roving group, which keep the tabindex the group gives them. */
+function markRoving(store: object, slot: string) {
+  const slots = rovingSlots.get(store)
+  if (slots) {
+    slots.add(slot)
+  } else {
+    rovingSlots.set(store, new Set([slot]))
+  }
+}
+
+/** Whether the author's value for `name` replaces the one in `attrs`. */
+const ownedByAuthor = (name: string, attrs: Attrs) =>
+  authorOwned.has(name) ||
+  (name === "tabindex" &&
+    !!(attrs as Record<symbol, boolean | undefined>)[authorsTabindex])
+
 /** The part's attributes without the ones the author gives, for `given(name)` to say which. */
 function yieldToAuthor(attrs: Attrs, given: (name: string) => boolean) {
   let result: Attrs | undefined
   for (const name in attrs) {
-    if (attrs[name] !== undefined && authorOwned.has(name) && given(name)) {
+    if (
+      attrs[name] !== undefined &&
+      ownedByAuthor(name, attrs) &&
+      given(name)
+    ) {
       ;(result ??= { ...attrs })[name] = undefined
     }
   }
@@ -1164,7 +1199,7 @@ export {
   AsleepPart,
   aliasReferences,
   attrs,
-  authorOwned,
+  ownedByAuthor,
   awake,
   bind,
   commit,
@@ -1179,6 +1214,7 @@ export {
   isAsleep,
   liveAttrs,
   madeLabel,
+  markRoving,
   nextAsleep,
   onProps,
   ordered,
