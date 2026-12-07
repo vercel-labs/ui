@@ -3,6 +3,7 @@ import {
   registerPopupElement,
 } from "../../foundation/popups/popup-elements"
 import { popupShownAttrs } from "../../foundation/popups/popup"
+import { bindPressTrigger } from "../../foundation/popups/popup-slots"
 import {
   type PortalProps,
   type PositionProps,
@@ -459,7 +460,10 @@ const navigationMenuPrimitive = /* @__PURE__ */ definePrimitive({
           context.api.internal.triggerPress(context.key, context.el, event)
         }
       },
-      bind: (el, { api, key }) => api.internal.ensureSurface(key),
+      bind: (el, { api, key }) => {
+        bindPressTrigger(el)
+        return api.internal.ensureSurface(key)
+      },
     }),
 
     content: slot<ContentProps, NavigationMenuContentState>({

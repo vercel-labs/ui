@@ -4,6 +4,7 @@
 import { afterEach, expect, test } from "vitest"
 import { collapsible } from "../src/components/collapsible/collapsible"
 import { popover } from "../src/components/popover/popover"
+import { navigationMenu } from "../src/components/navigation-menu/navigation-menu"
 import { attrs, bind } from "../src/foundation/kernel/part"
 import { definePrimitive } from "../src/foundation/kernel/primitive"
 
@@ -231,4 +232,19 @@ test("a popover trigger leaves a link's Enter to it, and one rendered as a div i
   )
   expect(instance.api.isOpen()).toBe(true)
   instance.destroy()
+})
+
+test("a navigation menu trigger rendered as a div is a button that opens on Enter and Space", () => {
+  const menu = navigationMenu({ id: "nav" })
+  menu.part("item", { value: "products" })
+  const el = document.body.appendChild(document.createElement("div"))
+  el.tabIndex = 0
+  bind(menu.part("trigger", { value: "products" }), el)
+  expect(el.getAttribute("role")).toBe("button")
+  key(el, "keydown", "Enter")
+  expect(menu.api.getValue()).toBe("products")
+  key(el, "keydown", " ")
+  key(el, "keyup", " ")
+  expect(menu.api.getValue()).toBe(null)
+  menu.destroy()
 })
