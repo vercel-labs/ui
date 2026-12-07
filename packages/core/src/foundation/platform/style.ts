@@ -92,12 +92,13 @@ function writeStyle(doc: Document, id: string, css: string) {
     return
   }
   const view = doc.defaultView
-  if (pageNonce(doc) === "" && view && "adoptedStyleSheets" in doc) {
+  const nonce = pageNonce(doc)
+  if (nonce === "" && view && "adoptedStyleSheets" in doc) {
     // A `<style>` written before the tag appeared gives way to the sheet.
     doc.getElementById(id)?.remove()
     adoptStyle(doc, view, id, css)
   } else {
-    appendStyle(doc, id, css)
+    appendStyle(doc, id, css, nonce)
   }
 }
 
@@ -105,8 +106,12 @@ function writeStyle(doc: Document, id: string, css: string) {
 // every popup's bind, doesn't read it back.
 const styleText = new WeakMap<Element, string>()
 
-function appendStyle(doc: Document, id: string, css: string) {
-  const nonce = pageNonce(doc)
+function appendStyle(
+  doc: Document,
+  id: string,
+  css: string,
+  nonce: string | null
+) {
   const existing = doc.getElementById(id) as HTMLStyleElement | null
   // A style written before the tag gave its nonce stays blocked, so one with
   // the nonce replaces it.
