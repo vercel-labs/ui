@@ -1,6 +1,7 @@
 import type { FieldApi, FieldErrorProps } from "./field"
 import type { Validity } from "./field-control"
 import { ownLabel } from "../../foundation/forms/control"
+import { onFieldClosed } from "../../foundation/forms/field-root"
 import { fieldControlId, formInternals } from "../../foundation/forms/form"
 import { madeLabel } from "../../foundation/kernel/part"
 import type { Store } from "../../foundation/kernel/store"
@@ -317,8 +318,10 @@ function bindFoundControl(
     subtree: true,
     attributeFilter: ["role", "data-slot"],
   })
+  const unwatch = onFieldClosed(root, find)
   return () => {
     unsubscribe()
+    unwatch()
     observer?.disconnect()
     described?.disconnect()
   }

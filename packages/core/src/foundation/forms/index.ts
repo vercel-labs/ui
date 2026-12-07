@@ -20,7 +20,7 @@ export {
   pressesInside,
   unfocusableControl,
 } from "./control"
-export { fieldOf, holdRoot } from "./field-root"
+export { closeToFields, fieldOf, holdRoot, onFieldClosed } from "./field-root"
 export {
   associate,
   bindHiddenInput,

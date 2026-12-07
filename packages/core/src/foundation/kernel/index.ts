@@ -10,12 +10,14 @@ export {
 } from "./action"
 export { afterBind } from "./after-bind"
 export { checkedAttrs, idPart, openAttrs } from "./attrs"
+export { isButtonType, takesButtonType } from "./button-type"
 export { flagWhileBound, keyWhileBound, later, settleFlag } from "./bound-keys"
 export { changeFrom, commitFrom, log } from "./change"
 export { createController, isControllerAttached } from "./controller"
 export { deriveFromOptions, deriveState } from "./derive"
 export {
   byAgent,
+  callerSource,
   type ChangeDetails,
   type ChangeOptions,
   type ChangeReason,
@@ -28,6 +30,7 @@ export {
   isDismissal,
   resolveSource,
   type TextChangeDetails,
+  withAgentFor,
   withSource,
 } from "./details"
 export { settleDraft } from "./draft"
