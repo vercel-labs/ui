@@ -128,11 +128,9 @@ let writing: HTMLElement | undefined
  * Writes attributes and removes the ones a previous call wrote but this one
  * doesn't. Attributes it never wrote, like an author's own, stay, and so do
  * an id and an author's name, description or typing hints it didn't write,
- * like a translated `aria-label`. The exception is the other half of an open
- * or checked state it writes, like server HTML's `data-checked` on an item that
- * renders `data-unchecked`, which its first write takes off. `channel` keeps
- * render and live attributes, and two components sharing one element (a
- * tooltip on a popover's trigger), from removing each other's.
+ * like a translated `aria-label`. `channel` keeps render and live attributes, and two
+ * components sharing one element (a tooltip on a popover's trigger), from
+ * removing each other's.
  */
 function applyAttrs(el: HTMLElement, attrs: Attrs, channel = "render") {
   writeAttrs(el, attrs, channel, false)
@@ -175,11 +173,20 @@ function writeAttrs(
   el: HTMLElement,
   attrs: Attrs,
   channel: string,
-  release: boolean
+  release: boolean,
+  firstWrite?: (
+    el: HTMLElement,
+    attrs: Attrs,
+    channel: string,
+    channels?: Record<string, Map<string, string>>
+  ) => void
 ) {
   const outer = writing
   writing = el
   try {
+    if (firstWrite && !applied.get(el)?.[channel]) {
+      firstWrite(el, attrs, channel, applied.get(el))
+    }
     writeChannel(el, attrs, channel, release)
   } finally {
     writing = outer
@@ -200,50 +207,10 @@ function writeChannel(
   writeAgain(el, attrs, channel, release, channels)
 }
 
-// The states `openAttrs` and `checkedAttrs` write, of which an element shows one.
-const stateSets = [
-  ["data-open", "data-closed"],
-  ["data-checked", "data-unchecked", "data-indeterminate"],
-]
-
-// Server HTML can show one state while the first render shows another, like
-// `data-checked` on an item that renders `data-unchecked`. Later writes remove
-// only what the channel wrote, so the other half goes now, kept for letting go.
-function dropOtherHalf(
-  el: HTMLElement,
-  attrs: Attrs,
-  channel: string,
-  channels?: Record<string, Map<string, string>>
-) {
-  // Live attributes never render on the server, so what's there is an author's.
-  if (channel.startsWith("live:")) {
-    return
-  }
-  let others: Map<string, string>[] | undefined
-  for (const names of stateSets) {
-    // A state named alone, like a rating star's `data-checked`, has no half.
-    const named = names.filter((name) => name in attrs)
-    if (named.length < 2 || named.every((name) => attrs[name] === undefined)) {
-      continue
-    }
-    for (const name of named) {
-      if (attrs[name] !== undefined || !el.hasAttribute(name)) {
-        continue
-      }
-      others ??= Object.values(channels ?? {})
-      if (!others.some((written) => written.has(name))) {
-        keepFound(el, channel, name, el.getAttribute(name))
-        el.removeAttribute(name)
-      }
-    }
-  }
-}
-
 // No channel has written to the element yet, so there's nothing to remove
 // or compare against, only an author's values to keep. Most writes are first
 // writes, as parts mount.
 function writeFirst(el: HTMLElement, attrs: Attrs, channel: string) {
-  dropOtherHalf(el, attrs, channel)
   const written = new Map<string, string>()
   if (attrs.style !== undefined) {
     for (const [property, value] of styleDeclarations(attrs.style)) {
@@ -310,9 +277,6 @@ function writeAgain(
   }
   if (!channels) {
     applied.set(el, (channels = {}))
-  }
-  if (!previous && !release) {
-    dropOtherHalf(el, attrs, channel, channels)
   }
   const written = new Map<string, string>()
   const styles =
@@ -538,8 +502,10 @@ export {
   applyAttrs,
   direct,
   type Direct,
+  keepFound,
   live,
   type Live,
   markAuthored,
   releaseAttrs,
+  writeAttrs,
 }
