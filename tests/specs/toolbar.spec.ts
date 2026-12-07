@@ -366,3 +366,42 @@ test("a segmented control in the toolbar joins its tab stop, and arrows move wit
   await tab({ shift: true })
   await expectFocus(page, "Marker")
 })
+
+test("a segmented control in a disabled toolbar says it's disabled, and arrows still reach it", async ({
+  page,
+  open,
+  tab,
+}) => {
+  await open("toolbar", { segmented: "", disabled: "" })
+  const radio = (name: string) => page.getByRole("radio", { name })
+  await page.getByRole("button", { name: "Before" }).focus()
+  await tab()
+  await expectFocus(page, "Bold")
+  await tab()
+  await expectFocus(page, "After")
+  await tab({ shift: true })
+  for (const name of ["Help", "Eraser"]) {
+    await page.keyboard.press("ArrowLeft")
+    await expectFocus(page, name)
+  }
+  await expect(radio("Eraser")).toHaveAttribute("aria-disabled", "true")
+  await page.keyboard.press("Space")
+  await page.keyboard.press("Enter")
+  await expect(radio("Marker")).toHaveAttribute("aria-checked", "true")
+  await expect(radio("Eraser")).toHaveAttribute("aria-checked", "false")
+})
+
+test("a segmented control in a disabled group is disabled until the group is enabled", async ({
+  page,
+  open,
+}) => {
+  await open("toolbar", { segmented: "", locked: "" })
+  const pen = page.getByRole("radio", { name: "Pen" })
+  await expect(pen).toHaveAttribute("aria-disabled", "true")
+  await pen.click({ force: true })
+  await expect(pen).toHaveAttribute("aria-checked", "false")
+  await page.getByRole("button", { name: "Unlock" }).click()
+  await expect(pen).not.toHaveAttribute("aria-disabled", "true")
+  await pen.click()
+  await expect(pen).toHaveAttribute("aria-checked", "true")
+})

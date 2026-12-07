@@ -88,8 +88,9 @@ const radioGroupAttrs = (state: RadioGroupStore) => ({
   "data-orientation": state.orientation,
   "aria-required": state.required ? "true" : undefined,
   "aria-readonly": state.readOnly ? "true" : undefined,
-  "aria-disabled": isDisabled(state) ? "true" : undefined,
-  "data-disabled": isDisabled(state) ? "" : undefined,
+  "aria-disabled":
+    isDisabled(state) || state.scopeDisabled ? "true" : undefined,
+  "data-disabled": isDisabled(state) || state.scopeDisabled ? "" : undefined,
   "data-readonly": state.readOnly ? "" : undefined,
   "data-required": state.required ? "" : undefined,
 })
@@ -135,11 +136,11 @@ function radioSlots<Api extends RadioSlotsApi, Public extends object>(
           // Disabled items are skipped, like native radios.
           disabled: props.disabled ? "" : undefined,
           "aria-disabled": disabled ? "true" : undefined,
-          tabindex: disabled
-            ? props.disabled
-              ? undefined
-              : "-1"
-            : api.internal.tabIndex(state, { key, props }),
+          tabindex: props.disabled
+            ? undefined
+            : isDisabled(state)
+              ? "-1"
+              : api.internal.tabIndex(state, { key, props }),
           ...itemData(state, key, props),
           ...radioAttrs(state, key, api),
         }
@@ -156,8 +157,8 @@ function radioSlots<Api extends RadioSlotsApi, Public extends object>(
       on: {
         // A group's disabled leaves the item focusable to scripts, so a press
         // mustn't focus it either, like a disabled native radio.
-        mousedown: (event, { store, key, props }) => {
-          if (itemState(store.get(), key, props).disabled) {
+        mousedown: (event, { store, props }) => {
+          if (props.disabled || isDisabled(store.get())) {
             event.preventDefault()
           }
         },

@@ -179,16 +179,18 @@ import { mountAngular, state } from "../../angular-mount"
             }
           </div>
           @if (segmented) {
-            <div
-              uiSegmentedControl
-              [attr.aria-label]="f.tool.label"
-              [defaultValue]="f.tool.defaultValue"
-            >
-              @for (item of f.tool.items; track item.value) {
-                <button uiSegmentedControlItem [value]="item.value">
-                  {{ item.label }}
-                </button>
-              }
+            <div uiToolbarGroup aria-label="Locked tool" [disabled]="locked()">
+              <div
+                uiSegmentedControl
+                [attr.aria-label]="f.tool.label"
+                [defaultValue]="f.tool.defaultValue"
+              >
+                @for (item of f.tool.items; track item.value) {
+                  <button uiSegmentedControlItem [value]="item.value">
+                    {{ item.label }}
+                  </button>
+                }
+              </div>
             </div>
           }
           <div uiToolbarGroup aria-label="Locked help" [disabled]="locked()">

@@ -149,18 +149,20 @@ function Fixture() {
           )
         )}
         <Show when={toolbarSegmented()}>
-          <SegmentedControl
-            aria-label={f.tool.label}
-            defaultValue={f.tool.defaultValue}
-          >
-            <For each={f.tool.items}>
-              {(item) => (
-                <SegmentedControlItem value={item.value}>
-                  {item.label}
-                </SegmentedControlItem>
-              )}
-            </For>
-          </SegmentedControl>
+          {lock("Locked tool", () => (
+            <SegmentedControl
+              aria-label={f.tool.label}
+              defaultValue={f.tool.defaultValue}
+            >
+              <For each={f.tool.items}>
+                {(item) => (
+                  <SegmentedControlItem value={item.value}>
+                    {item.label}
+                  </SegmentedControlItem>
+                )}
+              </For>
+            </SegmentedControl>
+          ))}
         </Show>
         {lock("Locked help", () => (
           <ToolbarLink href={f.help.href}>{f.help.label}</ToolbarLink>

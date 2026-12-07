@@ -63,6 +63,19 @@
     </Toggle>
   {/if}
 {/snippet}
+{#snippet toolControl()}
+  <SegmentedControl
+    aria-label={f.tool.label}
+    defaultValue={f.tool.defaultValue}
+  >
+    {#each f.tool.items as item (item.value)}
+      <SegmentedControlItem value={item.value}
+        >{item.label}</SegmentedControlItem
+      >
+    {/each}
+  </SegmentedControl>
+{/snippet}
+
 {#snippet helpLink()}
   <ToolbarLink href={f.help.href}>{f.help.label}</ToolbarLink>
 {/snippet}
@@ -146,17 +159,12 @@
     {:else}
       {@render spellcheckToggle()}
     {/if}
-    {#if toolbarSegmented()}
-      <SegmentedControl
-        aria-label={f.tool.label}
-        defaultValue={f.tool.defaultValue}
+    {#if toolbarSegmented() && lockable}
+      <ToolbarGroup aria-label="Locked tool" disabled={locked}
+        >{@render toolControl()}</ToolbarGroup
       >
-        {#each f.tool.items as item (item.value)}
-          <SegmentedControlItem value={item.value}
-            >{item.label}</SegmentedControlItem
-          >
-        {/each}
-      </SegmentedControl>
+    {:else if toolbarSegmented()}
+      {@render toolControl()}
     {/if}
     {#if lockable}
       <ToolbarGroup aria-label="Locked help" disabled={locked}

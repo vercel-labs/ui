@@ -51,7 +51,7 @@ const markup = () => `
           .join("")}
       </ui-toolbar-group>
       ${lock("Locked proofing", toolbarRenderedToggle() ? `<ui-toolbar-button><ui-toggle id="spellcheck"><button class="toggle">${f.spellcheck.label}</button></ui-toggle></ui-toolbar-button>` : `<ui-toggle id="spellcheck"><button class="toggle">${f.spellcheck.label}</button></ui-toggle>`)}
-      ${toolbarSegmented() ? `<ui-segmented-control aria-label="${f.tool.label}" default-value="${f.tool.defaultValue}">${f.tool.items.map((item) => `<ui-segmented-control-item value="${item.value}">${item.label}</ui-segmented-control-item>`).join("")}</ui-segmented-control>` : ""}
+      ${toolbarSegmented() ? lock("Locked tool", `<ui-segmented-control aria-label="${f.tool.label}" default-value="${f.tool.defaultValue}">${f.tool.items.map((item) => `<ui-segmented-control-item value="${item.value}">${item.label}</ui-segmented-control-item>`).join("")}</ui-segmented-control>`) : ""}
       ${lock("Locked help", `<ui-toolbar-link><a href="${f.help.href}">${f.help.label}</a></ui-toolbar-link>`)}
     </ui-toolbar>
     <button>After</button>

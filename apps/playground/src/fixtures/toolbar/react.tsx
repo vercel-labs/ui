@@ -142,18 +142,20 @@ function Fixture() {
             </Toggle>
           )
         )}
-        {toolbarSegmented() && (
-          <SegmentedControl
-            aria-label={f.tool.label}
-            defaultValue={f.tool.defaultValue}
-          >
-            {f.tool.items.map((item) => (
-              <SegmentedControlItem key={item.value} value={item.value}>
-                {item.label}
-              </SegmentedControlItem>
-            ))}
-          </SegmentedControl>
-        )}
+        {toolbarSegmented() &&
+          lock(
+            "Locked tool",
+            <SegmentedControl
+              aria-label={f.tool.label}
+              defaultValue={f.tool.defaultValue}
+            >
+              {f.tool.items.map((item) => (
+                <SegmentedControlItem key={item.value} value={item.value}>
+                  {item.label}
+                </SegmentedControlItem>
+              ))}
+            </SegmentedControl>
+          )}
         {lock(
           "Locked help",
           <ToolbarLink href={f.help.href}>{f.help.label}</ToolbarLink>

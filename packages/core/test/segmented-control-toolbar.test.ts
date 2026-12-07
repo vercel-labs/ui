@@ -31,12 +31,20 @@ function element(tag: string, parent: HTMLElement, text?: string) {
   return el
 }
 
-async function mountToolbar() {
-  const bar = toolbar({ id: "t" })
+async function mountToolbar({
+  disabled,
+  joins = () => true,
+  toolbarDisabled = false,
+}: {
+  disabled?: string
+  joins?: () => boolean
+  toolbarDisabled?: boolean
+} = {}) {
+  const bar = toolbar({ id: "t", disabled: toolbarDisabled })
   const control = segmentedControl({
     id: "s",
     defaultValue: "draw",
-    toolbar: () => bar.api.internal.scope,
+    toolbar: () => (joins() ? bar.api.internal.scope : undefined),
   })
   cleanups.push(
     () => control.destroy(),
@@ -58,7 +66,7 @@ async function mountToolbar() {
   render(bar.part("button", { id: "undo" }), undo)
   render(control.part("root", {}), group)
   for (const [value, el] of Object.entries(items)) {
-    render(control.part("item", { value }), el)
+    render(control.part("item", { value, disabled: value === disabled }), el)
   }
   render(bar.part("button", { id: "redo" }), redo)
   await settle()
@@ -95,4 +103,33 @@ test("arrows move through its items without checking them, and Space and Enter c
   expect([...document.querySelectorAll('[tabindex="0"]')]).toEqual([
     items.erase,
   ])
+})
+
+test("focusing it from a controller skips a disabled checked item", async () => {
+  const { control, items } = await mountToolbar({ disabled: "draw" })
+  control.api.focus()
+  expect(document.activeElement).toBe(items.select)
+})
+
+test("items bound before the toolbar keep their own arrow keys once it appears", async () => {
+  let ready = false
+  const { items } = await mountToolbar({ joins: () => ready })
+  ready = true
+  items.select.focus()
+  await keys(document, ["ArrowRight"])
+  expect(document.activeElement).toBe(items.draw)
+  expect(Object.values(items).filter((el) => el.tabIndex === 0)).toEqual([
+    items.draw,
+  ])
+})
+
+test("in a disabled toolbar its items keep one tab stop and focus, but nothing checks them", async () => {
+  const { control, undo, items } = await mountToolbar({ toolbarDisabled: true })
+  expect([...document.querySelectorAll('[tabindex="0"]')]).toEqual([undo])
+  expect(items.select.getAttribute("aria-disabled")).toBe("true")
+  undo.focus()
+  await keys(document, ["ArrowRight"])
+  expect(document.activeElement).toBe(items.select)
+  await keys(document, ["Space", "Enter"])
+  expect(control.api.getValue()).toBe("draw")
 })

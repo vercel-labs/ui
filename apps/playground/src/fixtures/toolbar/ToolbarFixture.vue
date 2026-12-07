@@ -159,19 +159,26 @@ const groups = [
           {{ f.spellcheck.label }}
         </Toggle>
       </component>
-      <SegmentedControl
+      <component
+        :is="lockable ? ToolbarGroup : Plain"
         v-if="segmented"
-        :aria-label="f.tool.label"
-        :default-value="f.tool.defaultValue"
+        v-bind="
+          lockable ? { 'aria-label': 'Locked tool', disabled: locked } : {}
+        "
       >
-        <SegmentedControlItem
-          v-for="item in f.tool.items"
-          :key="item.value"
-          :value="item.value"
+        <SegmentedControl
+          :aria-label="f.tool.label"
+          :default-value="f.tool.defaultValue"
         >
-          {{ item.label }}
-        </SegmentedControlItem>
-      </SegmentedControl>
+          <SegmentedControlItem
+            v-for="item in f.tool.items"
+            :key="item.value"
+            :value="item.value"
+          >
+            {{ item.label }}
+          </SegmentedControlItem>
+        </SegmentedControl>
+      </component>
       <component
         :is="lockable ? ToolbarGroup : Plain"
         v-bind="

@@ -229,16 +229,18 @@ const segmentedControlPrimitive = /* @__PURE__ */ definePrimitive({
     radioGroupState(options, {
       orientation: orientation(options),
       direction: "none",
+      scopeDisabled: !!options.toolbar?.()?.disabled(),
     }),
   sync: (options) => ({
     ...syncRadioGroup(options),
     orientation: orientation(options),
+    scopeDisabled: !!options.toolbar?.()?.disabled(),
   }),
   api: (context) => radioGroupApi(context, slotNames),
   slots: (slot) => {
     const { group, item, input } = radioSlots(slot, (state) => ({
       value: state.value,
-      disabled: isDisabled(state),
+      disabled: isDisabled(state) || !!state.scopeDisabled,
       readOnly: state.readOnly,
       required: state.required,
       orientation: state.orientation ?? "horizontal",
