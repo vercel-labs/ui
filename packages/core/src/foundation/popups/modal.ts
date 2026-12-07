@@ -386,9 +386,8 @@ function applyInert(keep: Element[]) {
       if (count <= 1) {
         const wrote = watches.get(el)?.()
         watches.delete(el)
-        if (!wrote) {
-          el.inert = false
-        }
+        // Written again when the page keeps it, so a tab stop inside hears the modal let go.
+        el.inert = !!wrote
         shared.inert.delete(el)
       } else {
         shared.inert.set(el, count - 1)
