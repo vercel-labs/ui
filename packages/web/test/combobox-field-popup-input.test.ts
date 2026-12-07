@@ -68,9 +68,24 @@ test("an input beside the trigger is the field's control", async () => {
 test("an input beside the trigger stays the field's control while a sheet holds it in the popup", async () => {
   const { input, label } = project(false, true)
   await wait()
-  document
-    .querySelector("ui-combobox-content")!
-    .prepend(input.closest("ui-combobox-input")!)
+  const header = document.createElement("div")
+  header.setAttribute("data-slot", "combobox-header")
+  header.append(input.closest("ui-combobox-input")!)
+  document.querySelector("ui-combobox-content")!.prepend(header)
   await wait()
   expect(input.getAttribute("aria-labelledby")?.split(" ")).toContain(label.id)
+})
+
+test("an input elsewhere in the popup isn't the field's control", async () => {
+  const { input, description } = project(false, true)
+  await wait()
+  const search = document.createElement("input")
+  search.setAttribute("aria-label", "Filter")
+  document.querySelector("ui-combobox-content")!.prepend(search)
+  input.closest("ui-combobox-input")!.remove()
+  await wait()
+  expect(search.hasAttribute("aria-labelledby")).toBe(false)
+  expect(search.getAttribute("aria-describedby") ?? "").not.toContain(
+    description.id
+  )
 })
