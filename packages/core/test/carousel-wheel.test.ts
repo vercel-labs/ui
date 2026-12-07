@@ -139,3 +139,17 @@ test("a wheel that catches a spring at an edge it can't scroll past rests once i
   expect(rests).toEqual([caught])
   expect(motion.isHeld()).toBe(false)
 })
+
+test("a rest the wheel held back comes once its last event is a rest gap old", () => {
+  const { viewport, rests } = setup()
+  viewport.dispatchEvent(new WheelEvent("wheel", { deltaX: 40 }))
+  vi.advanceTimersByTime(60)
+  viewport.scrollLeft = 300
+  viewport.dispatchEvent(new Event("scroll"))
+  viewport.dispatchEvent(new Event("scrollend"))
+  viewport.dispatchEvent(new WheelEvent("wheel", { deltaX: 40 }))
+  vi.advanceTimersByTime(119)
+  expect(rests).toEqual([])
+  vi.advanceTimersByTime(1)
+  expect(rests).toEqual([300])
+})

@@ -20,6 +20,7 @@ import type { SheetPhysics } from "../../foundation/motion/physics"
 import { projectDistance } from "../../foundation/motion/projection"
 import { settleTime, solveSpring } from "../../foundation/motion/spring"
 import { createVelocityTracker } from "../../foundation/motion/velocity"
+import { createWheelRest } from "../../foundation/motion/wheel-rest"
 import { clamp } from "../../foundation/number/steps"
 import { nearestPage } from "./carousel-layout"
 import { on } from "../../foundation/kernel/events"
@@ -88,9 +89,7 @@ function createCarouselMotion(options: CarouselMotionOptions) {
   let userScrolled = false
   let restMissed = false
   let restTimer = 0
-  let wheelAt = -Infinity
-  // A `scrollend` the wheel held back, so the wheel's own timer rests instead.
-  let heldEnd = false
+  const wheelRest = createWheelRest(restTimeout)
   // A wheel at an edge the viewport can't scroll past sends no `scroll` and no `scrollend`.
   let wheelScrolled = false
   let pointerId: number | null = null
@@ -310,7 +309,7 @@ function createCarouselMotion(options: CarouselMotionOptions) {
     wheelScrolled = true
     lastScrollEvent = event
     options.onScroll()
-    if (supportsScrollEnd && !heldEnd) {
+    if (supportsScrollEnd && !wheelRest.held()) {
       return
     }
     view.clearTimeout(restTimer)
@@ -326,13 +325,11 @@ function createCarouselMotion(options: CarouselMotionOptions) {
       restMissed = true
       return
     }
-    // Safari sends `scrollend` while a trackpad's momentum still runs, so a
-    // wheel's scroll rests once its events stop.
-    if (performance.now() - wheelAt < restTimeout) {
-      heldEnd = true
+    if (wheelRest.holds()) {
+      view.clearTimeout(restTimer)
+      restTimer = view.setTimeout(() => onRest(event), restTimeout)
       return
     }
-    heldEnd = false
     userScrolled = false
     const touch = touched
     touched = false
@@ -370,7 +367,7 @@ function createCarouselMotion(options: CarouselMotionOptions) {
     if (!(options.axis().vertical ? down : sideways)) {
       return
     }
-    wheelAt = performance.now()
+    wheelRest.wheel()
     wheelScrolled = false
     if (spring) {
       stopSpring()
@@ -383,7 +380,7 @@ function createCarouselMotion(options: CarouselMotionOptions) {
 
   // Where `scrollend` comes, a wheel's scroll rests at it, unless the wheel held it back.
   function onWheelQuiet() {
-    if (!supportsScrollEnd || heldEnd || !wheelScrolled) {
+    if (!supportsScrollEnd || wheelRest.held() || !wheelScrolled) {
       onRest()
     }
   }

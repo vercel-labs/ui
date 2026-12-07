@@ -2,6 +2,7 @@ import { dragThreshold, swallowNextClick } from "../drag-and-drop/pointer"
 import { on } from "../kernel/events"
 import { projectDistance } from "../motion/projection"
 import { createVelocityTracker } from "../motion/velocity"
+import { createWheelRest } from "../motion/wheel-rest"
 import { clamp } from "../number/steps"
 import { isRTL } from "../platform/env"
 import { pagedElsewhere } from "./listbox-keyboard"
@@ -133,9 +134,7 @@ function bindScrollPicker(
   // doesn't select what it passes.
   let target: number | null = null
   let scrolling = false
-  let wheelAt = -Infinity
-  // A `scrollend` the wheel held back, so the list rests on a timer instead.
-  let heldEnd = false
+  const wheelRest = createWheelRest(restTimeout)
   let touching = false
   let restMissed = false
   let lastEvent: Event | undefined
@@ -288,7 +287,7 @@ function bindScrollPicker(
 
   function waitForRest() {
     view.clearTimeout(restTimer)
-    if (!supportsScrollEnd || target !== null || heldEnd) {
+    if (!supportsScrollEnd || target !== null || wheelRest.held()) {
       restTimer = view.setTimeout(onRest, restTimeout)
     }
   }
@@ -356,13 +355,9 @@ function bindScrollPicker(
       restMissed = true
       return
     }
-    // Safari sends `scrollend` while a trackpad's momentum still runs, so a
-    // wheel's scroll rests once its events stop.
-    if (performance.now() - wheelAt < restTimeout) {
-      heldEnd = true
+    if (wheelRest.holds()) {
       return waitForRest()
     }
-    heldEnd = false
     scrolling = false
     paint()
     settleAt(position, lastEvent)
@@ -382,7 +377,7 @@ function bindScrollPicker(
   }
 
   function onWheel() {
-    wheelAt = performance.now()
+    wheelRest.wheel()
     interrupt()
   }
 
