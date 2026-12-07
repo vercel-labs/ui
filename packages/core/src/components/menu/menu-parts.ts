@@ -4,7 +4,6 @@ import { bindHold } from "../../foundation/direct-manipulation/hold"
 import { isPromise } from "../../foundation/kernel/action"
 import { keyWhileBound, later } from "../../foundation/kernel/bound-keys"
 import {
-  actsAsButton,
   buttonElement,
   buttonElementAttrs,
   opensElsewhere,
@@ -176,9 +175,7 @@ const menuSlots = (slot: SlotFactory<MenuState, MenuApi>) => ({
       if (state.nested || inMenubar(state, part)) {
         return "menuitem"
       }
-      return actsAsButton(triggerElement(state, part.key))
-        ? "button"
-        : undefined
+      return triggerElement(state, part.key) === "other" ? "button" : undefined
     },
     roles: ["menuitem", "button"],
     focus: "roving",

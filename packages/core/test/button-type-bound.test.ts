@@ -68,10 +68,12 @@ test("a trigger swapped from a link to a button in a form gets its type back, so
   form.remove()
 })
 
-test("a button bound to a custom element keeps its type, and one bound to a link drops it", async () => {
+test("a button bound to a custom element or an input keeps its type, and one bound to a link or a div drops it", async () => {
   for (const [as, type] of [
     ["md-filled-button", "button"],
+    ["input", "button"],
     ["a", null],
+    ["div", null],
   ] as const) {
     const view = mount(button, {}, `<form><root as="${as}">Save</root></form>`)
     mounts.push(view)

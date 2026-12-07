@@ -1,7 +1,7 @@
 // Renders an element with no primitive behind it, and merges props and refs.
 // Nothing here uses hooks or context, so the build ships this module without
 // "use client" and a Server Component can call `renderElement` itself.
-import { takesButtonType } from "@ui-sdk/core/renderer"
+import { isButtonType, takesButtonType } from "@ui-sdk/core/renderer"
 import * as React from "react"
 
 // Whether a handler marked its event handled, on React's events and the DOM's.
@@ -121,8 +121,6 @@ type RenderProp<State = {}> =
   | React.ReactElement<any>
   | ((props: Record<string, any>, state: State) => React.ReactElement)
 
-const buttonTypes = new Set(["button", "submit", "reset"])
-
 // React hands a client component a lazy wrapper in place of an element a
 // Server Component passed it while that element's client module loads, two
 // deep in development. Reading it suspends until the element is there.
@@ -178,7 +176,7 @@ function renderElement<State>(
     // A button-like part writes `type="button"` until its element binds, as on
     // the server, but the element's tag already says whether it takes one.
     if (
-      buttonTypes.has(props.type) &&
+      isButtonType(props.type) &&
       typeof element.type === "string" &&
       !takesButtonType(element.type)
     ) {

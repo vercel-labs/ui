@@ -3,8 +3,8 @@
 // bind them. They're free functions, so each adapter bundles only the ones it
 // calls.
 import { afterBind } from "./after-bind"
+import { isButtonType, takesButtonType } from "./button-type"
 import { checkFocus, checkRole, dev, warn } from "#dev"
-import { takesButtonType } from "../platform/button"
 import { enforceHidden } from "../platform/style"
 import { isComposing, on } from "./events"
 import type {
@@ -698,21 +698,16 @@ const flagsIn = (own: Attrs) =>
   ("id" in own ? canMakeId : 0) |
   (isButtonType(own.type) ? writesButtonType : 0)
 
-// A button-like part writes `type="button"` until its element binds, which is
-// all a server sees. A link or a `<div>` takes no such type, and a custom
-// element may submit a form by default without one.
-const isButtonType = (type: unknown) =>
-  type === "button" || type === "submit" || type === "reset"
-
-// Binding settles the type for the element bound now. One rendered while the
-// part still held a link, like a close swapped for a <button>, gets it back.
-function settleButtonType(part: Part, el: HTMLElement) {
+// Binding settles the type for the element bound now. A framework that
+// rendered it while the part still held a link, like a close swapped for a
+// <button>, gets it back. Core's own writes go through live.ts, which knows.
+function settleButtonType(part: Part, el: HTMLElement, host: Host) {
   if (!takesButtonType(el.localName)) {
     const own = (el as { type?: unknown }).type
     if (own === undefined || isButtonType(own)) {
       el.removeAttribute("type")
     }
-  } else if (!el.hasAttribute("type")) {
+  } else if (host.by === "framework" && !el.hasAttribute("type")) {
     const type = attrs(part).type
     if (type) {
       el.setAttribute("type", String(type))
@@ -775,7 +770,7 @@ function bind(part: Part, el: HTMLElement, host: Host = { by: "core" }) {
   const cleanups = [lease(kept)]
   const flags = flagsOf(part)
   if (flags & writesButtonType && el.localName) {
-    settleButtonType(part, el)
+    settleButtonType(part, el, host)
   }
   if (flags & canHide) {
     enforceHidden(el.ownerDocument)

@@ -3,7 +3,6 @@
 // don't pay for it.
 export { announce, prepareAnnouncements, setAnnouncer } from "./announce"
 export {
-  actsAsButton,
   buttonElement,
   buttonElementAttrs,
   type ButtonElement,
@@ -11,7 +10,6 @@ export {
   buttonKeyup,
   buttonRole,
   opensElsewhere,
-  takesButtonType,
 } from "./button"
 export { isAndroid, isBrowser, isIOS, isRTL } from "./env"
 export { measureViewportEarly, trackKeyboard } from "./keyboard"
