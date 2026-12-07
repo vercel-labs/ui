@@ -232,7 +232,7 @@ function createGridFocus<State extends object>(
     return found
   }
 
-  function focusElement(cell: GridCell) {
+  function focusElement(cell: GridCell, before: GridCell | null = null) {
     unwatchMove?.()
     const el = elementAt(cell)
     if (el?.isConnected) {
@@ -244,9 +244,17 @@ function createGridFocus<State extends object>(
     }
     pending = cell
     const from = typeof document === "undefined" ? null : document.activeElement
-    unwatchMove = watchMoveWait(from, () => {
-      if (pending === cell) {
-        pending = null
+    // A move given up puts the tab stop back where it was, unless focus went to another cell.
+    unwatchMove = watchMoveWait(from, (target) => {
+      if (pending !== cell) {
+        return
+      }
+      pending = null
+      if (sameCell(active(), cell) && !places().has(target as HTMLElement)) {
+        store.set({
+          [options.key]:
+            before && elementAt(before)?.isConnected ? before : null,
+        } as Partial<State>)
       }
     })
   }
@@ -301,7 +309,7 @@ function createGridFocus<State extends object>(
         } as Partial<State>)
       }
       options.reveal?.(cell)
-      focusElement(cell)
+      focusElement(cell, from)
       if (!sameCell(from, cell)) {
         options.onMove?.(cell, {
           from,

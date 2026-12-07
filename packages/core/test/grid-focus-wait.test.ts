@@ -92,6 +92,19 @@ test("a newer move to a rendered row gives the waiting one up", async () => {
   expect(document.activeElement).toBe(near)
 })
 
+test("a move given up puts the tab stop back on the cell it left", async () => {
+  const { focus, cell } = grid()
+  const search = document.body.appendChild(document.createElement("input"))
+  cell(4)
+  focus.focus({ row: 4, col: 0 })
+  focus.focus({ row: 9, col: 0 })
+  search.focus()
+  expect(focus.active()).toEqual({ row: 4, col: 0 })
+  cell(9)
+  await settle()
+  expect(document.activeElement).toBe(search)
+})
+
 test("a grid destroyed while a move waits stops listening and leaves focus alone", async () => {
   const { focus, cell, destroy } = grid()
   const row = cell(4)

@@ -157,3 +157,21 @@ test("a group destroyed while a move waits leaves focus alone", async () => {
   await later()
   expect(document.activeElement).toBe(row)
 })
+
+test("the row focus was on, rendered again as a new element while a move waits, takes focus back", async () => {
+  const { roving, add, press } = list()
+  const old = document.body.appendChild(document.createElement("div"))
+  old.tabIndex = -1
+  const unbind = roving.bind(old, { key: "4", props: {} })
+  old.focus()
+  press(old)
+  await later()
+  old.remove()
+  unbind()
+  const again = add("4")
+  await later()
+  expect(document.activeElement).toBe(again)
+  add("5")
+  await later()
+  expect(document.activeElement).toBe(again)
+})

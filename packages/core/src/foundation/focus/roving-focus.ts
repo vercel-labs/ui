@@ -413,16 +413,21 @@ function createRovingFocus<State extends object, Props = any>(
           holder = null
         }
         leave()
-        // The item with the stop may render again as a new element, like a
-        // card an undo moves to another column: focus follows it there if it
-        // binds by the next task, unless a move already sends focus elsewhere.
-        if (had && !pending && store.get()[key] === part.key) {
+        // The item with the stop may render again as a new element, like a card
+        // an undo moves: focus follows it if it binds by the next task, unless a
+        // newer move sends focus elsewhere. One waiting for a late row resumes.
+        if (
+          had &&
+          (!pending || pending.late) &&
+          store.get()[key] === part.key
+        ) {
+          const waiting = pending
           const wait = (pending = { key: part.key, from: el, left: true })
           setTimeout(() => {
             if (pending !== wait) {
               return
             }
-            pending = null
+            pending = waiting
             queue(false)
           })
         }
