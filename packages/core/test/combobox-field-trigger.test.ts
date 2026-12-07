@@ -3,6 +3,7 @@ import { afterEach, expect, test } from "vitest"
 import { combobox as bareCombobox } from "../src/components/combobox/combobox"
 import { comboboxTrigger } from "../src/components/combobox/combobox-parts"
 import { field } from "../src/components/field/field"
+import { renderedAt } from "../src/foundation/platform/platform"
 import { mount } from "../src/testing"
 
 const combobox = Object.assign(
@@ -40,15 +41,20 @@ afterEach(() => {
 
 const items = `<list><item value="studio" label="Studio library">Studio library</item></list>`
 
-async function project(markup: string) {
+async function project(
+  markup: string,
+  options: { presentation?: "sheet"; defaultOpen?: boolean } = {},
+  before?: (view: ReturnType<typeof mount<typeof combobox>>) => void
+) {
   const form = mount(
     field,
     { invalid: true },
     `<root><label>Project</label><description>Where the file goes.</description></root>`
   )
-  const view = mount(combobox, {}, `<root>${markup}</root>`)
+  const view = mount(combobox, options, `<root>${markup}</root>`)
   mounts.push(view, form)
   form.part("root")!.append(view.root)
+  before?.(view)
   await view.settle()
   return {
     view,
@@ -84,6 +90,22 @@ test("a field takes the trigger as its control when the input is in the popup", 
 test("a field takes the input, not the trigger, when the input sits beside it", async () => {
   const { view, label } = await project(
     `<trigger aria-label="Show projects"></trigger><input /><content>${items}</content>`
+  )
+  const trigger = view.part("trigger")!
+  const input = view.part("input")!
+  expect(input.getAttribute("aria-labelledby")?.split(" ")).toContain(label.id)
+  expect(trigger.hasAttribute("aria-labelledby")).toBe(false)
+  expect(trigger.hasAttribute("aria-invalid")).toBe(false)
+})
+
+test("a field keeps the input beside the trigger while a sheet that starts open holds it in its header", async () => {
+  const { view, label } = await project(
+    `<trigger aria-label="Show projects"></trigger><content><header><input /></header>${items}</content>`,
+    { presentation: "sheet", defaultOpen: true },
+    (mounted) => {
+      const place = mounted.root.appendChild(document.createComment("input"))
+      renderedAt(mounted.part("input")!, () => place)
+    }
   )
   const trigger = view.part("trigger")!
   const input = view.part("input")!

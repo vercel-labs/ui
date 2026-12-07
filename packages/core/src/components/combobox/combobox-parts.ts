@@ -216,6 +216,8 @@ const listContent = /* @__PURE__ */ listContentPart<
 // content's header while it's open, and it stays the field's control there,
 // unlike an input authored in the content, which a sheet moves there too.
 const besideTrigger = /* @__PURE__ */ new WeakSet<object>()
+// `besideTrigger` isn't state, so the input tells the trigger when it changes.
+const triggerSyncs = /* @__PURE__ */ new WeakMap<object, () => void>()
 
 const both = (one: () => void, other: () => void) => () => {
   one()
@@ -341,6 +343,7 @@ const comboboxSlots = (slot: SlotFactory<ComboboxState, ComboboxApi>) => ({
         } else if (!authored.closest('[data-slot="combobox-header"]')) {
           besideTrigger.delete(store)
         }
+        triggerSyncs.get(store)?.()
       })
       const offInline = () => {
         bound = false
@@ -506,8 +509,9 @@ const comboboxTrigger = /* @__PURE__ */ (() => ({
       // An input inside the popup binds only when it opens, so the trigger reads the page's language too.
       bind(el, { store }) {
         bindPageLocale(el, (pageLocale) => store.set({ pageLocale }))
-        // A field around the combobox takes the trigger as its control unless
-        // the input sits beside it, which the input says a microtask after binding.
+        // A field around the combobox takes the trigger as its control unless the
+        // input was authored beside it, even while a sheet holds the input in its
+        // header. The input says so a microtask after binding.
         let bound = true
         let settled = false
         let release: (() => void) | undefined = closeToFields(el)
@@ -515,7 +519,7 @@ const comboboxTrigger = /* @__PURE__ */ (() => ({
           if (!bound) {
             return
           }
-          if (store.get().inlineInput) {
+          if (store.get().inlineInput || besideTrigger.has(store)) {
             release ??= closeToFields(el)
           } else if (settled) {
             release?.()
@@ -527,10 +531,14 @@ const comboboxTrigger = /* @__PURE__ */ (() => ({
           sync()
         })
         const off = store.subscribe(sync)
+        triggerSyncs.set(store, sync)
         return () => {
           bound = false
           off()
           release?.()
+          if (triggerSyncs.get(store) === sync) {
+            triggerSyncs.delete(store)
+          }
         }
       },
       press({ api, store }, event) {
