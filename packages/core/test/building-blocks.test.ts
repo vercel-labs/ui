@@ -566,6 +566,35 @@ describe("createFocusRecovery", () => {
     await tick()
     expect(document.activeElement).toBe(other)
   })
+
+  function rebound() {
+    const fallback = document.createElement("button")
+    const el = document.createElement("button")
+    document.body.append(fallback, el)
+    const recovery = createFocusRecovery({ fallback: () => fallback })
+    const part = { key: "a", props: {} }
+    el.focus()
+    // Like StrictMode's second mount: the cleanup runs, then `bind` again.
+    recovery.bind(el, part)()
+    return { fallback, el, unbind: recovery.bind(el, part) }
+  }
+
+  test("a part bound again with focus inside keeps focus", async () => {
+    const { el, unbind } = rebound()
+    cleanups.push(unbind)
+    await tick()
+    expect(document.activeElement).toBe(el)
+  })
+
+  test("a part bound again with focus inside sends focus to the fallback when it leaves", async () => {
+    const { fallback, el, unbind } = rebound()
+    await tick()
+    expect(document.activeElement).toBe(el)
+    el.remove()
+    unbind()
+    await tick()
+    expect(document.activeElement).toBe(fallback)
+  })
 })
 
 describe("bindPanel", () => {
@@ -680,6 +709,56 @@ describe("animateOut", () => {
       finished: Promise.resolve(),
     } as unknown as Animation
     el.getAnimations = () => [running, leaving]
+    document.body.append(el)
+    const done = vi.fn()
+    animateOut(el, done)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(done).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
+    el.remove()
+  })
+
+  test("an animation paused inside, or running again after a pause, doesn't hold the exit", async () => {
+    vi.useFakeTimers()
+    const el = document.createElement("div")
+    const ran = {
+      startTime: null,
+      currentTime: 1500,
+      finished: new Promise(() => {}),
+      effect: { getComputedTiming: () => ({ endTime: 20_000, localTime: 0 }) },
+    }
+    const paused = { ...ran, playState: "paused", pending: false }
+    const resuming = { ...ran, playState: "running", pending: true }
+    const leaving = {
+      playState: "running",
+      pending: true,
+      startTime: null,
+      currentTime: 0,
+      finished: Promise.resolve(),
+    }
+    el.getAnimations = () =>
+      [paused, resuming, leaving] as unknown as Animation[]
+    document.body.append(el)
+    const done = vi.fn()
+    animateOut(el, done)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(done).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
+    el.remove()
+  })
+
+  test("a paused animation inside doesn't hold the exit", async () => {
+    vi.useFakeTimers()
+    const el = document.createElement("div")
+    const paused = {
+      playState: "paused",
+      pending: false,
+      startTime: null,
+      timeline: { currentTime: 1000 },
+      finished: new Promise(() => {}),
+      effect: { getComputedTiming: () => ({ endTime: 5000, localTime: 2000 }) },
+    } as unknown as Animation
+    el.getAnimations = () => [paused]
     document.body.append(el)
     const done = vi.fn()
     animateOut(el, done)

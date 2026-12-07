@@ -49,6 +49,7 @@ import {
   selectStatus,
   tabsIndicator,
   tabsItemIcons,
+  toastProgress,
   tooltipArrow,
   tooltipShortcut,
 } from "@ui-sdk/core/renderer"
@@ -2563,6 +2564,7 @@ const components: Record<
     samples: {
       trigger: [{}, { disabled: true }],
       backdrop: [{}],
+      viewport: [{ placed: true }],
       content: [{}],
       title: [{}],
       description: [{}],
@@ -2580,6 +2582,9 @@ const components: Record<
         text: "How the dialog presents this time it's open.",
         values: ["dialog", "sheet"],
       },
+      "data-viewport": {
+        text: "Present on the content while it sits in a viewport.",
+      },
     },
   },
   toast: {
@@ -2594,7 +2599,10 @@ const components: Record<
           action: { label: "Undo", onAction: () => new Promise(() => {}) },
         })
         toaster.error("Failed", { id: "b", duration: Infinity })
-        const region = toastRegion({ id: "docs", toaster, expanded })
+        const region = withFeatures(
+          toastRegion({ id: "docs", toaster, expanded }),
+          [toastProgress]
+        )
         region.api.internal.connect()()
         press(region.part("action", { id: "pending", toast: "a" }))?.()
         return region
@@ -2606,6 +2614,7 @@ const components: Record<
       description: [{ id: "a" }],
       action: [{ id: "pending", toast: "a" }],
       close: [{ id: "close", toast: "a" }],
+      progress: [{ id: "a" }],
     },
     interactive: [
       { file: "toast/toast.ts", slot: "root" },
@@ -2616,6 +2625,7 @@ const components: Record<
       region: { react: "ToastRegion", web: "<ui-toast-region>" },
       root: { react: "Toast", web: "<ui-toast>" },
     },
+    extra: { root: ["data-paused"], progress: ["data-paused"] },
     descriptions: {
       "data-side": {
         text: "The edge of the viewport the region sits on.",
@@ -2634,6 +2644,12 @@ const components: Record<
       },
       "data-front": {
         text: "Present on the newest toast, in front of a collapsed stack. A closing toast keeps it while it animates out.",
+      },
+      "data-paused": {
+        text: "Present on a toast while its timer is paused: the pointer or focus is in the region, the page or its window is away, it's being swiped, or one of its actions is pending. Pause a progress animation with it.",
+      },
+      "progress:data-paused": {
+        text: "Present while the toast's timer is paused, and while the toast closes.",
       },
       "data-swiping": { text: "Present while the toast is being swiped." },
       "data-swipe-direction": {

@@ -1850,6 +1850,7 @@ type TriggerMenuEvents = {
       argument?: string
     }
   >
+  highlight: UiHighlightEvent
   /**
    * An item was chosen. `preventDefault()` skips the insertion, and `detail.waitUntil(promise)` inserts a pending token.
    * Not `select`, which the field fires for selected text.
@@ -2312,6 +2313,11 @@ declare global {
     >
     "ui-dialog-shortcut": UiPartElement<typeof dialog, "shortcut", "shortcut">
     "ui-dialog-backdrop": UiPartElement<typeof dialog, "backdrop">
+    "ui-dialog-viewport": UiPartElement<
+      typeof dialog,
+      "viewport",
+      "keepMounted"
+    >
     "ui-dialog-content": UiPartElement<
       typeof dialog,
       "content",
@@ -2587,6 +2593,7 @@ declare global {
     "ui-toast": UiPartElement<typeof toastRegion, "root">
     "ui-toast-title": UiPartElement<typeof toastRegion, "title">
     "ui-toast-description": UiPartElement<typeof toastRegion, "description">
+    "ui-toast-progress": UiPartElement<typeof toastRegion, "progress">
     "ui-toast-action": UiPartElement<
       typeof toastRegion,
       "action",
@@ -2867,7 +2874,7 @@ declare global {
     "ui-trigger-menu-item": UiPartElement<
       typeof triggerMenu,
       "item",
-      "value" | "label" | "keywords" | "disabled",
+      "value" | "label" | "keywords" | "disabled" | "index",
       never,
       {}
     >
