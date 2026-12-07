@@ -1206,13 +1206,11 @@ function renderElement(
   state: unknown
 ) {
   const make = (render: unknown) => {
-    // Lazy on the server for the same reason as a part's attributes: the
-    // render function reads them.
+    // Run right away on the server too, like the default tag, so the part
+    // claims what it claims, like a toolbar's tab stop, in document order.
     if (typeof render === "function") {
       const props = slotProps(user, own, attrs, state, true)
-      return createMemo(() => render(props, state), {
-        lazy: isServer,
-      }) as unknown as JSX.Element
+      return createMemo(() => render(props, state)) as unknown as JSX.Element
     }
     if (
       isServer ||
