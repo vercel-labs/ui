@@ -1184,6 +1184,8 @@ for (const how of [
   "invisible",
   "shadow",
   "inert-host",
+  "closed-class",
+  "closed-data",
 ] as const) {
   test(`focus stays in the popover when its focused element can't keep it (${how})`, async ({
     page,

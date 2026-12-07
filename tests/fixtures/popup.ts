@@ -143,22 +143,35 @@ async function moveIntoShadowRoot(el: Locator) {
 }
 
 // Focuses a button added to `popup`, then takes focus from it the way a page
-// can. The shadow ways put it in a shadow root, then remove it or make its host inert.
+// can. The shadow ways put it in a shadow root, and the closed ways hide its
+// parent through the page's CSS, keyed on a class or a data attribute.
 async function dropFocus(
   popup: Locator,
-  how: "remove" | "disable" | "hide" | "invisible" | "shadow" | "inert-host"
+  how:
+    | "remove"
+    | "disable"
+    | "hide"
+    | "invisible"
+    | "shadow"
+    | "inert-host"
+    | "closed-class"
+    | "closed-data"
 ) {
   await popup.evaluate((el, how) => {
     const button = document.createElement("button")
     button.textContent = "Leaves"
     button.dataset.dropped = ""
-    const host = document.createElement("div")
+    const host = el.appendChild(document.createElement("div"))
     if (how === "shadow" || how === "inert-host") {
-      el.append(host)
       host.attachShadow({ mode: "open" }).append(button)
     } else {
-      el.append(button)
+      host.append(button)
     }
+    document.head.append(
+      Object.assign(document.createElement("style"), {
+        textContent: ".closed > *, [data-closed] > * { display: none }",
+      })
+    )
     button.focus()
     if (how === "disable") {
       button.disabled = true
@@ -168,6 +181,10 @@ async function dropFocus(
       button.style.visibility = "hidden"
     } else if (how === "inert-host") {
       host.inert = true
+    } else if (how === "closed-class") {
+      host.className = "closed"
+    } else if (how === "closed-data") {
+      host.dataset.closed = ""
     } else {
       button.remove()
     }

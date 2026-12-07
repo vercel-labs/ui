@@ -1207,6 +1207,8 @@ for (const how of [
   "invisible",
   "shadow",
   "inert-host",
+  "closed-class",
+  "closed-data",
 ] as const) {
   test(`focus stays in the dialog when its focused element can't keep it (${how})`, async ({
     page,

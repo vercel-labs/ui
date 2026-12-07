@@ -1521,11 +1521,7 @@ function createPopupLayer<
           focused = undefined
         }
       })
-      const watched = {
-        childList: true,
-        subtree: true,
-        attributeFilter: ["disabled", "inert", "hidden", "style", "class"],
-      }
+      const watched = { childList: true, subtree: true, attributes: true }
       const track = (target: Element) => {
         focused = target
         for (
