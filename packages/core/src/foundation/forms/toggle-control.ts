@@ -11,7 +11,11 @@ import {
 import { checkedAttrs } from "../kernel/attrs"
 import type { ChangeDetails, ChangeOptions } from "../kernel/details"
 import type { PrimitiveContext, SlotFactory } from "../kernel/primitive-types"
-import { buttonElement, type ButtonElement } from "../platform/button"
+import {
+  actsAsButton,
+  buttonElement,
+  type ButtonElement,
+} from "../platform/button"
 import { keepsValueOnReset } from "./value"
 
 /**
@@ -317,7 +321,7 @@ function toggleSlots<
         disabled: state.disabled ? "" : undefined,
         // A native button is a tab stop already, so a tabindex it's given stays.
         tabindex:
-          state.element === "other" && !isDisabled(state) ? "0" : undefined,
+          actsAsButton(state.element) && !isDisabled(state) ? "0" : undefined,
         ...toggleDataAttrs(state),
       }),
       press: ({ api }, event) => {

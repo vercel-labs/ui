@@ -4,8 +4,14 @@
 import { withSource } from "../kernel/details"
 import { trusted } from "../kernel/trusted"
 
-/** What a button-like part is rendered as, `unknown` until it binds. */
-type ButtonElement = "button" | "link" | "other" | "unknown"
+/**
+ * What a button-like part is rendered as, `unknown` until it binds. A custom
+ * element acts like any other element, but keeps a button's `type`.
+ */
+type ButtonElement = "button" | "link" | "other" | "custom" | "unknown"
+
+const actsAsButton = (element: ButtonElement) =>
+  element === "other" || element === "custom"
 
 /**
  * Whether an element takes a button's `type`: a `<button>`, an `<input>`, or
@@ -24,7 +30,7 @@ function buttonElement(el: HTMLElement) {
   if (el.matches("a[href]")) {
     return "link"
   }
-  return "other"
+  return el.localName.includes("-") ? "custom" : "other"
 }
 
 // The role a button-like part's slot declares: a native button or a link keeps its own.
@@ -33,7 +39,7 @@ function buttonRole<State>(
 ) {
   return {
     role: (state: State, context: { key: string }) =>
-      elementOf(state, context) === "other" ? ("button" as const) : undefined,
+      actsAsButton(elementOf(state, context)) ? ("button" as const) : undefined,
     roles: ["button"] as const,
   }
 }
@@ -57,13 +63,11 @@ function buttonElementAttrs(
   const leavesTabOrder = unfocusable && !mayBeNative
   const defaultTabindex = leavesTabOrder
     ? "-1"
-    : element === "other"
+    : actsAsButton(element)
       ? "0"
       : undefined
   return {
-    // The kernel leaves it off once the part binds to an element that doesn't
-    // take it (`takesButtonType`), like a link or a <div>.
-    type: options.type,
+    type: mayBeNative || element === "custom" ? options.type : undefined,
     disabled: mayBeNative && unfocusable ? "" : undefined,
     "aria-disabled":
       options.disabled && (unknown || !(native && unfocusable))
@@ -95,7 +99,7 @@ function keyClick(event: KeyboardEvent, el: HTMLElement) {
 // parts rendered as something that isn't a button or a link. Space never
 // scrolls the page. Buttons and links activate themselves.
 function buttonKeydown(event: KeyboardEvent, el: HTMLElement) {
-  if (event.target !== el || buttonElement(el) !== "other") {
+  if (event.target !== el || !actsAsButton(buttonElement(el))) {
     return
   }
   if (event.key === "Enter") {
@@ -112,7 +116,7 @@ function buttonKeyup(event: KeyboardEvent, el: HTMLElement) {
   if (
     event.target === el &&
     event.key === " " &&
-    buttonElement(el) === "other"
+    actsAsButton(buttonElement(el))
   ) {
     keyClick(event, el)
   }
@@ -141,6 +145,7 @@ function opensElsewhere(event: Event | undefined, el: HTMLElement | undefined) {
 }
 
 export {
+  actsAsButton,
   buttonElement,
   buttonElementAttrs,
   type ButtonElement,

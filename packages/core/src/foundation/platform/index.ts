@@ -3,6 +3,7 @@
 // don't pay for it.
 export { announce, prepareAnnouncements, setAnnouncer } from "./announce"
 export {
+  actsAsButton,
   buttonElement,
   buttonElementAttrs,
   type ButtonElement,
