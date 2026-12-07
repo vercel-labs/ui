@@ -216,12 +216,15 @@ const switchOnly = ["motion/presence", "kernel/live"]
 const absent = {
   "@ui-sdk/react/switch": switchOnly,
   "@ui-sdk/vue/switch": switchOnly,
-  // A tooltip copies its text without the accessible-name algorithm.
+  // A tooltip copies its text, and a combobox, command or autocomplete reads
+  // its field's labels, without the accessible-name algorithm.
   ...Object.fromEntries(
-    adapters.map(({ name }) => [
-      `@ui-sdk/${name}/tooltip`,
-      ["text/accessible-name"],
-    ])
+    adapters.flatMap(({ name }) =>
+      ["tooltip", "combobox", "command", "autocomplete"].map((entry) => [
+        `@ui-sdk/${name}/${entry}`,
+        ["text/accessible-name"],
+      ])
+    )
   ),
   // A textarea follows `autoResize` without the narrowing selectors lists
   // use. Solid's and Svelte's adapters subscribe every part through them.

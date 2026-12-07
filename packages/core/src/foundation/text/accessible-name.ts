@@ -2,6 +2,7 @@
 // (https://www.w3.org/TR/accname-1.2/#computation-steps) without layout, so
 // the testing kit, the agent, Dialog and development warnings agree on it.
 import { apart } from "./apart"
+import { labelElements } from "./labels"
 
 // The roles elements have without a `role` attribute, for the ones patterns use.
 const implicitRoles: [selector: string, role: string][] = [
@@ -141,16 +142,6 @@ function contentOf(el: Element, labelling = false, hidden?: boolean) {
 
 const collapse = (text: string) => text.replace(/\s+/g, " ").trim()
 
-// Only labelable elements have `labels`, and a custom element can hold its own
-// value there, like an option of that name. Read only when needed: Chromium
-// walks the page for them.
-function labelElements(el: Element) {
-  const labels = (el as { labels?: unknown }).labels
-  return labels && typeof (labels as NodeList).item === "function"
-    ? [...(labels as NodeListOf<HTMLLabelElement>)]
-    : []
-}
-
 const labelsOf = (el: Element) =>
   labelElements(el)
     .map((label) => contentOf(label))
@@ -172,7 +163,7 @@ const nameSources = [
 ]
 
 // The same sources with labels last, for asking only whether there's a name.
-// A plain list, so a bundle that needs none of this file can leave it out.
+// Written out, since a call at the top of a file keeps it in every bundle.
 const labelsLast = [
   labelledByOf,
   ariaLabelOf,
@@ -207,10 +198,4 @@ function hasAccessibleName(el: Element) {
   return firstName(el, labelsLast) !== ""
 }
 
-export {
-  accessibleName,
-  hasAccessibleName,
-  labelElements,
-  namedByContent,
-  roleOf,
-}
+export { accessibleName, hasAccessibleName, namedByContent, roleOf }

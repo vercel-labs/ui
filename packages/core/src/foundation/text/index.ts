@@ -4,7 +4,6 @@
 export {
   accessibleName,
   hasAccessibleName,
-  labelElements,
   namedByContent,
   roleOf,
 } from "./accessible-name"
@@ -12,6 +11,7 @@ export { apart } from "./apart"
 export { textDiff, textFieldAdapter } from "./caret"
 export { fuzzyFilter } from "./fuzzy"
 export { createInputHistory, type InputHistoryOptions } from "./input-history"
+export { labelElements } from "./labels"
 export { bindPageLocale, localeOf, pageLocale } from "./locale"
 export {
   foldText,
