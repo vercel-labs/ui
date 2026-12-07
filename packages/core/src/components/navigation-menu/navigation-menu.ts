@@ -438,7 +438,6 @@ const navigationMenuPrimitive = /* @__PURE__ */ definePrimitive({
         "aria-expanded": String(state.value === key),
         "aria-controls": isShown(state, key) ? contentId(id, key) : undefined,
         disabled: props.disabled ? "" : undefined,
-        "aria-disabled": props.disabled ? "true" : undefined,
         "data-disabled": props.disabled ? "" : undefined,
         ...openAttrs(state.value === key),
       }),

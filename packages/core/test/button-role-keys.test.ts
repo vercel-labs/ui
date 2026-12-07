@@ -298,11 +298,3 @@ test("a trigger rendered as a field keeps its own role and keys", () => {
     expect(field.hasAttribute("tabindex")).toBe(false)
   }
 })
-
-test("a disabled popover trigger says so to assistive tech when it isn't a native button", () => {
-  const instance = popover({ id: "p" })
-  const own = attrs(instance.part("trigger", { disabled: true }))
-  expect(own["aria-disabled"]).toBe("true")
-  expect(own.disabled).toBe("")
-  instance.destroy()
-})

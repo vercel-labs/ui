@@ -374,8 +374,7 @@ function disabledTriggerAttrs(props: {
   const focusable = props.disabled && props.focusableWhenDisabled
   return {
     disabled: props.disabled && !focusable ? "" : undefined,
-    // A trigger that isn't a native button ignores `disabled`.
-    "aria-disabled": props.disabled ? "true" : undefined,
+    "aria-disabled": focusable ? "true" : undefined,
     "data-disabled": props.disabled ? "" : undefined,
   }
 }
