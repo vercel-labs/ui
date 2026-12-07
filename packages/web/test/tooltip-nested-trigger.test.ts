@@ -15,10 +15,10 @@ beforeAll(() => {
 
 test("a tooltip trigger around another tooltip's button describes its own element, not that button", async () => {
   document.body.innerHTML = `
-    <ui-tooltip id="row">
+    <ui-tooltip>
       <ui-tooltip-trigger>
         <span tabindex="0">Invoice 1042
-          <ui-tooltip id="archive">
+          <ui-tooltip>
             <ui-tooltip-trigger><button>Archive</button></ui-tooltip-trigger>
             <ui-tooltip-content>Archive this invoice</ui-tooltip-content>
           </ui-tooltip>
@@ -27,14 +27,16 @@ test("a tooltip trigger around another tooltip's button describes its own elemen
       <ui-tooltip-content>Paid on March 3</ui-tooltip-content>
     </ui-tooltip>`
   await wait()
-  const content = (tooltip: string) =>
-    document.querySelector(`#${tooltip} > ui-tooltip-content`)!.id
+  const content = (text: string) =>
+    [...document.querySelectorAll("ui-tooltip-content")].find(
+      (el) => el.textContent === text
+    )!.id
   expect(document.querySelector("span")!.getAttribute("aria-describedby")).toBe(
-    content("row")
+    content("Paid on March 3")
   )
   expect(
     document.querySelector("button")!.getAttribute("aria-describedby")
-  ).toBe(content("archive"))
+  ).toBe(content("Archive this invoice"))
 })
 
 test("a hover card trigger around a tooltip's button opens from its own element", async () => {
