@@ -93,6 +93,8 @@ function writeStyle(doc: Document, id: string, css: string) {
   }
   const view = doc.defaultView
   if (pageNonce(doc) === "" && view && "adoptedStyleSheets" in doc) {
+    // A `<style>` written before the tag appeared gives way to the sheet.
+    doc.getElementById(id)?.remove()
     adoptStyle(doc, view, id, css)
   } else {
     appendStyle(doc, id, css)
@@ -104,8 +106,11 @@ function writeStyle(doc: Document, id: string, css: string) {
 const styleText = new WeakMap<Element, string>()
 
 function appendStyle(doc: Document, id: string, css: string) {
-  const existing = doc.getElementById(id)
-  if (existing) {
+  const nonce = pageNonce(doc)
+  const existing = doc.getElementById(id) as HTMLStyleElement | null
+  // A style written before the tag gave its nonce stays blocked, so one with
+  // the nonce replaces it.
+  if (existing && (!nonce || existing.nonce === nonce)) {
     if (styleText.get(existing) === css) {
       return
     }
@@ -117,12 +122,15 @@ function appendStyle(doc: Document, id: string, css: string) {
   }
   const style = doc.createElement("style")
   style.id = id
-  const nonce = pageNonce(doc)
   if (nonce) {
     style.nonce = nonce
   }
   style.textContent = css
   styleText.set(style, css)
+  if (existing) {
+    existing.replaceWith(style)
+    return
+  }
   const ours = doc.head.querySelectorAll(':scope > style[id^="ui-sdk-"]')
   if (ours.length) {
     ours[ours.length - 1].after(style)
