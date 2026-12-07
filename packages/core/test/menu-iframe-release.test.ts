@@ -10,9 +10,8 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-
-function pointer(target: Element, type: string, x: number) {
+// The hold is timed by the events' timeStamp, so each press says when it happened.
+function pointer(target: Element, type: string, x: number, at: number) {
   const view = target.ownerDocument.defaultView!
   const event = new view.MouseEvent(type, {
     bubbles: true,
@@ -23,10 +22,11 @@ function pointer(target: Element, type: string, x: number) {
     clientY: 0,
   })
   Object.defineProperty(event, "pointerType", { value: "mouse" })
+  Object.defineProperty(event, "timeStamp", { value: at })
   target.dispatchEvent(event)
 }
 
-test("in an iframe, a press dragged from the trigger and released on an item chooses it", async () => {
+test("in an iframe, a press dragged from the trigger and released on an item chooses it", () => {
   const actions: string[] = []
   const view = mount(
     menu,
@@ -37,15 +37,14 @@ test("in an iframe, a press dragged from the trigger and released on an item cho
   const frame = document.createElement("iframe")
   document.body.append(frame)
   frame.contentDocument!.body.append(view.root)
-  pointer(view.part("trigger")!, "pointerdown", 0)
+  pointer(view.part("trigger")!, "pointerdown", 0, 1000)
   expect(view.state.open).toBe(true)
-  await wait(250)
   const item = view.part("content")!.querySelector("[role=menuitem]")!
-  pointer(item, "pointerup", 40)
+  pointer(item, "pointerup", 40, 1250)
   expect(actions).toEqual(["open"])
 })
 
-test("in an iframe, a press dragged from a select's trigger and released on an item chooses it", async () => {
+test("in an iframe, a press dragged from a select's trigger and released on an item chooses it", () => {
   const view = mount(
     select,
     {},
@@ -55,10 +54,9 @@ test("in an iframe, a press dragged from a select's trigger and released on an i
   const frame = document.createElement("iframe")
   document.body.append(frame)
   frame.contentDocument!.body.append(view.root)
-  pointer(view.part("trigger")!, "pointerdown", 0)
+  pointer(view.part("trigger")!, "pointerdown", 0, 1000)
   expect(view.state.open).toBe(true)
-  await wait(250)
   const item = view.part("content")!.querySelectorAll("[role=option]")[1]
-  pointer(item, "pointerup", 40)
+  pointer(item, "pointerup", 40, 1250)
   expect(view.state.value).toBe("b")
 })
