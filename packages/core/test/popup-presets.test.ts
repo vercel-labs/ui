@@ -19,6 +19,7 @@ import {
   selectPreset,
   triggerMenuPreset,
 } from "../src/foundation/popups/popup-presets"
+import { popupModality } from "../src/foundation/popups/popup-modality"
 import { popupSlots } from "../src/foundation/popups/popup-slots"
 import { dialog } from "../src/components/dialog/dialog"
 import { mount } from "../src/testing"
@@ -161,7 +162,7 @@ describe("modality", () => {
 
   test("follows keys on the trigger that took the popup over", async () => {
     const view = mount(
-      popupOn({ ...popoverPreset, modality: true }),
+      popupOn({ ...popoverPreset, modality: popupModality }),
       {},
       `<div><trigger>A</trigger><trigger>B</trigger><content><button>Save</button></content></div>`
     )

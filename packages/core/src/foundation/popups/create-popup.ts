@@ -7,7 +7,6 @@
 import { deriveFromOptions } from "../kernel/derive"
 import { createChange } from "../kernel/input-source"
 import { elements } from "../kernel/elements"
-import { modalityOf, sourceOf, trackModality } from "../kernel/modality"
 import type { ChangeDetails } from "../kernel/details"
 import type {
   Part,
@@ -398,6 +397,7 @@ function createPopup<
   const hover = preset.hover?.(core, group)
   const focus = preset.focus?.(core)
   const triggerName = preset.triggerName?.(core)
+  const modality = preset.modality?.(core)
   preset.resetStyles?.prepare(context.label, contentSlot)
   preset.placement?.prepare()
 
@@ -458,15 +458,11 @@ function createPopup<
         : dismiss("escape-key", { event, focus: true }),
     onShow(layer) {
       const cleanup = rules?.onShow?.(layer)
-      const el = preset.modality ? popup.element() : undefined
+      const el = modality && popup.element()
       if (!el) {
         return cleanup
       }
-      const opener = popup.opener()
-      const by = /^(imperative|initial)$/.test(opener) ? sourceOf() : opener
-      const untrack = trackModality(el, modalityOf(by), () =>
-        rules?.modalityKeys ? rules.modalityKeys() : [triggerElement()]
-      )
+      const untrack = modality(el)
       return () => {
         cleanup?.()
         untrack()

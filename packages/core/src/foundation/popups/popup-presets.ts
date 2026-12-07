@@ -18,6 +18,7 @@ import {
   triggerName,
   type warmGroup,
 } from "./popup-features"
+import { popupModality } from "./popup-modality"
 import { createPopupPayload } from "./popup-payload"
 import { createPresentation } from "./presentation"
 
@@ -84,7 +85,7 @@ type PopupPreset = {
   /** Undoing the browser's own popover styles. */
   resetStyles?: typeof styleReset
   /** Writing `data-modality` on its content, `"keyboard"` or `"pointer"`, for how the user works in it now, so a highlighted item can be styled by it. */
-  modality?: boolean
+  modality?: typeof popupModality
 }
 
 /**
@@ -159,7 +160,7 @@ const menuPreset = {
   dismissal: createDismissal,
   placement,
   presentation: sheetPresentation,
-  modality: true,
+  modality: popupModality,
 } satisfies PopupPreset
 
 // Select's: like a native select, Tab closes it and focus moves on from the
@@ -171,7 +172,7 @@ const selectPreset = {
   dismissal: createDismissal,
   placement,
   presentation: sheetPresentation,
-  modality: true,
+  modality: popupModality,
 } satisfies PopupPreset
 
 // The list of Combobox and Autocomplete: focus stays in their input while
@@ -183,7 +184,7 @@ const comboboxPreset = {
   dismissal: createDismissal,
   placement,
   presentation: sheetPresentation,
-  modality: true,
+  modality: popupModality,
 } satisfies PopupPreset
 
 // Date Picker's calendar: placed beside its input and presenting as a sheet,
@@ -202,7 +203,7 @@ const triggerMenuPreset = {
   behavior: "combobox",
   dismissal: createDismissal,
   placement,
-  modality: true,
+  modality: popupModality,
 } satisfies PopupPreset
 
 export {

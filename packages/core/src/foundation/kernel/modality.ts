@@ -335,7 +335,7 @@ function trackInlineModality(el: HTMLElement) {
       end()
     }
   }
-  if (el.contains(el.ownerDocument.activeElement)) {
+  if (el.contains((el.getRootNode() as Document | ShadowRoot).activeElement)) {
     start()
   }
   el.addEventListener("focusin", onFocusIn)
