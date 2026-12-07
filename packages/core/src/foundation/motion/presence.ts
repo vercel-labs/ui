@@ -1,7 +1,6 @@
-// Enter and exit animations without a framework. The popup gets
-// data-starting-style for its first frame and data-ending-style while it
-// animates out. Unmounting waits for every running animation, with a timeout
-// from the computed durations so an infinite or stuck animation cannot block it.
+// Enter and exit animations without a framework: data-starting-style for the
+// first frame, data-ending-style while animating out, from animateOut and from
+// a part's attrs (exitAttrs). Unmounting waits for them, with a timeout.
 import { dev, measured } from "#dev"
 import { entering } from "../platform/style"
 
@@ -121,10 +120,20 @@ function remaining(animations: Animation[]) {
     if (!timing || !Number.isFinite(end)) {
       continue
     }
-    longestLeft = Math.max(longestLeft, end - (Number(timing.localTime) || 0))
+    const left = end - (Number(timing.localTime) || 0)
+    longestLeft = Math.max(longestLeft, left + (isHeld(animation) ? held : 0))
   }
   return longestLeft
 }
+
+// An animation held paused at its start until a first frame, like a sheet's
+// open, hasn't started yet: it may start as late as a slow first frame.
+const held = 1000
+
+const isHeld = (animation: Animation) =>
+  animation.playState === "paused" &&
+  animation.startTime === null &&
+  !Number(animation.currentTime)
 
 // A scroll-driven animation runs on its scroller's timeline, so it has no end in time.
 const onClock = (animation: Animation) =>
@@ -198,8 +207,9 @@ function writeOpen(el: HTMLElement, open: boolean) {
  * it animates out, then `done`, once every running animation has finished or
  * a timeout from the computed durations has passed. Unmount the element in
  * `done`: after an animation it keeps `data-ending-style` until then, and
- * loses it and `inert` two frames later if it stays mounted. Returns a
- * cleanup that stops it.
+ * loses it and `inert` two frames later if it stays mounted. Keep the part
+ * rendered with its closed state until `done`, so a framework render before
+ * then doesn't bring back its open look. Returns a cleanup that stops it.
  * @stable
  */
 function animateOut(el: HTMLElement, done: () => void) {
@@ -229,6 +239,13 @@ function animateOutTogether(els: HTMLElement[], done: () => void) {
   )
   return () => stops.forEach((stop) => stop())
 }
+
+// A part rendered while it animates out carries the ending style, so a
+// framework that renders a controlled change before the instance hears it,
+// like React, commits it with the state that starts the exit.
+const exitAttrs = (exiting: boolean) => ({
+  "data-ending-style": exiting ? "" : undefined,
+})
 
 function exit(
   el: HTMLElement,
@@ -280,4 +297,11 @@ function exit(
   }
 }
 
-export { animateEntering, animateIn, animateOut, animateOutTogether, writeOpen }
+export {
+  animateEntering,
+  animateIn,
+  animateOut,
+  animateOutTogether,
+  exitAttrs,
+  writeOpen,
+}
