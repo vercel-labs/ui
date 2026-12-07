@@ -50,13 +50,21 @@ function pastedFiles(event: ClipboardEvent) {
 
 // Cells copied from a spreadsheet carry a picture of themselves beside their
 // text and HTML, so a paste into a text field is the text's. A file copied in
-// a file manager carries no HTML, and a copied image no text.
+// a file manager carries no HTML, and a copied image no text but its URL.
 function pastesText(event: ClipboardEvent) {
   const data = event.clipboardData
   if (!isField(event.target) || !data) {
     return false
   }
-  return !!data.getData("text/html") && !!data.getData("text/plain").trim()
+  const text = data.getData("text/plain").trim()
+  const html = data
+    .getData("text/html")
+    .replace(/<!--[\s\S]*?-->|<\/?(?:html|head|body|meta)\b[^>]*>/gi, "")
+    .trim()
+  if (!text || !html) {
+    return false
+  }
+  return !/^[a-z][\w+.-]*:\S+$/i.test(text) || !/^<img\b[^>]*>$/i.test(html)
 }
 
 const systemFiles = new Set([".DS_Store", "Thumbs.db", "desktop.ini"])
