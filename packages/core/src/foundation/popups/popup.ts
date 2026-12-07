@@ -1503,9 +1503,20 @@ function createPopupLayer<
         })
       }
       // Firefox and Safari fire no focusout for a focused element that's
-      // removed, disabled, hidden or made inert.
-      const lost = new MutationObserver(() => {
-        if (focused && focusLost(focused)) {
+      // removed, disabled, hidden or made inert. Only a change around it can
+      // hide it, so positioning the popup never forces a style read.
+      const lost = new MutationObserver((records) => {
+        if (!focused) {
+          return
+        }
+        const target = focused
+        const around = records.some(
+          (record) =>
+            record.type === "attributes" &&
+            record.target !== el &&
+            composedContains(record.target, target)
+        )
+        if (!focused.isConnected || (around && focusLost(focused))) {
           recover(focused)
           focused = undefined
         }
