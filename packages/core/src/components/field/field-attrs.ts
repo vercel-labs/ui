@@ -1,5 +1,6 @@
 import type { FieldApi, FieldErrorProps } from "./field"
 import type { Validity } from "./field-control"
+import { ownLabel } from "../../foundation/forms/control"
 import { fieldControlId, formInternals } from "../../foundation/forms/form"
 import { madeLabel } from "../../foundation/kernel/part"
 import type { Store } from "../../foundation/kernel/store"
@@ -163,15 +164,7 @@ function bindFoundControl(
     const { id: _id, ...attrs } = controlAttrs(
       state,
       api,
-      {
-        id: control.id,
-        describedBy,
-        // A thumb's `aria-label` tells a range's thumbs apart, so a single
-        // thumb still takes the field's label.
-        label: control.matches('[data-slot="slider-thumb-input"]')
-          ? undefined
-          : (control.getAttribute("aria-label") ?? undefined),
-      },
+      { id: control.id, describedBy, label: ownLabel(control) },
       fieldControlId(api.id)
     )
     const { descriptions, errors } = references(state, api)

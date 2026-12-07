@@ -199,12 +199,7 @@ const SliderThumbInput = defineComponent({
       // still takes the field's label.
       return h(
         "input",
-        field
-          ? {
-              ...field.props({ ...input, "aria-label": undefined }),
-              "aria-label": input["aria-label"],
-            }
-          : input
+        field ? field.props(input, { label: undefined }) : input
       )
     }
   },

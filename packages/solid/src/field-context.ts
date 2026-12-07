@@ -38,14 +38,14 @@ function useFieldControl(own?: { id?: unknown }) {
     disabled: field.disabled,
     // Merges the field's attributes for its control into the control's props,
     // keeping the control's own description ahead of the field's. The field
-    // decides the id.
-    props: (props: Record<string, any>) => {
+    // decides the id. `named.label` replaces the `aria-label` the field yields to.
+    props: (props: Record<string, any>, named?: { label?: string }) => {
       const merged = field.slot(
         "control",
         () => ({
           id: untrack(() => (own ?? props).id) as string | undefined,
           describedBy: props["aria-describedby"],
-          label: props["aria-label"],
+          label: named ? named.label : props["aria-label"],
         }),
         merge(omit(props, "id", "aria-labelledby"), {
           get "aria-labelledby"() {
@@ -79,7 +79,8 @@ function useFieldControl(own?: { id?: unknown }) {
 function joinField(
   field: ReturnType<typeof useFieldControl>,
   props: Record<string, any>,
-  tag: keyof JSX.IntrinsicElements
+  tag: keyof JSX.IntrinsicElements,
+  named?: { label?: string }
 ) {
   if (!field) {
     return props
@@ -92,7 +93,7 @@ function joinField(
       if (!joined || render !== last) {
         last = render
         joined = (merged: Record<string, any>, state: unknown) => {
-          const element = field.props(merged)
+          const element = field.props(merged, named)
           if (typeof render === "function") {
             return render(element, state)
           }

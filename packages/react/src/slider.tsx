@@ -201,10 +201,7 @@ function ThumbInput({
     // A thumb's `aria-label` tells a range's thumbs apart, so a single thumb
     // still takes the field's label.
     const { value, ...rest }: Record<string, any> = field
-      ? {
-          ...field.props({ ...input, "aria-label": undefined }),
-          "aria-label": input["aria-label"],
-        }
+      ? field.props(input, { label: undefined })
       : input
     return <input {...rest} defaultValue={value} />
   }

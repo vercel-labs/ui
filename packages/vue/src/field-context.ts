@@ -30,8 +30,8 @@ function useFieldControl(own?: Record<string, unknown>) {
     disabled: field.disabled,
     // Merges the field's attributes for its control into the control's props,
     // keeping the control's own description ahead of the field's. The field
-    // decides the id.
-    props: (props: Record<string, any>) => {
+    // decides the id. `named.label` replaces the `aria-label` the field yields to.
+    props: (props: Record<string, any>, named?: { label?: string }) => {
       const id = (own ?? props).id as string | undefined
       const label = props["aria-labelledby"]
       const merged = field.slot(
@@ -39,7 +39,7 @@ function useFieldControl(own?: Record<string, unknown>) {
         {
           id,
           describedBy: props["aria-describedby"],
-          label: props["aria-label"],
+          label: named ? named.label : props["aria-label"],
         },
         {
           ...props,

@@ -37,6 +37,13 @@ function findControl(
   }
 }
 
+// The name a control gives itself, which a label around it yields to. A slider
+// thumb's `aria-label` tells a range's thumbs apart, so a label still names one alone.
+const ownLabel = (el: HTMLElement) =>
+  el.matches('[data-slot="slider-thumb-input"]')
+    ? undefined
+    : (el.getAttribute("aria-label") ?? undefined)
+
 /** Activates a control the way a native label does, and prevents the press's own default. */
 function activateControl(control: HTMLElement, event?: Event) {
   const role = control.getAttribute("role")
@@ -96,4 +103,10 @@ function pressesInside(
   return !!inner && inner !== el && el.contains(inner)
 }
 
-export { activateControl, findControl, pressesInside, unfocusableControl }
+export {
+  activateControl,
+  findControl,
+  ownLabel,
+  pressesInside,
+  unfocusableControl,
+}

@@ -15,6 +15,9 @@ function markup(options: ReturnType<typeof sliderOptions>) {
     options.minSteps === undefined
       ? ""
       : ` min-steps-between-thumbs="${options.minSteps}"`
+  const thumbLabel = options.thumbLabel
+    ? ` aria-label="${options.thumbLabel}"`
+    : ""
   const track = (thumbs: string) => `
     <ui-slider-control class="slider-control">
       <ui-slider-track class="slider-track">
@@ -30,7 +33,7 @@ function markup(options: ReturnType<typeof sliderOptions>) {
           <ui-field-label>${f.volume.label}</ui-field-label>
           <ui-slider id="volume" name="${f.volume.name}" default-value="${options.volume}"${shared}>
             <ui-slider-value class="slider-value"></ui-slider-value>
-            ${track(`<ui-slider-thumb class="slider-thumb"></ui-slider-thumb>`)}
+            ${track(`<ui-slider-thumb class="slider-thumb"${thumbLabel}></ui-slider-thumb>`)}
           </ui-slider>
           <ui-field-description>${f.volume.description}</ui-field-description>
         </ui-field>
