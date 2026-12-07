@@ -1,7 +1,13 @@
 import { tooltip } from "@ui-sdk/core/tooltip"
 import { tooltipArrow, tooltipShortcut } from "@ui-sdk/core/renderer"
 import { createParts } from "./define-element"
-import { popupApi, popupKinds, popupPortal, popupState } from "./popup"
+import {
+  hoverTarget,
+  popupApi,
+  popupKinds,
+  popupPortal,
+  popupState,
+} from "./popup"
 
 const owner = "ui-tooltip"
 
@@ -34,9 +40,7 @@ function defineTooltipElements() {
     trigger: {
       tag: "ui-tooltip-trigger",
       display: "contents",
-      target: (el) =>
-        el.querySelector<HTMLElement>("button, a[href]") ??
-        (el.firstElementChild as HTMLElement),
+      target: (el) => hoverTarget(el, "button, a[href]"),
     },
     content: { tag: "ui-tooltip-content", kinds: popupKinds },
     arrow: {

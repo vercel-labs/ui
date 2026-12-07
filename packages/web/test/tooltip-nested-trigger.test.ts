@@ -1,0 +1,60 @@
+// @vitest-environment jsdom
+import { beforeAll, expect, test } from "vitest"
+import { defineHoverCardElements } from "../src/hover-card"
+import { defineTooltipElements } from "../src/tooltip"
+
+const wait = () => new Promise((resolve) => setTimeout(resolve, 10))
+
+beforeAll(() => {
+  ;(
+    Element.prototype as { getAnimations?: () => Animation[] }
+  ).getAnimations ??= () => []
+  defineTooltipElements()
+  defineHoverCardElements()
+})
+
+test("a tooltip trigger around another tooltip's button describes its own element, not that button", async () => {
+  document.body.innerHTML = `
+    <ui-tooltip id="row">
+      <ui-tooltip-trigger>
+        <span tabindex="0">Invoice 1042
+          <ui-tooltip id="archive">
+            <ui-tooltip-trigger><button>Archive</button></ui-tooltip-trigger>
+            <ui-tooltip-content>Archive this invoice</ui-tooltip-content>
+          </ui-tooltip>
+        </span>
+      </ui-tooltip-trigger>
+      <ui-tooltip-content>Paid on March 3</ui-tooltip-content>
+    </ui-tooltip>`
+  await wait()
+  const content = (tooltip: string) =>
+    document.querySelector(`#${tooltip} > ui-tooltip-content`)!.id
+  expect(document.querySelector("span")!.getAttribute("aria-describedby")).toBe(
+    content("row")
+  )
+  expect(
+    document.querySelector("button")!.getAttribute("aria-describedby")
+  ).toBe(content("archive"))
+})
+
+test("a hover card trigger around a tooltip's button opens from its own element", async () => {
+  document.body.innerHTML = `
+    <ui-hover-card>
+      <ui-hover-card-trigger>
+        <span tabindex="0">Ada
+          <ui-tooltip>
+            <ui-tooltip-trigger><button>Follow</button></ui-tooltip-trigger>
+            <ui-tooltip-content>Follow Ada</ui-tooltip-content>
+          </ui-tooltip>
+        </span>
+      </ui-hover-card-trigger>
+      <ui-hover-card-content>Ada Lovelace</ui-hover-card-content>
+    </ui-hover-card>`
+  await wait()
+  expect(document.querySelector("span")!.getAttribute("data-slot")).toBe(
+    "hover-card-trigger"
+  )
+  expect(document.querySelector("button")!.getAttribute("data-slot")).toBe(
+    "tooltip-trigger"
+  )
+})
