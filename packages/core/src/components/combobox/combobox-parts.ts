@@ -50,6 +50,7 @@ import {
 } from "../../foundation/lists/listbox-parts"
 import { flagWhileBound, later } from "../../foundation/kernel/bound-keys"
 import { takeTypedText } from "../../foundation/forms/form"
+import { closeToFields } from "../../foundation/forms/field-root"
 import { bindFieldName } from "../../foundation/lists/field-name"
 import {
   inputState,
@@ -204,6 +205,16 @@ function overflowState(state: ComboboxState, api: ComboboxApi) {
   return next
 }
 
+const listContent = /* @__PURE__ */ listContentPart<
+  ComboboxState,
+  ComboboxApi
+>()
+
+const both = (one: () => void, other: () => void) => () => {
+  one()
+  other()
+}
+
 const comboboxSlots = (slot: SlotFactory<ComboboxState, ComboboxApi>) => ({
   root: slot(rootPart<ComboboxState, ComboboxApi>({ focusOnSelfClick: false })),
 
@@ -349,9 +360,12 @@ const comboboxSlots = (slot: SlotFactory<ComboboxState, ComboboxApi>) => ({
     },
   }),
 
+  // A field around the combobox doesn't reach into its popup: an input there searches the list.
   content: slot<ComboboxContentProps, ComboboxContentState>({
-    ...listContentPart<ComboboxState, ComboboxApi>(),
+    ...listContent,
     state: contentState,
+    connect: (el) => both(listContent.connect(el), closeToFields(el)),
+    bind: (el, part) => both(listContent.bind(el, part), closeToFields(el)),
   }),
 
   // The full-screen element a list presented as a sheet sits in, and the
