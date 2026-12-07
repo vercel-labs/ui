@@ -40,6 +40,28 @@ async function formData(page: Page) {
   })
 }
 
+// Moves the fixture to the end of a scroll area inside a positioned scroller,
+// and returns how far that outer scroller overflows. The scroll area isn't
+// positioned, so it doesn't clip absolutely positioned boxes inside it.
+function overflowAroundScrollArea(page: Page) {
+  return page.evaluate(() => {
+    const root = document.getElementById("root")!
+    const scroller = document.createElement("div")
+    scroller.style.cssText = "position:relative;height:320px;overflow:auto"
+    const area = document.createElement("div")
+    area.style.cssText = "height:100%;overflow:auto"
+    const content = document.createElement("div")
+    content.style.cssText = "padding:16px"
+    const spacer = document.createElement("div")
+    spacer.style.height = "600px"
+    root.before(scroller)
+    scroller.append(area)
+    area.append(content)
+    content.append(spacer, root)
+    return scroller.scrollHeight - scroller.clientHeight
+  })
+}
+
 // Error parts have no role. They're found by the class every implementation
 // gives them. Custom elements keep parts that aren't shown, hidden.
 const errors = (page: Page) => page.locator(".field-error:visible")
@@ -51,6 +73,7 @@ export {
   fillRequired,
   form,
   formData,
+  overflowAroundScrollArea,
   radio,
   save,
   submitted,
