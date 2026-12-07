@@ -1,4 +1,3 @@
-import { triggerKeydown } from "../../foundation/disclosure/disclosure"
 import {
   ownsEvent,
   registerPopupElement,
@@ -445,8 +444,7 @@ const navigationMenuPrimitive = /* @__PURE__ */ definePrimitive({
           api.internal.hoverMove(event, key, props.disabled),
         pointerleave: (event, { api, key }) =>
           api.internal.leaveTrigger(event, key),
-        keydown(event, { api, el, key, store }) {
-          triggerKeydown(event, el)
+        keydown(event, { api, key, store }) {
           // Tab from the open trigger moves into its panel, wherever it renders.
           if (store.get().value === key) {
             api.internal.surface().triggerKeydown(event)

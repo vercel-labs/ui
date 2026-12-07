@@ -548,7 +548,8 @@ function handlers(part: Part) {
     return kept.handlers
   }
   const { on: events, press: activate } = definition
-  if (!events && typeof activate !== "function") {
+  const button = canBeButton(definition)
+  if (!events && typeof activate !== "function" && !button) {
     kept.handlersFor = definition
     return (kept.handlers = emptyHandlers)
   }
@@ -572,11 +573,24 @@ function handlers(part: Part) {
         activate(context(part), event)
       }
     }
+  }
+  if (button) {
     pressByKey(kept, result)
   }
   kept.handlersFor = definition
   return (kept.handlers = result)
 }
+
+// A slot whose role can be a button, or that leaves the role to its element,
+// like a disclosure trigger rendered as a <div>.
+const canBeButton = (definition: {
+  role?: unknown
+  roles?: readonly string[]
+  press?: unknown
+}) =>
+  definition.role === "button" ||
+  !!definition.roles?.includes("button") ||
+  (definition.role === undefined && typeof definition.press === "function")
 
 // A part that says it's a button and renders as something else, like an SVG
 // group, takes a native button's keys, unless its own keydown handled them.
@@ -585,11 +599,17 @@ function pressByKey(
   result: Partial<Record<keyof EventMap, (event: Event) => void>>
 ) {
   const { keydown, keyup } = result
-  const button = (event: Event) =>
-    !!part.el &&
-    event.target === part.el &&
-    !ignoredKey(event) &&
-    part.el.getAttribute("role") === "button"
+  const leavesRole =
+    (definitionOf(part) as AnySlot & RoleFields<any, any, any>).role ===
+    undefined
+  const button = (event: Event) => {
+    const role = part.el?.getAttribute("role")
+    return (
+      event.target === part.el &&
+      !ignoredKey(event) &&
+      (role === "button" || (role === null && leavesRole))
+    )
+  }
   let spaceDown = false
   result.keydown = (event) => {
     keydown?.(event)
@@ -783,7 +803,9 @@ function bind(part: Part, el: HTMLElement, host: Host = { by: "core" }) {
 
   if (
     (host.by === "core" || host.attaches !== "all") &&
-    (definition.on || typeof definition.press === "function")
+    (definition.on ||
+      typeof definition.press === "function" ||
+      canBeButton(definition))
   ) {
     const attached =
       host.by === "framework" && host.attaches !== "all"
@@ -799,12 +821,9 @@ function bind(part: Part, el: HTMLElement, host: Host = { by: "core" }) {
       }
       if (
         !needsAttach &&
-        typeof definition.press === "function" &&
-        !(
-          attached.has("click") &&
-          attached.has("keydown") &&
-          attached.has("keyup")
-        )
+        ((typeof definition.press === "function" && !attached.has("click")) ||
+          (canBeButton(definition) &&
+            !(attached.has("keydown") && attached.has("keyup"))))
       ) {
         needsAttach = true
       }

@@ -1,7 +1,6 @@
 // What Button and Toggle share: a part that acts like a button whatever it's
 // rendered as. A native button keeps its own behavior, a link stays a link,
 // and anything else becomes a button.
-import { buttonKeydown, buttonKeyup } from "../kernel/button-keys"
 
 /** What a button-like part is rendered as, `unknown` until it binds. */
 type ButtonElement = "button" | "link" | "other" | "unknown"
@@ -86,8 +85,6 @@ export {
   buttonElement,
   buttonElementAttrs,
   type ButtonElement,
-  buttonKeydown,
-  buttonKeyup,
   buttonRole,
   opensElsewhere,
 }

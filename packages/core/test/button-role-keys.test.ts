@@ -2,10 +2,7 @@
 // A part with a button's role and a press, rendered as anything but a button,
 // presses on Enter and Space the way a native button does.
 import { afterEach, expect, test } from "vitest"
-import {
-  buttonKeydown,
-  buttonKeyup,
-} from "../src/foundation/kernel/button-keys"
+import { collapsible } from "../src/components/collapsible/collapsible"
 import { attrs, bind } from "../src/foundation/kernel/part"
 import { definePrimitive } from "../src/foundation/kernel/primitive"
 
@@ -34,10 +31,6 @@ const button = definePrimitive({
       role: "button",
       focus: "tab-stop",
       press: () => pressed.push("button"),
-      on: {
-        keydown: (event, { el }) => buttonKeydown(event, el!),
-        keyup: (event, { el }) => buttonKeyup(event, el!),
-      },
     }),
   }),
 })
@@ -126,4 +119,48 @@ test("a button part and another on the same element press once for each key", ()
   expect(pressed).toEqual(["card", "button"])
   key(el, "keydown", "Enter")
   expect(pressed).toEqual(["card", "button", "card", "button"])
+})
+
+test("a link that says it's a button presses on Space, and follows itself on Enter", () => {
+  const el = render("a")
+  el.setAttribute("href", "#")
+  key(el, "keydown", "Enter")
+  expect(pressed).toEqual([])
+  expect(key(el, "keydown", " ").defaultPrevented).toBe(true)
+  key(el, "keyup", " ")
+  expect(pressed).toEqual(["card"])
+})
+
+test("a collapsible trigger rendered as a div opens on Enter, and on Space as it comes up", () => {
+  const instance = collapsible({ id: "x" })
+  const el = document.body.appendChild(document.createElement("div"))
+  bind(instance.part("trigger"), el)
+  key(el, "keydown", "Enter")
+  expect(instance.api.isOpen()).toBe(true)
+  key(el, "keydown", " ")
+  expect(instance.api.isOpen()).toBe(true)
+  key(el, "keyup", " ")
+  expect(instance.api.isOpen()).toBe(false)
+})
+
+test("a held Enter on a div trigger opens it once", () => {
+  const instance = collapsible({ id: "x" })
+  const el = document.body.appendChild(document.createElement("div"))
+  bind(instance.part("trigger"), el)
+  key(el, "keydown", "Enter")
+  el.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Enter", repeat: true, bubbles: true })
+  )
+  expect(instance.api.isOpen()).toBe(true)
+})
+
+test("a disabled collapsible's div trigger ignores Enter and Space", () => {
+  const instance = collapsible({ id: "x", disabled: true })
+  const el = document.body.appendChild(document.createElement("div"))
+  el.setAttribute("aria-disabled", "true")
+  bind(instance.part("trigger"), el)
+  key(el, "keydown", "Enter")
+  key(el, "keydown", " ")
+  key(el, "keyup", " ")
+  expect(instance.api.isOpen()).toBe(false)
 })

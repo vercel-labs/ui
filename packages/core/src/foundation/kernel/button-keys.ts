@@ -1,24 +1,18 @@
 // Enter presses a button as it goes down and Space as it comes up, as a native
 // button does, for a part rendered as anything else. Space never scrolls the
-// page. Buttons and links activate themselves.
+// page. A button presses itself, and a link follows itself on Enter.
 import { withSource } from "./details"
 import { trusted } from "./trusted"
 
-// A key two button parts on one element both hear, like a Button that renders
-// another, presses once.
-const pressedBy = new WeakSet<Event>()
-
-const isNative = (el: Element) =>
-  el.tagName === "BUTTON" || el.matches("a[href]")
+const pressesItself = (el: Element, key: string) =>
+  el.tagName === "BUTTON" ||
+  (el.matches("a[href]") &&
+    (key === "Enter" || el.getAttribute("role") !== "button"))
 
 // The click a key makes reports the person's key, as a native button's own
 // click does, since a script's click reports itself as programmatic. A key an
 // agent sends isn't a person's, so its click keeps the agent's source.
 function keyClick(event: KeyboardEvent, el: Element) {
-  if (pressedBy.has(event)) {
-    return
-  }
-  pressedBy.add(event)
   // An SVG element has no `click()`, so it gets the click a script would dispatch.
   const click = () =>
     typeof (el as HTMLElement).click === "function"
@@ -34,7 +28,7 @@ function keyClick(event: KeyboardEvent, el: Element) {
 }
 
 function buttonKeydown(event: KeyboardEvent, el: Element) {
-  if (event.target !== el || isNative(el)) {
+  if (event.target !== el || pressesItself(el, event.key)) {
     return
   }
   if (event.key === "Enter") {
@@ -48,7 +42,7 @@ function buttonKeydown(event: KeyboardEvent, el: Element) {
 }
 
 function buttonKeyup(event: KeyboardEvent, el: Element) {
-  if (event.target === el && event.key === " " && !isNative(el)) {
+  if (event.target === el && event.key === " " && !pressesItself(el, " ")) {
     keyClick(event, el)
   }
 }

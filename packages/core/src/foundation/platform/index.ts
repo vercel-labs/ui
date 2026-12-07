@@ -6,8 +6,6 @@ export {
   buttonElement,
   buttonElementAttrs,
   type ButtonElement,
-  buttonKeydown,
-  buttonKeyup,
   buttonRole,
   opensElsewhere,
 } from "./button"

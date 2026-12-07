@@ -11,5 +11,4 @@ export {
   openAttrs,
   type PanelBinding,
   supportsHiddenUntilFound,
-  triggerKeydown,
 } from "./disclosure"

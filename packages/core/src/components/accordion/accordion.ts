@@ -7,7 +7,6 @@ import {
   focusPressedTrigger,
   hiddenAttrs,
   openAttrs,
-  triggerKeydown,
 } from "../../foundation/disclosure/disclosure"
 import { stateAndRenders } from "../../foundation/motion/panel"
 import type { AccordionGeneric } from "./accordion-generic"
@@ -701,7 +700,6 @@ const accordionPrimitive = /* @__PURE__ */ definePrimitive({
         focusPressedTrigger(el)
         api.toggle(key, { reason: "trigger-press", event })
       },
-      on: { keydown: (event, { el }) => triggerKeydown(event, el) },
       bind: (el) => bindTriggerElement(el),
     }),
 

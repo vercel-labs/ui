@@ -5,7 +5,6 @@ import {
   focusPressedTrigger,
   hiddenAttrs,
   openAttrs,
-  triggerKeydown,
 } from "../../foundation/disclosure/disclosure"
 import { isDisabled, watchFormDisabled } from "../../foundation/forms/form"
 import { stateAndRenders } from "../../foundation/motion/panel"
@@ -291,7 +290,6 @@ const collapsiblePrimitive = /* @__PURE__ */ definePrimitive({
         focusPressedTrigger(el)
         api.toggle({ reason: "trigger-press", event })
       },
-      on: { keydown: (event, { el }) => triggerKeydown(event, el) },
       asleep(el) {
         trackInput()
         return bindTriggerElement(el)
