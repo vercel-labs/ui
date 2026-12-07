@@ -561,15 +561,32 @@ describe("the keyboard on a window", () => {
     const { move } = phone(800)
     const dialog = document.createElement("div")
     const composer = document.createElement("div")
-    cleanups.push(trackKeyboard(dialog), bindViewport(composer))
+    const bar = document.createElement("div")
+    box(bar, 740, 800)
+    cleanups.push(
+      trackKeyboard(dialog),
+      bindViewport(composer),
+      bindAvoidKeyboard(bar)
+    )
     const field = type()
     move({ height: 500 })
     field.blur()
-    expect(dialog.hasAttribute("data-keyboard")).toBe(true)
-    expect(composer.hasAttribute("data-keyboard")).toBe(true)
+    for (const el of [dialog, composer, bar]) {
+      expect(el.hasAttribute("data-keyboard")).toBe(true)
+    }
     move({ height: 800 })
-    expect(dialog.hasAttribute("data-keyboard")).toBe(false)
-    expect(composer.hasAttribute("data-keyboard")).toBe(false)
+    for (const el of [dialog, composer, bar]) {
+      expect(el.hasAttribute("data-keyboard")).toBe(false)
+    }
+  })
+
+  test("a focus change that changes nothing writes no styles on a tracked element", () => {
+    phone()
+    const region = document.createElement("div")
+    cleanups.push(trackKeyboard(region))
+    const setProperty = vi.spyOn(region.style, "setProperty")
+    tabThroughButtons(4)
+    expect(setProperty).not.toHaveBeenCalled()
   })
 
   test("a phone turned with the keyboard open keeps the keyboard", () => {
@@ -600,6 +617,38 @@ describe("the keyboard on a window", () => {
     move({ width: 800, height: 150, layoutHeight: 400 })
     expect(onChange.mock.lastCall?.[0]).toMatchObject({ keyboard: 250 })
     expect(dialog.hasAttribute("data-keyboard")).toBe(true)
+  })
+
+  test("a phone whose window shrinks with the keyboard, as some Android browsers do, keeps the keyboard", () => {
+    Object.defineProperty(window, "matchMedia", {
+      value: (query: string) => ({
+        media: query,
+        matches: query.includes("coarse"),
+      }),
+      configurable: true,
+    })
+    const outer = Object.getOwnPropertyDescriptor(window, "outerHeight")
+    Object.defineProperty(window, "outerHeight", {
+      value: 900,
+      configurable: true,
+    })
+    cleanups.push(() => {
+      delete (window as { matchMedia?: unknown }).matchMedia
+      delete (window as { outerHeight?: unknown }).outerHeight
+      if (outer) {
+        Object.defineProperty(window, "outerHeight", outer)
+      }
+    })
+    const { move } = phone(800)
+    const onChange = vi.fn()
+    cleanups.push(bindViewport(document.createElement("div"), { onChange }))
+    type()
+    Object.defineProperty(window, "outerHeight", {
+      value: 600,
+      configurable: true,
+    })
+    move({ height: 500, layoutHeight: 500 })
+    expect(onChange.mock.lastCall?.[0]).toMatchObject({ keyboard: 300 })
   })
 
   test("a touch laptop's window made shorter while a field has focus opens no keyboard", () => {

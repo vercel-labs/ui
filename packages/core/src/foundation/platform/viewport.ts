@@ -192,9 +192,10 @@ function bindAvoidKeyboard(el: HTMLElement) {
     return Math.round(Math.max(0, below))
   }
   let keyboard = 0
+  let open = false
   let lifted = 0
   const update = () => {
-    el.toggleAttribute("data-keyboard", keyboard > 0)
+    el.toggleAttribute("data-keyboard", open)
     const next = keyboard ? covered() : 0
     if (next === lifted) {
       return
@@ -215,8 +216,9 @@ function bindAvoidKeyboard(el: HTMLElement) {
     view.cancelAnimationFrame(frame)
     frame = view.requestAnimationFrame(update)
   }
-  const stop = followKeyboard(view, (_, height, event) => {
+  const stop = followKeyboard(view, (size, height, event) => {
     keyboard = height
+    open = isKeyboardOpen(view, size, height)
     if (event?.type === "scroll") {
       scrolled()
     } else {

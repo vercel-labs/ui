@@ -45,17 +45,18 @@ function keyboardHeight(view: Window) {
   // Without a touch screen there's no on-screen keyboard, and a window made
   // shorter only looks like one.
   const touch = view.matchMedia?.("(any-pointer: coarse)")
+  const fine = view.matchMedia?.("(pointer: fine)")
   let outer = view.outerHeight
   return (size: ViewportSize, event?: Event) => {
     const now = {
       width: size.width * size.scale,
       height: size.height * size.scale,
     }
-    // The window itself resized, like a touch laptop's: the page without a
-    // keyboard. A turn changes the width too, and is measured below.
+    // A touch laptop's window resized is the page without a keyboard, but a
+    // phone's can shrink with its keyboard. A turn is measured below.
     if (view.outerHeight !== outer) {
       outer = view.outerHeight
-      if (Math.abs(now.width - before.width) <= 1) {
+      if (fine?.matches && Math.abs(now.width - before.width) <= 1) {
         before = now
       }
     }
@@ -115,6 +116,13 @@ function trackKeyboard(
     return () => {}
   }
   let current: number | null = null
+  // A Toast region is always bound, and every focus change measures.
+  const write = (name: string, px: number) => {
+    const value = `${px}px`
+    if (el.style.getPropertyValue(name) !== value) {
+      el.style.setProperty(name, value)
+    }
+  }
   // `--keyboard-inset` stays the covered part alone, as components have always read it.
   const apply = (size: ViewportSize, height: number) => {
     const inset = keyboardInset(view, size, 0)
@@ -123,19 +131,10 @@ function trackKeyboard(
     if (changed) {
       onChange?.before()
     }
-    el.style.setProperty("--keyboard-inset", `${inset}px`)
-    el.style.setProperty(
-      "--visual-viewport-width",
-      `${Math.round(size.width)}px`
-    )
-    el.style.setProperty(
-      "--visual-viewport-height",
-      `${Math.round(size.height)}px`
-    )
-    el.style.setProperty(
-      "--visual-viewport-top",
-      `${Math.round(size.offsetTop)}px`
-    )
+    write("--keyboard-inset", inset)
+    write("--visual-viewport-width", Math.round(size.width))
+    write("--visual-viewport-height", Math.round(size.height))
+    write("--visual-viewport-top", Math.round(size.offsetTop))
     el.toggleAttribute("data-keyboard", isKeyboardOpen(view, size, height))
     if (changed) {
       onChange?.after()
