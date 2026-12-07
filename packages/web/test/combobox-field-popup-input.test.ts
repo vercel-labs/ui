@@ -65,13 +65,17 @@ test("an input beside the trigger is the field's control", async () => {
   expect(input.getAttribute("aria-labelledby")?.split(" ")).toContain(label.id)
 })
 
-test("an input beside the trigger stays the field's control while a sheet holds it in the popup", async () => {
-  const { input, label } = project(false, true)
-  await wait()
+function moveToHeader(input: HTMLInputElement) {
   const header = document.createElement("div")
   header.setAttribute("data-slot", "combobox-header")
   header.append(input.closest("ui-combobox-input")!)
   document.querySelector("ui-combobox-content")!.prepend(header)
+}
+
+test("an input beside the trigger stays the field's control while a sheet holds it in the popup", async () => {
+  const { input, label } = project(false, true)
+  await wait()
+  moveToHeader(input)
   await wait()
   expect(input.getAttribute("aria-labelledby")?.split(" ")).toContain(label.id)
 })
@@ -86,6 +90,17 @@ test("an input elsewhere in the popup isn't the field's control", async () => {
   await wait()
   expect(search.hasAttribute("aria-labelledby")).toBe(false)
   expect(search.getAttribute("aria-describedby") ?? "").not.toContain(
+    description.id
+  )
+})
+
+test("a search input in the popup keeps its own name while a sheet holds it in the header", async () => {
+  const { input, description } = project(true, true)
+  await wait()
+  moveToHeader(input)
+  await wait()
+  expect(input.hasAttribute("aria-labelledby")).toBe(false)
+  expect(input.getAttribute("aria-describedby") ?? "").not.toContain(
     description.id
   )
 })

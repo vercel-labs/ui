@@ -210,10 +210,10 @@ const listContent = /* @__PURE__ */ listContentPart<
   ComboboxApi
 >()
 
-// A sheet moves the input into the content's header while it's open, and
-// it stays the field's control.
-const inHeader = (control: Element) =>
-  !!control.closest('[data-slot="combobox-header"]')
+// Comboboxes whose input sits beside the trigger. A sheet moves it into the
+// content's header while it's open, and it stays the field's control there,
+// unlike an input authored in the content, which a sheet moves there too.
+const besideTrigger = /* @__PURE__ */ new WeakSet<object>()
 
 const both = (one: () => void, other: () => void) => () => {
   one()
@@ -327,6 +327,9 @@ const comboboxSlots = (slot: SlotFactory<ComboboxState, ComboboxApi>) => ({
         inline = bound && !el.closest('[data-slot="combobox-content"]')
         if (inline) {
           draft.inlineInput = true
+          besideTrigger.add(store)
+        } else if (bound && !el.closest('[data-slot="combobox-header"]')) {
+          besideTrigger.delete(store)
         }
       })
       const offInline = () => {
@@ -369,9 +372,17 @@ const comboboxSlots = (slot: SlotFactory<ComboboxState, ComboboxApi>) => ({
   content: slot<ComboboxContentProps, ComboboxContentState>({
     ...listContent,
     state: contentState,
-    connect: (el) => both(listContent.connect(el), closeToFields(el, inHeader)),
+    connect: (el) => both(listContent.connect(el), closeToFields(el)),
     bind: (el, part) =>
-      both(listContent.bind(el, part), closeToFields(el, inHeader)),
+      both(
+        listContent.bind(el, part),
+        closeToFields(
+          el,
+          (control) =>
+            besideTrigger.has(part.store) &&
+            !!control.closest('[data-slot="combobox-header"]')
+        )
+      ),
   }),
 
   // The full-screen element a list presented as a sheet sits in, and the
