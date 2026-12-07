@@ -3,7 +3,6 @@ import {
   registerPopupElement,
 } from "../../foundation/popups/popup-elements"
 import { popupShownAttrs } from "../../foundation/popups/popup"
-import { bindPressTrigger } from "../../foundation/popups/popup-slots"
 import {
   type PortalProps,
   type PositionProps,
@@ -36,6 +35,7 @@ import type {
   WithGeneric,
 } from "../../foundation/kernel/primitive-types"
 import { orientationOf } from "../../foundation/focus/collection"
+import { bindButtonElement } from "../../foundation/platform/button"
 
 /**
  * Why the open item changed.
@@ -461,7 +461,7 @@ const navigationMenuPrimitive = /* @__PURE__ */ definePrimitive({
         }
       },
       bind: (el, { api, key }) => {
-        bindPressTrigger(el)
+        bindButtonElement(el)
         return api.internal.ensureSurface(key)
       },
     }),

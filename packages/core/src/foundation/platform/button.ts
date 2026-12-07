@@ -26,6 +26,21 @@ function buttonRole<State>(
   }
 }
 
+// A trigger rendered as something other than a native button or a link, like a
+// `<div>`, becomes a button with a tab stop, so the kernel presses it on Enter
+// and Space. Called from the trigger's `bind`.
+function bindButtonElement(el: HTMLElement) {
+  if (buttonElement(el) !== "other") {
+    return
+  }
+  if (!el.hasAttribute("role")) {
+    el.setAttribute("role", "button")
+  }
+  if (!el.hasAttribute("tabindex") && el.tabIndex < 0) {
+    el.setAttribute("tabindex", "0")
+  }
+}
+
 // A native button is natively disabled, or keeps focus with aria-disabled when
 // `focusable`. Links and other elements always use aria-disabled. Until a part
 // binds, which is all a server sees, it gets both, and leaves its tab stop alone.
@@ -84,6 +99,7 @@ function opensElsewhere(event: Event | undefined, el: HTMLElement | undefined) {
 }
 
 export {
+  bindButtonElement,
   buttonElement,
   buttonElementAttrs,
   type ButtonElement,

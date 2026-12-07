@@ -14,7 +14,6 @@ import { styleReset } from "../../foundation/popups/popup-features"
 import { registerPopupElement } from "../../foundation/popups/popup-elements"
 import {
   bindPopupContent,
-  bindPressTrigger,
   bindTrigger,
   popupDescription,
   popupTitle,
@@ -50,6 +49,7 @@ import {
   onProps,
   propsAsleep,
 } from "../../foundation/kernel/part"
+import { bindButtonElement } from "../../foundation/platform/button"
 
 type TriggerProps = Omit<DialogTriggerProps, "controller">
 type ContentProps = DialogContentProps
@@ -109,7 +109,7 @@ function dialogSlots(
         }
         styleReset.prepareClient(name, "content")
         trackInput()
-        bindPressTrigger(el)
+        bindButtonElement(el)
         const unbind = bindTrigger(store, key, (leaving) =>
           nextAsleep(part, "trigger", leaving)
         )

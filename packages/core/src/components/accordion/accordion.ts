@@ -2,7 +2,6 @@ import { isDisabled, watchFormDisabled } from "../../foundation/forms/form"
 import { warn } from "#dev"
 import {
   bindPanel,
-  bindTriggerElement,
   createPendingReason,
   focusPressedTrigger,
   hiddenAttrs,
@@ -31,6 +30,7 @@ import {
   createChange,
 } from "../../foundation/kernel/input-source"
 import { elements } from "../../foundation/kernel/elements"
+import { bindButtonElement } from "../../foundation/platform/button"
 
 /**
  * Why items opened or closed: a trigger was pressed, find in page matched
@@ -700,7 +700,7 @@ const accordionPrimitive = /* @__PURE__ */ definePrimitive({
         focusPressedTrigger(el)
         api.toggle(key, { reason: "trigger-press", event })
       },
-      bind: (el) => bindTriggerElement(el),
+      bind: (el) => bindButtonElement(el),
     }),
 
     panel: slot<PanelProps, AccordionPanelState>({

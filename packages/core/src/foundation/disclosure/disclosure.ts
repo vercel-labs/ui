@@ -32,19 +32,6 @@ function createPendingReason<Reason extends string>(none: Reason) {
   }
 }
 
-// Triggers rendered as something other than a button still need to be one.
-function bindTriggerElement(el: HTMLElement) {
-  if (el.tagName === "BUTTON") {
-    return
-  }
-  if (!el.hasAttribute("role")) {
-    el.setAttribute("role", "button")
-  }
-  if (!el.matches("a[href]") && !el.hasAttribute("tabindex")) {
-    el.setAttribute("tabindex", "0")
-  }
-}
-
 // Safari doesn't focus buttons on click, so the next Tab would start from the
 // page. A key press lands on a focused trigger, so this is a pointer's, and
 // Safari would show a focus ring for focus from script.
@@ -58,7 +45,6 @@ function focusPressedTrigger(el: HTMLElement | undefined) {
 export {
   bindFindable,
   bindPanel,
-  bindTriggerElement,
   createPendingReason,
   focusPressedTrigger,
   hiddenAttrs,

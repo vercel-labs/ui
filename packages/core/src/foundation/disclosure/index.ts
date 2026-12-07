@@ -4,7 +4,6 @@
 export {
   bindFindable,
   bindPanel,
-  bindTriggerElement,
   createPendingReason,
   focusPressedTrigger,
   hiddenAttrs,

@@ -175,8 +175,8 @@ type SlotFields<State extends object, Api, Props, Public> = {
    * Activation: a click, which keys and screen readers send too. A `button`
    * role, or no role and an element with `role="button"`, presses on Enter and
    * Space when the element isn't a native button, field or link, as a native
-   * button does. `{ none: "why" }` for a role that
-   * activates when another handler does it, like the author's own click.
+   * button does. `{ none: "why" }` for a role that activates when another
+   * handler does it, like the author's own click.
    */
   press?:
     | ((context: SlotContext<State, Api, Props>, event?: Event) => void)

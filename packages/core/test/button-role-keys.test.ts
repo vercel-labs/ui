@@ -3,6 +3,7 @@
 // presses on Enter and Space the way a native button does.
 import { afterEach, expect, test } from "vitest"
 import { collapsible } from "../src/components/collapsible/collapsible"
+import { datePicker } from "../src/components/date-picker/date-picker"
 import { popover } from "../src/components/popover/popover"
 import { navigationMenu } from "../src/components/navigation-menu/navigation-menu"
 import { attrs, bind } from "../src/foundation/kernel/part"
@@ -210,7 +211,7 @@ test("a declared role presses before its attribute renders", () => {
   expect(pressed).toEqual(["card"])
 })
 
-test("a popover trigger leaves a link's Enter to it, and one rendered as a div is a button that opens on Enter once", () => {
+test("a popover trigger leaves a link a link, and one rendered as a div is a focusable button that opens on Enter once", () => {
   const instance = popover({ id: "p" })
   const content = Object.assign(document.createElement("div"), {
     getAnimations: () => [],
@@ -224,6 +225,9 @@ test("a popover trigger leaves a link's Enter to it, and one rendered as a div i
   bind(instance.part("trigger", { id: "b" }), link)
   bind(instance.part("content"), content)
   expect(el.getAttribute("role")).toBe("button")
+  expect(el.getAttribute("tabindex")).toBe("0")
+  expect(link.hasAttribute("role")).toBe(false)
+  expect(link.hasAttribute("tabindex")).toBe(false)
   expect(key(link, "keydown", "Enter").defaultPrevented).toBe(false)
   expect(instance.api.isOpen()).toBe(false)
   key(el, "keydown", "Enter")
@@ -238,13 +242,41 @@ test("a navigation menu trigger rendered as a div is a button that opens on Ente
   const menu = navigationMenu({ id: "nav" })
   menu.part("item", { value: "products" })
   const el = document.body.appendChild(document.createElement("div"))
-  el.tabIndex = 0
   bind(menu.part("trigger", { value: "products" }), el)
   expect(el.getAttribute("role")).toBe("button")
+  expect(el.getAttribute("tabindex")).toBe("0")
   key(el, "keydown", "Enter")
   expect(menu.api.getValue()).toBe("products")
   key(el, "keydown", " ")
   key(el, "keyup", " ")
   expect(menu.api.getValue()).toBe(null)
   menu.destroy()
+})
+
+test("a navigation menu trigger rendered as a link stays a link", () => {
+  const menu = navigationMenu({ id: "nav" })
+  menu.part("item", { value: "docs" })
+  const link = document.body.appendChild(document.createElement("a"))
+  link.href = "/docs"
+  bind(menu.part("trigger", { value: "docs" }), link)
+  expect(link.hasAttribute("role")).toBe(false)
+  expect(link.hasAttribute("tabindex")).toBe(false)
+  menu.destroy()
+})
+
+test("a date picker trigger rendered as a div is a focusable button that opens on Enter", () => {
+  const picker = datePicker({ id: "d" })
+  const content = Object.assign(document.createElement("div"), {
+    getAnimations: () => [],
+  })
+  content.setAttribute("aria-label", "Choose a date")
+  const el = document.body.appendChild(document.createElement("div"))
+  document.body.append(content)
+  bind(picker.part("trigger"), el)
+  bind(picker.part("content"), content)
+  expect(el.getAttribute("role")).toBe("button")
+  expect(el.getAttribute("tabindex")).toBe("0")
+  key(el, "keydown", "Enter")
+  expect(picker.api.isOpen()).toBe(true)
+  picker.destroy()
 })

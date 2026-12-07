@@ -9,6 +9,7 @@ import { openAttrs } from "../kernel/attrs"
 import { onProps } from "../kernel/part"
 import type { Part, SlotFactory } from "../kernel/primitive-types"
 import type { Store } from "../kernel/store"
+import { bindButtonElement } from "../platform/button"
 import type { PortalProps, PositionProps } from "../platform/position"
 import {
   type Modal,
@@ -225,14 +226,6 @@ function bindTrigger<State extends PopupState>(
   }
 }
 
-// A trigger a press opens is a button whatever it renders as, like a
-// disclosure's, so the kernel presses it on Enter and Space.
-function bindPressTrigger(el: HTMLElement) {
-  if (el.tagName !== "BUTTON" && !el.hasAttribute("role")) {
-    el.setAttribute("role", "button")
-  }
-}
-
 /**
  * A popup's `trigger`. A press opens the popup for most presets; resting the
  * pointer or keyboard focus does for `tooltipPreset` and `hoverCardPreset`,
@@ -276,7 +269,7 @@ function popupTrigger<State extends PopupState, Api extends PopupApi>(
         checkName(el, "The trigger", { component: api.internal.label, id })
       }
       if (api.internal.press) {
-        bindPressTrigger(el)
+        bindButtonElement(el)
       }
       const unbind = bindTrigger(store, key, api.internal.nextTrigger)
       // A framework keeps the server's attributes where hydration differs, like
@@ -488,7 +481,6 @@ function popupSlots<State extends PopupState, Api extends PopupApi>(
 }
 
 export {
-  bindPressTrigger,
   bindPopupContent,
   bindTrigger,
   popupArrow,
