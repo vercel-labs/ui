@@ -137,8 +137,8 @@ const pausedBefore = (animation: Animation) =>
   (animation.pending && Number(animation.currentTime) > 0)
 
 // Only what an exit starts holds it. One it starts in script, like a sheet's
-// settle, starts no earlier than this frame; one running inside, like a long
-// progress bar, started before. An enter reads a frame late, so keeps them all.
+// settle, starts no earlier than this frame; a progress bar inside started
+// before, or is paused. An enter reads a frame late, so keeps them all.
 const startsNow = (animation: Animation) =>
   onClock(animation) &&
   !pausedBefore(animation) &&
@@ -152,8 +152,9 @@ function whenFinished(
   holds: (animation: Animation) => boolean = onClock
 ) {
   let finished = false
-  // Reading animations flushes styles, so transitions just triggered are included.
-  const animations = el.getAnimations({ subtree: true }).filter(holds)
+  // Reading animations flushes styles, so transitions just triggered are
+  // included. jsdom has no getAnimations.
+  const animations = el.getAnimations?.({ subtree: true }).filter(holds) ?? []
   const finish = () => {
     if (finished) {
       return
