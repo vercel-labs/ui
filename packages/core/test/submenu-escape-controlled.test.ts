@@ -56,6 +56,21 @@ test("Escape inside a controlled submenu that stays open lets the next Escape cl
   expect(root.state.open).toBe(false)
 })
 
+test("Escape with focus back inside a controlled submenu that stays open closes the menu", async () => {
+  const { root, sub, reasons } = openTree()
+  const item = sub
+    .part("content")!
+    .querySelector<HTMLElement>("[role=menuitem]")!
+  item.focus()
+  await root.keys("Escape")
+  item.focus()
+  await root.keys("Escape")
+  expect(reasons.filter((reason) => reason === "false escape-key")).toEqual([
+    "false escape-key",
+  ])
+  expect(root.state.open).toBe(false)
+})
+
 test("Escape on a menu whose submenu refuses to be dismissed keeps asking the submenu, and both stay open", async () => {
   const { root, sub } = openTree(() => ({
     defaultOpen: true,

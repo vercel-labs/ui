@@ -411,6 +411,7 @@ type MenuNode = {
     layer: () => Layer | undefined
     barArrow: (by: 1 | -1, event: KeyboardEvent) => boolean
     subscribe: (listener: () => void) => () => void
+    forgetEscape: () => void
   }
 }
 
@@ -442,17 +443,6 @@ function menuApiBody(
   // since it or its parent last opened or closed. Its parent then takes the
   // next Escape.
   let escapeAsked = false
-  if (parent) {
-    let parentOpen = parent.isOpen()
-    context.onDestroy(
-      parent.internal.subscribe(() => {
-        if (parent.isOpen() !== parentOpen) {
-          parentOpen = !parentOpen
-          escapeAsked = false
-        }
-      })
-    )
-  }
   // NaN until the pointer first moves, so the first move always counts.
   let pointerX = NaN
   let pointerY = NaN
@@ -555,6 +545,7 @@ function menuApiBody(
               : options().presentation,
         onOpenChange(open) {
           escapeAsked = false
+          children.forEach((child) => child.internal.forgetEscape())
           parent?.internal.childOpenChanged(id, open)
           bar()?.internal.openChanged(id, open)
           if (open) {
@@ -969,6 +960,9 @@ function menuApiBody(
         hover(el, event)
       },
       cancelHoverOpen: () => clearTimeout(hoverTimer),
+      forgetEscape() {
+        escapeAsked = false
+      },
       trackPointer(event: PointerEvent) {
         if (event.pointerType === "touch") {
           return
@@ -1292,11 +1286,17 @@ function menuApiBody(
         if (escapesLayerAbove(layer?.order ?? 0, target.ownerDocument)) {
           return
         }
-        event.preventDefault()
         if (child && child.internal.layer()?.takesEscape?.() !== false) {
+          event.preventDefault()
           child.hide({ reason: "escape-key", event, focus: false })
           return
         }
+        // A submenu held open after an Escape declines the next one, and the
+        // document passes it to the layer beneath.
+        if (popup.layer()?.takesEscape?.() === false) {
+          return
+        }
+        event.preventDefault()
         if (parent) {
           hide({ reason: "escape-key", event, focus: false })
           focusTriggerItem()
