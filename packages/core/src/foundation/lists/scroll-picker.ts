@@ -1,5 +1,5 @@
 import { dragThreshold, swallowNextClick } from "../drag-and-drop/pointer"
-import { on } from "../kernel/events"
+import { on, onDocument } from "../kernel/events"
 import { projectDistance } from "../motion/projection"
 import { createVelocityTracker } from "../motion/velocity"
 import { createWheelRest } from "../motion/wheel-rest"
@@ -569,7 +569,7 @@ function bindScrollPicker(
     on(list, "pointerdown", onPointerDown),
     on(list, "mousedown", onMouseDown),
     // On the document, so handlers React and Svelte delegate to their root run first and can cancel it.
-    on(doc, "keydown", onKeyDown),
+    onDocument(doc, "keydown", onKeyDown),
   ]
 
   return () => {
