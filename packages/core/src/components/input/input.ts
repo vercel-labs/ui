@@ -6,7 +6,7 @@ import {
 import { watchFieldsets } from "../../foundation/forms/form"
 import { createController } from "../../foundation/kernel/controller"
 import type { ChangeOptions } from "../../foundation/kernel/details"
-import { isComposing } from "../../foundation/kernel/events"
+import { isComposing, on } from "../../foundation/kernel/events"
 import { definePrimitive } from "../../foundation/kernel/primitive"
 import type {
   Named,
@@ -454,7 +454,13 @@ const inputGroupPrimitive = /* @__PURE__ */ definePrimitive({
           const observer = new MutationObserver(update)
           observer.observe(field, { attributeFilter: ["disabled", "readonly"] })
           cleanups = [
-            watchValue(field, update),
+            // Typing reaches the group as the event bubbles, after the field
+            // took it in, and a write after the render that made it. Sooner, a
+            // framework renders in between and writes the field's old value back.
+            watchValue(field, (source) =>
+              source === "input" ? undefined : queueMicrotask(update)
+            ),
+            on(el, "input", update),
             watchFieldsets(field, (disabled) => {
               fieldsetDisabled = disabled
               update()
