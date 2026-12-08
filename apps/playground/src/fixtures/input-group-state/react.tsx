@@ -4,6 +4,8 @@ import { createRoot } from "react-dom/client"
 
 function Fixture() {
   const [value, setValue] = React.useState("")
+  // ?stop stops each keystroke at the input, as an app might.
+  const stop = new URLSearchParams(location.search).has("stop")
   return (
     <div className="fixture">
       <button>Before</button>
@@ -13,6 +15,7 @@ function Fixture() {
             aria-label="Name"
             value={value}
             onValueChange={setValue}
+            onInput={(event) => stop && event.stopPropagation()}
             className={state.filled ? "filled" : "empty"}
           />
         )}

@@ -426,7 +426,7 @@ const inputGroupPrimitive = /* @__PURE__ */ definePrimitive({
         let cleanups: (() => void)[] = []
         let active = true
         const update = () => {
-          if (!field) {
+          if (!field || !active) {
             return
           }
           store.set({
@@ -455,10 +455,10 @@ const inputGroupPrimitive = /* @__PURE__ */ definePrimitive({
           observer.observe(field, { attributeFilter: ["disabled", "readonly"] })
           cleanups = [
             // Typing reaches the group as the event bubbles, after the field
-            // took it in, and a write after the render that made it. Sooner, a
+            // took it in, or in a task if the app stopped it. Sooner, a
             // framework renders in between and writes the field's old value back.
             watchValue(field, (source) =>
-              source === "input" ? undefined : queueMicrotask(update)
+              source === "input" ? setTimeout(update) : update()
             ),
             on(el, "input", update),
             watchFieldsets(field, (disabled) => {

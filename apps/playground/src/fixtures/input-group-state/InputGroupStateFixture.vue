@@ -3,6 +3,8 @@ import { Input, InputGroup } from "@ui-sdk/vue/input"
 import { ref } from "vue"
 
 const value = ref("")
+// ?stop stops each keystroke at the input, as an app might.
+const stop = new URLSearchParams(location.search).has("stop")
 </script>
 
 <template>
@@ -14,6 +16,7 @@ const value = ref("")
         :value="value"
         :class="state.filled ? 'filled' : 'empty'"
         @value-change="value = $event"
+        @input="stop && $event.stopPropagation()"
       />
     </InputGroup>
     <output>{{ value }}</output>

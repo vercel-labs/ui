@@ -2,6 +2,8 @@
   import { Input, InputGroup } from "@ui-sdk/svelte/input"
 
   let value = $state("")
+  // ?stop stops each keystroke at the input, as an app might.
+  const stop = new URLSearchParams(location.search).has("stop")
 </script>
 
 <div class="fixture">
@@ -12,6 +14,7 @@
         aria-label="Name"
         {value}
         onValueChange={(next) => (value = next)}
+        oninput={(event) => stop && event.stopPropagation()}
         class={state.filled ? "filled" : "empty"}
       />
     {/snippet}
