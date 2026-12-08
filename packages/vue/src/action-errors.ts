@@ -27,10 +27,13 @@ function useReported(caught = false) {
           }
           throw error
         }
-        if (isPromise(result)) {
-          result.then(undefined, report)
+        if (!isPromise(result)) {
+          return result
         }
-        return result
+        // One `then` for a lazy thenable, like a query builder's, which runs on each.
+        const promise = Promise.resolve(result)
+        promise.then(undefined, report)
+        return promise
       }
       wrappers.set(handler, wrapper)
     }

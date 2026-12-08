@@ -102,6 +102,19 @@ const runner = definePrimitive({
 const { Root: Runner } = createParts(runner, { root: "button" })
 const { Root: Steps, Step } = createParts(runner, { step: "button" })
 
+test("a Button's @click that returns a lazy thenable runs it once", async () => {
+  let runs = 0
+  const query = {
+    then(resolve: (value: unknown) => void, reject: (error: unknown) => void) {
+      runs++
+      return Promise.resolve().then(resolve, reject)
+    },
+  }
+  await mount(() => h(Button, { onClick: () => query }, () => "Save"))
+  await press("Save")
+  expect(runs).toBe(1)
+})
+
 for (const [how, fail] of Object.entries(failures)) {
   test(`what a Button's @click ${how} reaches the error handler and its error`, async () => {
     await mount(() =>
