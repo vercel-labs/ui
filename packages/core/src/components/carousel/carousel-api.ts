@@ -344,6 +344,27 @@ function carouselApiBody(
     // keeps the slides where they are, so the page lines up only now.
     loop.recenter()
     followPage({ animate: false })
+    writePageHeight()
+  }
+
+  // `--carousel-page-height` on the root, the tallest slide on the current
+  // page, so a viewport can follow it. Slides must not stretch to the row.
+  let writtenHeight = -1
+  function writePageHeight() {
+    const root = element("root")
+    const page = layout[store.get().page - 1]
+    if (!root || !page) {
+      return
+    }
+    const height = Math.max(
+      0,
+      ...page.slides.map((slide) => items[slide]?.offsetHeight ?? 0)
+    )
+    if (height === writtenHeight) {
+      return
+    }
+    writtenHeight = height
+    root.style.setProperty("--carousel-page-height", `${height}px`)
   }
 
   // Works out the pages from a measured layout, and keeps the current page in view.
@@ -775,13 +796,16 @@ function carouselApiBody(
         releaseTabStop(viewport)
       }
       element("root")?.style.removeProperty("--carousel-progress")
+      element("root")?.style.removeProperty("--carousel-page-height")
       writtenProgress = -1
+      writtenHeight = -1
     }
     if (state.interval !== before.interval) {
       writeInterval()
     }
     if (state.page !== before.page) {
       autoplay.restart()
+      writePageHeight()
       // A controlled page can arrive while an adapter hands over props, so a turn measures later, which follows the page.
       if (turned()) {
         queueMeasure()
