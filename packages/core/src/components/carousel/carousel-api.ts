@@ -360,7 +360,8 @@ function carouselApiBody(
       0,
       ...page.slides.map((slide) => items[slide]?.offsetHeight ?? 0)
     )
-    if (height === writtenHeight) {
+    // Slides that haven't laid out yet, like on a server or in a hidden tab, have no height to give.
+    if (height === 0 || height === writtenHeight) {
       return
     }
     writtenHeight = height
