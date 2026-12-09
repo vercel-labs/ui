@@ -27,7 +27,8 @@ const documentListeners = new WeakMap<
  * listener per type and phase shared by every caller. Adding and removing a
  * listener looks through the others on the target, so a page of controls
  * that each add their own mounts and unmounts in quadratic time. Listeners
- * run in the order they were added, like the browser's.
+ * run in the order they were added, all where the first one was, so a
+ * listener that must run after the page's own, to see it cancel, uses `on`.
  */
 function onDocument<Type extends keyof DocumentEventMap>(
   doc: Document,
@@ -53,7 +54,14 @@ function onDocument<Type extends keyof DocumentEventMap>(
             try {
               next(event)
             } catch (error) {
-              reportError(error)
+              // jsdom and Node have no reportError.
+              if (typeof reportError === "function") {
+                reportError(error)
+              } else {
+                setTimeout(() => {
+                  throw error
+                })
+              }
             }
           }
         }

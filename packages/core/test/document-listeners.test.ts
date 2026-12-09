@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from "vitest"
 import { budgets } from "../../../tests/perf/budgets"
 import { field } from "../src/components/field/field"
 import { input, textarea } from "../src/components/input/input"
+import { passwordInput } from "../src/components/password-input/password-input"
 import { radioGroup } from "../src/components/radio/radio"
 import { onDocument } from "../src/foundation/kernel/events"
 import { bind } from "../src/foundation/kernel/part"
@@ -59,6 +60,24 @@ test("a document listener added while an event runs waits for the next, one remo
   vi.unstubAllGlobals()
 })
 
+test("without reportError, a document listener that throws still runs the rest and rethrows its own error", () => {
+  vi.useFakeTimers()
+  vi.stubGlobal("reportError", undefined)
+  const heard: string[] = []
+  const error = new Error("listener")
+  const offThrows = onDocument(document, "click", () => {
+    throw error
+  })
+  const offLast = onDocument(document, "click", () => heard.push("last"))
+  document.dispatchEvent(new MouseEvent("click"))
+  expect(heard).toEqual(["last"])
+  expect(() => vi.runAllTimers()).toThrow(error)
+  offThrows()
+  offLast()
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
+
 function bindControls(from: number, to: number) {
   const unbinds: (() => void)[] = []
   for (let i = from; i < to; i++) {
@@ -71,6 +90,10 @@ function bindControls(from: number, to: number) {
     unbinds.push(field({ id: `f${i}` }).api.internal.bindRoot(root))
     const group = document.body.appendChild(document.createElement("div"))
     unbinds.push(bind(radioGroup({ id: `r${i}` }).part("group"), group, host))
+    const password = document.body.appendChild(document.createElement("input"))
+    unbinds.push(
+      bind(passwordInput({ id: `p${i}` }).part("control"), password, host)
+    )
   }
   return () => unbinds.forEach((unbind) => unbind())
 }

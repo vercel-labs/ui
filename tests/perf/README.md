@@ -628,7 +628,7 @@ cd tests && PLAYGROUND_PORT=5310 ../scripts/test-slot.sh npx playwright test spe
 
 ### forms.mount
 
-**Measures:** Listeners added to and removed from the document while more text inputs, textareas, fields and radio groups bind and unbind, after the first of each.
+**Measures:** Listeners added to and removed from the document while more text inputs, textareas, password inputs, fields and radio groups bind and unbind, after the first of each.
 
 **Why:** Adding a listener to a target, or removing one, looks through the listeners it already has. Each input added two `reset` listeners to the document as it bound, and each field three more, so a long form mounted and unmounted in quadratic time. Controls now share one document listener per event type.
 
