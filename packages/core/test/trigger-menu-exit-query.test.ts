@@ -80,3 +80,30 @@ test("the list keeps the items that matched while it animates out", async () => 
   expect(shown()).toEqual(["Hollis Grant", "Inès Moreau"])
   view.unmount()
 })
+
+test("a new trigger typed while the list animates out filters by its own query", async () => {
+  const editor = fakeEditor()
+  const view = mount(
+    triggerMenu,
+    {
+      editor,
+      triggers: [
+        { char: "@", type: "mention" },
+        { char: "/", type: "command", filter: false },
+      ],
+    },
+    markup
+  )
+  editor.type("@hol")
+  await frames()
+  const end = exitPending(view.part("content")!)
+  view.api.close()
+  expect(view.state.open).toBe(false)
+  expect(view.state.mounted).toBe(true)
+  editor.type(" /")
+  await frames()
+  expect(view.state.open).toBe(true)
+  expect(view.api.internal.itemCount()).toBe(2)
+  end()
+  view.unmount()
+})
