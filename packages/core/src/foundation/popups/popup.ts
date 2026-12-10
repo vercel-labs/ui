@@ -976,7 +976,9 @@ function createPopupLayer<
       clearTimeout(fallback)
       setTimeout(() => {
         const active = activeElement()
-        if (!active || active === el.ownerDocument.body) {
+        // Firefox keeps focus on an element in the closed popup when the
+        // popup kept the press from moving it.
+        if (focusIsLost() || (active && composedContains(el, active))) {
           returnFocus(el, from, false, range, setting)
         }
       })
