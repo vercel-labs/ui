@@ -323,18 +323,21 @@ test.describe("loop", () => {
     for (let step = 1; step <= 20; step++) {
       await page.mouse.move(box.x + box.width / 2 - (distance * step) / 20, y)
     }
+    // Slides peeking in at the edges are inert, so this reads their boxes
+    // rather than hit testing them.
     const filled = () =>
-      page.evaluate((y) => {
-        const viewport = document.querySelector<HTMLElement>(
-          "[data-slot=carousel-viewport]"
-        )!
-        const bounds = viewport.getBoundingClientRect()
-        return [bounds.left + 2, bounds.right - 2].every((x) =>
-          document
-            .elementsFromPoint(x, y)
-            .some((el) => el.closest("[aria-roledescription='slide']"))
+      page.evaluate(() => {
+        const bounds = document
+          .querySelector("[data-slot=carousel-viewport]")!
+          .getBoundingClientRect()
+        const boxes = [
+          ...document.querySelectorAll("[aria-roledescription='slide']"),
+        ].map((slide) => slide.getBoundingClientRect())
+        return (
+          Math.min(...boxes.map((slide) => slide.left)) <= bounds.left &&
+          Math.max(...boxes.map((slide) => slide.right)) >= bounds.right
         )
-      }, y)
+      })
     await expect.poll(filled).toBe(true)
     await page.mouse.up()
   })
