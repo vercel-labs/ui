@@ -618,7 +618,7 @@ describe("data-agent-confirm on items", () => {
     expect(group.get().value).toEqual(["publish"])
   })
 
-  test("a person who refuses releasing the marked toggle leaves both toggles' callbacks unrun", async () => {
+  test("a person who refuses releasing the marked toggle leaves the group as it was", async () => {
     const { group, changes } = singleGroup()
     const allow = vi.fn(() => false)
     const outcome = await createAgent({ allow }).act({
@@ -636,7 +636,7 @@ describe("data-agent-confirm on items", () => {
       steps: [{ ref: "Status", action: "toggle", args: ["draft"] }],
     })
     expect(outcome.ok).toBe(true)
-    expect(changes).toContainEqual(["publish", false])
+    expect(changes).toEqual([["draft", true]])
     expect(group.get().value).toEqual(["draft"])
   })
 
