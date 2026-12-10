@@ -57,7 +57,7 @@ async function submitEmpty(nested: boolean) {
   app.mount(el)
   await settled()
   const form = el.querySelector("form")!
-  form.requestSubmit(form.querySelector("button"))
+  form.requestSubmit(form.querySelector<HTMLButtonElement>('[type="submit"]'))
   await settled()
   const field = el.querySelector('[data-slot="field"]')!
   return {
