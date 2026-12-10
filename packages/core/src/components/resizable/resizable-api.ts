@@ -726,12 +726,16 @@ function resizableApiBody(
             ? fitLayout(started, constraints)
             : initialLayout(constraints)
         const layout = current()
+        // Where the handle sits is the sum of the panels before it, so moving
+        // an earlier handle doesn't move this one's start.
+        const at = (sizes: readonly number[]) =>
+          sizes.slice(0, handle + 1).reduce((sum, size) => sum + size, 0)
         commitNow(
           resizeAt(
             layout,
             constraints,
             handle,
-            start[handle] - layout[handle],
+            at(start) - at(layout),
             1,
             locked()
           ),
