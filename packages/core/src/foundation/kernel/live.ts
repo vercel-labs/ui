@@ -245,7 +245,7 @@ function writeFirst(el: HTMLElement, attrs: Attrs, channel: string) {
     }
   }
   // Before any channel writes, a name on the element is the author's.
-  const named = el.hasAttribute("aria-label")
+  const named = el.getAttribute("aria-label") !== null
   for (const [name, value] of Object.entries(attrs)) {
     if (value === undefined || name === "style") {
       continue
