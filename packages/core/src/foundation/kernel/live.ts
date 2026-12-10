@@ -245,7 +245,9 @@ function writeFirst(el: HTMLElement, attrs: Attrs, channel: string) {
     }
   }
   // Before any channel writes, a name on the element is the author's.
-  const named = el.getAttribute("aria-label") !== null
+  const named =
+    madeLabel(attrs["aria-labelledby"]) &&
+    el.getAttribute("aria-label") !== null
   for (const [name, value] of Object.entries(attrs)) {
     if (value === undefined || name === "style") {
       continue
@@ -254,7 +256,7 @@ function writeFirst(el: HTMLElement, attrs: Attrs, channel: string) {
     if (name === "id" && keepsId(current, {}, channel)) {
       continue
     }
-    if (name === "aria-labelledby" && named && madeLabel(value)) {
+    if (name === "aria-labelledby" && named) {
       if (madeLabel(current)) {
         keepFound(el, channel, name, current)
         el.removeAttribute(name)
