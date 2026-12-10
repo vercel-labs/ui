@@ -8,4 +8,4 @@
 "@ui-sdk/angular": minor
 ---
 
-A TriggerMenu trigger takes `limit`, which caps how many of its items show once filtered.
+A TriggerMenu trigger takes `maxVisible`, which caps how many of its items show once filtered.

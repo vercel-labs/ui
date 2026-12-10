@@ -201,9 +201,9 @@ function triggerMenuApiBody(
         : ((level && rules()[level.rule]?.filter) ?? "contains")
     },
     query: () => store.get().query,
-    limit: () => {
+    maxVisible: () => {
       const level = levels.current()
-      return level ? rules()[level.rule]?.limit : undefined
+      return level ? rules()[level.rule]?.maxVisible : undefined
     },
     loop: () => options().loop ?? true,
     active: () => store.get().open,

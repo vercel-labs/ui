@@ -43,19 +43,21 @@ describe("matching", () => {
     expect(visible()).toEqual(["Alice", "Alan"])
   })
 
-  test("limit caps the items that match", () => {
-    const { editor, visible } = setup([{ char: "@", items: people, limit: 2 }])
+  test("maxVisible caps the items that match", () => {
+    const { editor, visible } = setup([
+      { char: "@", items: people, maxVisible: 2 },
+    ])
     editor.type("@")
     expect(visible()).toEqual(["Alice", "Alan"])
     editor.type("b")
     expect(visible()).toEqual(["Bob"])
   })
 
-  test("limit caps items inside groups too", () => {
+  test("maxVisible caps items inside groups too", () => {
     const { editor, visible } = setup([
       {
         char: "@",
-        limit: 3,
+        maxVisible: 3,
         items: [
           { type: "group", label: "Team", items: people.slice(0, 2) },
           { type: "group", label: "Guests", items: people.slice(1) },
