@@ -2053,6 +2053,7 @@ export {
   deriveOpen,
   disabledTriggerAttrs,
   firstUsable,
+  focusableSelector,
   initialFocusPlan,
   type Modal,
   modalTriple,
