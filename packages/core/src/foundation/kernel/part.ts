@@ -409,13 +409,17 @@ const authorOwned = new Set([
   "enterkeyhint",
 ])
 
-/** The part's attributes without the ones the author gives, for `given(name)` to say which. */
+/** The part's attributes without the ones the author gives, for `given(name)` to say which, and without a made label reference when the author gives `aria-label`. */
 function yieldToAuthor(attrs: Attrs, given: (name: string) => boolean) {
   let result: Attrs | undefined
   for (const name in attrs) {
     if (attrs[name] !== undefined && authorOwned.has(name) && given(name)) {
       ;(result ??= { ...attrs })[name] = undefined
     }
+  }
+  // A reference outranks `aria-label`, so one to ids ui-sdk made gives way to the author's.
+  if (madeLabel(attrs["aria-labelledby"]) && given("aria-label")) {
+    ;(result ??= { ...attrs })["aria-labelledby"] = undefined
   }
   return result ?? attrs
 }

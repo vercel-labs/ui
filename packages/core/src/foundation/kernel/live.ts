@@ -234,12 +234,21 @@ function writeFirst(el: HTMLElement, attrs: Attrs, channel: string) {
       }
     }
   }
+  // Before any channel writes, a name on the element is the author's.
+  const named = el.hasAttribute("aria-label")
   for (const [name, value] of Object.entries(attrs)) {
     if (value === undefined || name === "style") {
       continue
     }
     const current = el.getAttribute(name)
     if (name === "id" && keepsId(current, {}, channel)) {
+      continue
+    }
+    if (name === "aria-labelledby" && named && madeLabel(value)) {
+      if (madeLabel(current)) {
+        keepFound(el, channel, name, current)
+        el.removeAttribute(name)
+      }
       continue
     }
     if (
@@ -360,6 +369,15 @@ function writeAgain(
     for (const name of authors) {
       written.delete(name)
     }
+  }
+  // A reference outranks `aria-label`, so one to ids ui-sdk made gives way to the author's.
+  const reference = written.get("aria-labelledby")
+  if (
+    reference !== undefined &&
+    madeLabel(reference) &&
+    isAuthored(el, "aria-label")
+  ) {
+    written.delete("aria-labelledby")
   }
   if (previous) {
     for (const name of previous.keys()) {
