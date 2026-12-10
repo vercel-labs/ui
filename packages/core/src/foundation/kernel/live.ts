@@ -94,7 +94,7 @@ function direct(names: readonly string[]) {
           if (name === "aria-labelledby" && madeLabel(value)) {
             const label = el.getAttribute("aria-label")
             // The author's `aria-label`, not the part's, keeps it off, as in `yieldToAuthor`.
-            if (label !== null && label !== values["aria-label"]) {
+            if (label?.trim() && label !== values["aria-label"]) {
               if (current !== null && current === last[name]) {
                 el.removeAttribute(name)
               }
@@ -247,7 +247,7 @@ function writeFirst(el: HTMLElement, attrs: Attrs, channel: string) {
   // Before any channel writes, a name on the element is the author's.
   const named =
     madeLabel(attrs["aria-labelledby"]) &&
-    el.getAttribute("aria-label") !== null
+    !!el.getAttribute("aria-label")?.trim()
   for (const [name, value] of Object.entries(attrs)) {
     if (value === undefined || name === "style") {
       continue
@@ -387,7 +387,8 @@ function writeAgain(
   if (
     reference !== undefined &&
     madeLabel(reference) &&
-    isAuthored(el, "aria-label")
+    isAuthored(el, "aria-label") &&
+    !!el.getAttribute("aria-label")?.trim()
   ) {
     written.delete("aria-labelledby")
   }

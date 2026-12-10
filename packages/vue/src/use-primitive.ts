@@ -159,7 +159,8 @@ function mergeAttrs(
 ) {
   const own = yieldToAuthor(
     attrs,
-    hasUser ? (name) => result[name] != null : neverHas
+    hasUser ? (name) => result[name] != null : neverHas,
+    (name) => result[name]
   )
   for (const key in own) {
     const value = own[key]

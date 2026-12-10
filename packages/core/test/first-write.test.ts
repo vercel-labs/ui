@@ -136,3 +136,9 @@ test("live attributes never take off an author's attribute", () => {
   applyAttrs(root, {}, "live:1")
   expect(root.outerHTML).toBe(`<div data-closed="" data-paused=""></div>`)
 })
+
+test("a blank aria-label leaves a made label naming the element", () => {
+  const el = element(`<div aria-label=" "></div>`)
+  applyAttrs(el, { "aria-labelledby": "ui-sdk-progress-label" })
+  expect(el.getAttribute("aria-labelledby")).toBe("ui-sdk-progress-label")
+})

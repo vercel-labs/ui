@@ -669,7 +669,8 @@ function elementPropsFromAttrs(
   }
   const own = yieldToAuthor(
     slotAttrs,
-    (name) => user[propNames[name] ?? name] != null
+    (name) => user[propNames[name] ?? name] != null,
+    (name) => user[propNames[name] ?? name]
   )
   for (const name in own) {
     const raw = own[name]
