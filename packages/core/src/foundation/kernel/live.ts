@@ -91,6 +91,16 @@ function direct(names: readonly string[]) {
             continue
           }
           const current = el.getAttribute(name)
+          if (name === "aria-labelledby" && madeLabel(value)) {
+            const label = el.getAttribute("aria-label")
+            // The author's `aria-label`, not the part's, keeps it off, as in `yieldToAuthor`.
+            if (label !== null && label !== values["aria-label"]) {
+              if (current !== null && current === last[name]) {
+                el.removeAttribute(name)
+              }
+              continue
+            }
+          }
           if (current === value) {
             continue
           }
