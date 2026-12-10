@@ -244,10 +244,11 @@ describe("toggle", () => {
 
   test("a mixed toggle says so, and a press asks for pressed", () => {
     const onPressedChange = vi.fn()
-    const instance = toggle({ id: "t", mixed: true, onPressedChange })
+    const instance = toggle({ id: "t", pressed: "mixed", onPressedChange })
     expect(partAttrs(instance.part("root"))).toMatchObject({
       "aria-pressed": "mixed",
       "data-mixed": "",
+      "data-pressed": undefined,
     })
     expect(partState(instance.part("root"))).toMatchObject({
       pressed: false,
@@ -258,26 +259,18 @@ describe("toggle", () => {
       true,
       expect.objectContaining({ reason: "press" })
     )
-    instance.setOptions({ id: "t", mixed: false, onPressedChange })
+    instance.setOptions({ id: "t", pressed: true, onPressedChange })
     expect(partAttrs(instance.part("root"))).toMatchObject({
       "aria-pressed": "true",
       "data-mixed": undefined,
     })
   })
 
-  test("a press on a toggle that's both pressed and mixed still reports a change", () => {
-    const onPressedChange = vi.fn()
-    const instance = toggle({
-      id: "t",
-      pressed: true,
-      mixed: true,
-      onPressedChange,
-    })
+  test("an uncontrolled mixed toggle becomes pressed on a press", () => {
+    const instance = toggle({ id: "t", defaultPressed: "mixed" })
     instance.api.toggle({ reason: "press" })
-    expect(onPressedChange).toHaveBeenCalledWith(
-      false,
-      expect.objectContaining({ reason: "press" })
-    )
+    expect(instance.api.isPressed()).toBe(true)
+    expect(partAttrs(instance.part("root"))["aria-pressed"]).toBe("true")
   })
 
   test("a canceled change keeps it as it was", () => {

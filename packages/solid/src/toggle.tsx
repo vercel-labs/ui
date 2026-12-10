@@ -46,7 +46,6 @@ const Toggle = /* @__PURE__ */ rootScope(function Toggle(
     defaultPressed: props.defaultPressed,
     onPressedChange: props.onPressedChange,
     value: props.value,
-    mixed: props.mixed,
     disabled: props.disabled,
     focusableWhenDisabled: props.focusableWhenDisabled,
     group: group ? () => group.handle.api : undefined,
@@ -61,7 +60,6 @@ const Toggle = /* @__PURE__ */ rootScope(function Toggle(
     "defaultPressed",
     "onPressedChange",
     "value",
-    "mixed",
     "disabled",
     "focusableWhenDisabled",
     "controller",
@@ -145,6 +143,7 @@ export type {
   ToggleIconState,
   ToggleOptions,
   TogglePressedChangeReason,
+  TogglePressedState,
   TogglePrimitive,
   ToggleState,
 } from "@ui-sdk/core/toggle"

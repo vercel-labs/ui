@@ -8,4 +8,4 @@
 "@ui-sdk/angular": minor
 ---
 
-Toggle takes `mixed`, which shows it as partly pressed with `aria-pressed="mixed"` and `data-mixed`, like Bold over a selection that's partly bold. A press asks for `pressed: true`.
+Toggle's `pressed` takes `"mixed"`, which shows it as partly pressed with `aria-pressed="mixed"` and `data-mixed`, like Bold over a selection that's partly bold. A press asks for `true`.

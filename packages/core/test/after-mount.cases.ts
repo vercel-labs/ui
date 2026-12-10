@@ -561,8 +561,7 @@ const cases: Case[] = [
     primitive: toggle,
     markup: `<root aria-label="Bold">B</root>`,
     values: {
-      pressed: [false, true],
-      mixed: [false, true],
+      pressed: [false, true, "mixed"],
       value: ["bold", "strong"],
     },
     skip: {

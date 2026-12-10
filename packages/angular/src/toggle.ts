@@ -16,6 +16,9 @@ import { emitChange, emitTypedChange } from "./outputs.ts"
 import { useToolbarScope } from "./toolbar-context.ts"
 import { usePart, usePrimitive, useRankedPart } from "./use-primitive.ts"
 
+const pressedState = (value: unknown) =>
+  value === "mixed" ? ("mixed" as const) : optionalBoolean(value)
+
 /**
  * What `(beforePressedChange)` emits: the value about to be set, why, and `cancel()` to keep the current one.
  * @experimental
@@ -47,17 +50,15 @@ class Toggle {
   /** Logs every state change with its reason to the console, in development builds. */
   readonly debug = input(undefined, { transform: optionalBoolean })
   /** Whether it's pressed. Bind it with `[(pressed)]` to control the toggle. Inside a group, the group's value decides. */
-  readonly pressed = input(undefined, { transform: optionalBoolean })
+  readonly pressed = input(undefined, { transform: pressedState })
   /** Whether it's pressed at first, when uncontrolled. */
-  readonly defaultPressed = input(undefined, { transform: optionalBoolean })
+  readonly defaultPressed = input(undefined, { transform: pressedState })
   /** The new value, after a change that wasn't canceled. */
   readonly pressedChange = output<TogglePressedChange["value"]>()
   /** Runs when a press wants to change it. `$event.reason` says why, and `$event.cancel()` stops it. Inside a group, it runs before the group's `(beforeValueChange)`, and canceling it cancels the group's change too. */
   readonly beforePressedChange = output<TogglePressedChange>()
   /** Identifies the toggle inside a group, whose value lists the pressed toggles' values. Defaults to a generated id. */
   readonly value: InputSignal<ToggleOptions["value"]> = input()
-  /** Shows the toggle as partly pressed, with `aria-pressed="mixed"`. Keep `pressed` false while it's set: a press asks for `true`, and you clear `mixed` when you hear it. */
-  readonly mixed = input(undefined, { transform: optionalBoolean })
   /** Stops presses. Alone, the toggle is natively disabled, unless `focusableWhenDisabled` is set. Inside a group or a toolbar, it stays focusable with `aria-disabled`, so arrow keys still reach it. */
   readonly disabled = input(undefined, { transform: optionalBoolean })
   /** Keeps a disabled toggle in the tab order with `aria-disabled` instead of the native attribute. Toggles in a group or a toolbar always are. */
@@ -75,7 +76,6 @@ class Toggle {
     defaultPressed: this.defaultPressed(),
     onPressedChange: emitChange(this.beforePressedChange, this.pressedChange),
     value: this.value(),
-    mixed: this.mixed(),
     disabled: this.disabled(),
     focusableWhenDisabled: this.focusableWhenDisabled(),
     controller: this.controller(),
@@ -171,6 +171,7 @@ export type {
   ToggleIconState,
   ToggleOptions,
   TogglePressedChangeReason,
+  TogglePressedState,
   TogglePrimitive,
   ToggleState,
 } from "@ui-sdk/core/toggle"
