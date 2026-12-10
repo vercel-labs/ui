@@ -779,9 +779,9 @@ function createPopupLayer<
     upstream = openerLayer?.returnTarget ?? (() => openerTarget)
   }
 
-  // A field that focuses as the content mounts, like with React's
-  // `autoFocus`, scrolls to where the content sits in the page before it
-  // shows, so the boxes around the trigger and any container are read first.
+  // A field that focuses as the content mounts, like with React's `autoFocus`,
+  // scrolls the page before the content shows, so the boxes around the trigger,
+  // or the opener when the trigger is inside the content, are read first.
   function recordScroll() {
     stopWatching()
     scrolled = undefined
@@ -796,7 +796,7 @@ function createPopupLayer<
         at = at.parentElement ?? (at.getRootNode() as Partial<ShadowRoot>).host
       }
     }
-    record(options.trigger() ?? document.scrollingElement)
+    record(options.trigger() ?? before ?? document.scrollingElement)
     const watch = (container: Element | DocumentFragment) =>
       record(
         container instanceof Element
