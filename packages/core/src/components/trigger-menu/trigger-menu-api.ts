@@ -188,6 +188,18 @@ function triggerMenuApiBody(
     return !!level?.item && !argumentOf(level)?.items
   }
 
+  // The query empties as the menu closes, but the list keeps what it showed
+  // until its exit animation ends.
+  let exitQuery: string | null = null
+  const listQuery = () => {
+    const { open, mounted, query } = store.get()
+    if (open || !mounted) {
+      exitQuery = null
+      return query
+    }
+    return exitQuery ?? query
+  }
+
   const listbox = createFilteredListbox({
     store,
     onDestroy: context.onDestroy,
@@ -200,7 +212,7 @@ function triggerMenuApiBody(
         ? false
         : ((level && rules()[level.rule]?.filter) ?? "contains")
     },
-    query: () => store.get().query,
+    query: listQuery,
     maxVisible: () => {
       const level = levels.current()
       return level ? rules()[level.rule]?.maxVisible : undefined
@@ -372,6 +384,9 @@ function triggerMenuApiBody(
       settle(open, event)
     },
     close(reason, event) {
+      if (store.get().open) {
+        exitQuery = store.get().query
+      }
       shown = null
       requested = null
       loader.cancel()
@@ -787,6 +802,7 @@ function triggerMenuApiBody(
     internal: {
       options,
       listbox,
+      listQuery,
       popup,
       editor,
       choose: select.choose,
