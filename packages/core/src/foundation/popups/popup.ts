@@ -10,7 +10,7 @@ import type {
   ChangeReason,
   ChangeSource,
 } from "../kernel/details"
-import { on } from "../kernel/events"
+import { isComposing, on } from "../kernel/events"
 import type { Store } from "../kernel/store"
 import {
   activeLayers,
@@ -1362,14 +1362,7 @@ function createPopupLayer<
         })
       },
       takesEscape: options.takesEscape,
-      onEscape: (event) => {
-        event.preventDefault()
-        if (options.onEscape) {
-          options.onEscape(event)
-        } else {
-          options.close("escape-key", { event, focus: true })
-        }
-      },
+      onEscape: escape,
       onBlur:
         blur === "never"
           ? undefined
@@ -1783,10 +1776,30 @@ function createPopupLayer<
   // Escape closes the popup before its ancestors hear the key. Tab stays
   // inside a trapping popup, goes back to the page after the trigger from a
   // flowing one, wherever it renders, and closes a menu-like one.
+  function escape(event: KeyboardEvent) {
+    event.preventDefault()
+    if (options.onEscape) {
+      options.onEscape(event)
+    } else {
+      options.close("escape-key", { event, focus: true })
+    }
+  }
+
   function keydown(event: KeyboardEvent) {
     tabbing = event.key === "Tab"
     if (event.key === "Escape" && layer) {
       return escapeLayer(layer, event)
+    }
+    // Open content that isn't shown as a layer yet, like a drawer's while its
+    // sheet code loads, still closes on Escape when no other layer takes it.
+    if (
+      event.key === "Escape" &&
+      store.get().open &&
+      !activeLayers().length &&
+      !event.defaultPrevented &&
+      !isComposing(event)
+    ) {
+      return escape(event)
     }
     const popup = shown?.el
     if (event.key !== "Tab" || !popup) {
