@@ -582,15 +582,24 @@ function rowOf(parts: Bound[]) {
   }
   const own = parts.flatMap(({ el }) => [el, ...labelElements(el)])
   const words: string[] = []
+  let length = -1
   const walker = row.ownerDocument.createTreeWalker(row, NodeFilter.SHOW_TEXT)
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+  // A row holding many components is walked once for each, so the walk stops
+  // once it has all the text that's kept.
+  for (
+    let node = walker.nextNode();
+    node && length < 200;
+    node = walker.nextNode()
+  ) {
     if (
       !own.some((el) => el.contains(node)) &&
       !isOffLimits([node.parentElement!]) &&
       !node.parentElement!.closest(unread) &&
       node.textContent?.trim()
     ) {
-      words.push(node.textContent.trim())
+      const text = node.textContent.trim()
+      words.push(text)
+      length += text.length + 1
     }
   }
   return words.join(" ").slice(0, 200) || undefined
