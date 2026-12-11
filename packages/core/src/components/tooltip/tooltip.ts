@@ -326,8 +326,15 @@ function labelContent(el: HTMLElement) {
     if (current !== null && current !== written) {
       return
     }
-    const spoken = spokenText(el)
-    const label = spoken === collapse(readText(el, false)) ? null : spoken
+    // Only a hidden part makes the two differ, and reading them computes
+    // styles, which would lay out the page as each closed tooltip mounts.
+    const spoken = el.querySelector("[hidden], [aria-hidden='true']")
+      ? spokenText(el)
+      : null
+    const label =
+      spoken === null || spoken === collapse(readText(el, false))
+        ? null
+        : spoken
     if (label === written) {
       return
     }
