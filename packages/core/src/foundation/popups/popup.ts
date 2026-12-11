@@ -877,6 +877,10 @@ function createPopupLayer<
     const closed = observer?.(false)
     closedByPress = closed?.reason === "outside-press"
     const el = shown?.el
+    // The page leaves inert first, so a popup that opens as this one closes
+    // inherits a target that can take focus.
+    releaseInert?.()
+    releaseInert = undefined
     if (layer) {
       markClosed(returnTarget())
     }
@@ -923,8 +927,6 @@ function createPopupLayer<
     if (!ended) {
       stopExit = stop
     }
-    releaseInert?.()
-    releaseInert = undefined
     releaseWatcher?.()
     releaseWatcher = undefined
     if (!mode || !hadFocus) {
