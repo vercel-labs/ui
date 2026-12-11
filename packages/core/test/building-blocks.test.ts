@@ -863,6 +863,17 @@ describe("animateOut", () => {
     await nextFrames(3)
     expect(kept.hasAttribute("inert")).toBe(true)
   })
+
+  test("an exit stopped after it settles leaves inert as its owner last wrote it", async () => {
+    const el = animating()
+    el.setAttribute("inert", "")
+    const stop = animateOut(el, () => {})
+    await nextFrames(3)
+    expect(el.hasAttribute("inert")).toBe(true)
+    el.removeAttribute("inert")
+    stop()
+    expect(el.hasAttribute("inert")).toBe(false)
+  })
 })
 
 describe("animateIn", () => {

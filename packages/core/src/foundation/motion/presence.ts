@@ -352,7 +352,14 @@ function exit(
   const owner = Observer && new Observer(() => (written = true))
   owner?.observe(el, { attributeFilter: ["inert"] })
   let frame = 0
+  let isReset = false
+  // Stopped after it settled, as a reopen does, it leaves `inert` to the owner,
+  // whose writes since then nothing observed.
   const reset = () => {
+    if (isReset) {
+      return
+    }
+    isReset = true
     cancelAnimationFrame(frame)
     pendingResets.delete(el)
     el.removeAttribute("data-ending-style")
