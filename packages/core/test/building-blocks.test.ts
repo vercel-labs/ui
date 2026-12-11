@@ -778,6 +778,28 @@ describe("animateOut", () => {
     el.remove()
   })
 
+  test("a settle started in script just before the timeline's time holds the exit", async () => {
+    vi.useFakeTimers()
+    const el = document.createElement("div")
+    const settle = {
+      pending: false,
+      startTime: 999,
+      timeline: { currentTime: 1000 },
+      finished: new Promise(() => {}),
+      effect: { getComputedTiming: () => ({ endTime: 500, localTime: 1 }) },
+    } as unknown as Animation
+    el.getAnimations = () => [settle]
+    document.body.append(el)
+    const done = vi.fn()
+    animateOut(el, done)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(done).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(done).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
+    el.remove()
+  })
+
   test("an animation paused inside, or running again after a pause, doesn't hold the exit", async () => {
     vi.useFakeTimers()
     const el = document.createElement("div")
