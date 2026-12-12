@@ -491,6 +491,25 @@ function renderedItems(parts: Bound[]) {
   })
 }
 
+// Data of bare values, like an accordion's, names nothing the page doesn't,
+// so its items take the labels the page shows, as the snapshot lists them.
+function withPageLabels(
+  entry: Entry,
+  data: { value: string; label: string }[],
+  parts: Bound[]
+) {
+  if (data.some((item) => item.label !== item.value)) {
+    return data
+  }
+  const shown = new Map(
+    unnamed(entry, renderedItems(parts)).map((item) => [item.value, item.label])
+  )
+  return data.map((item) => ({
+    ...item,
+    label: shown.get(item.value) || item.label,
+  }))
+}
+
 // Nodes in separate shadow roots don't compare, so each one is placed by
 // the hosts around it: a host comes before what its shadow root holds.
 function composedOrder(a: Node, b: Node) {
@@ -2888,7 +2907,7 @@ function createAgent(
           action === "setValue"
             ? await listItems(entry, instance, askToOpen, seeOpen)
             : data?.length
-              ? data
+              ? withPageLabels(entry, data, bound(instance))
               : unnamed(entry, renderedItems(bound(instance)))
         const keyed = items.find((item) => item.value === args[0])
         if (keyed && !isItemValue && action !== "setQuery") {
@@ -3539,7 +3558,9 @@ function createAgent(
     const api = instance.api as { setOpen?: (open: boolean) => void }
     const known = new Set<string>()
     const data = dataOf(entry, instance, undefined, known)
-    let items = data ?? unnamed(entry, renderedItems(bound(instance)))
+    let items = data
+      ? withPageLabels(entry, data, bound(instance))
+      : unnamed(entry, renderedItems(bound(instance)))
     // Data says what the items are, not what the page marked on them: a mark,
     // like `data-agent-confirm`, is on an item's element. So a chosen item
     // with no element in the page is looked for by opening the list too.
