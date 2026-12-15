@@ -635,6 +635,8 @@
     color: var(--ui-primary-foreground);
     font: inherit;
     cursor: pointer;
+    /* A shown indicator would move the baseline and shift a label around it. */
+    contain: layout;
 
     &[data-disabled] {
       opacity: 0.5;
