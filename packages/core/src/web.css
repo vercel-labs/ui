@@ -2031,10 +2031,11 @@
       }
     }
 
+    /* The last button's end margin gives back the step its start margin takes beyond its width. */
     & > [data-slot="date-picker-trigger"],
     & > * > [data-slot="date-picker-trigger"] {
       position: relative;
-      margin-inline-start: calc(var(--ui-spacing) * -7);
+      margin-inline: calc(var(--ui-spacing) * -7) var(--ui-spacing);
     }
 
     &:has([data-slot="date-picker-clear"]) {
@@ -2054,6 +2055,13 @@
         margin-inline-start: 0;
       }
 
+      &:not(:has([data-slot="date-picker-trigger"])) {
+        & > [data-slot="date-picker-clear"],
+        & > * > [data-slot="date-picker-clear"] {
+          margin-inline: calc(var(--ui-spacing) * -7) var(--ui-spacing);
+        }
+      }
+
       /* Written trigger first, the trigger takes the offset and the clear button follows it. */
       &:has(
         > :is([data-slot="date-picker-trigger"], ui-date-picker-trigger)
@@ -2061,12 +2069,12 @@
       ) {
         & > [data-slot="date-picker-trigger"],
         & > * > [data-slot="date-picker-trigger"] {
-          margin-inline-start: calc(var(--ui-spacing) * -13);
+          margin-inline: calc(var(--ui-spacing) * -13) 0;
         }
 
         & > [data-slot="date-picker-clear"],
         & > * > [data-slot="date-picker-clear"] {
-          margin-inline-start: 0;
+          margin-inline: 0 var(--ui-spacing);
         }
       }
     }
