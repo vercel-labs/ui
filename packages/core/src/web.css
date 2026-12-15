@@ -640,10 +640,6 @@
       opacity: 0.5;
       cursor: not-allowed;
     }
-
-    &[data-invalid] {
-      border-color: var(--ui-destructive);
-    }
   }
 
   [data-slot="checkbox"]:is([data-checked], [data-indeterminate]) {
@@ -700,6 +696,16 @@
       opacity: 0.5;
       cursor: not-allowed;
     }
+  }
+
+  /* After the checked colors, so an invalid control shows it either way. A field marks a radio group, not its radios. */
+  :is(
+    [data-slot="checkbox"],
+    [data-slot="radio"],
+    [data-slot="switch"]
+  )[data-invalid],
+  [data-slot="radio-group"][data-invalid] [data-slot="radio"] {
+    border-color: var(--ui-destructive);
   }
 
   [data-slot="switch-thumb"] {
