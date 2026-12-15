@@ -677,6 +677,22 @@ function carouselApiBody(
         }
       })
     }
+    // A keyed list moves slides without unbinding them or changing their size.
+    if (typeof MutationObserver !== "undefined") {
+      const observer = new MutationObserver((records) => {
+        if (
+          records.some((record) =>
+            [...record.addedNodes].some((node) =>
+              items.includes(node as HTMLElement)
+            )
+          )
+        ) {
+          queueMeasure()
+        }
+      })
+      observer.observe(viewport, { childList: true, subtree: true })
+      cleanups.push(() => observer.disconnect())
+    }
     // Content that can't take focus still needs a tab stop to scroll by keyboard.
     const tabStop = bindTabStop(viewport, () => true, { skipWhenHolding: true })
     cleanups.push(tabStop.stop)

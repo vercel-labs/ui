@@ -463,6 +463,21 @@ test.describe("more", () => {
     })
     await expectShown(page, 2)
   })
+
+  test("slides moved to a new order are counted in it", async ({
+    page,
+    open,
+  }) => {
+    await open("carousel")
+    const slide = (index: number) =>
+      slideLink(page, index).locator("xpath=ancestor::*[@role='group'][1]")
+    await slide(3).evaluate((el) => el.parentElement?.prepend(el))
+    await expect(slide(3)).toHaveAttribute("aria-label", "1 of 4")
+    await expect(slide(0)).toHaveAttribute("aria-label", "2 of 4")
+    await expect(slide(3)).toHaveAttribute("data-active")
+    await expect(slide(3)).not.toHaveAttribute("inert")
+    await expectShown(page, 3)
+  })
 })
 
 test.describe("hidden slides", () => {
