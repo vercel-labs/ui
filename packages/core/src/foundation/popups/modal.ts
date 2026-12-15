@@ -81,14 +81,20 @@ function scrollLockStyles({
 }
 
 function freezeScroller(doc: Document) {
-  const { scroller, gutter, padding } = early.get(doc) ?? measureScroller(doc)
+  const { scroller, viewport, gutter, padding } =
+    early.get(doc) ?? measureScroller(doc)
   const styles = scrollLockStyles({
     scrollbar: gutter,
     gutter: cssSupports("scrollbar-gutter", "stable"),
     padding,
   })
+  // The viewport takes its gutter from the root, even from a body that gives it its overflow.
   const restores = Object.entries(styles).map(([name, value]) =>
-    setStyle(scroller, name, value)
+    setStyle(
+      viewport && name === "scrollbar-gutter" ? doc.documentElement : scroller,
+      name,
+      value
+    )
   )
   // A styling hook: a fixed header can pad itself by `var(--scrollbar-width, 0px)`.
   // Without a gutter it stays unset, since changing it restyles the whole page.
@@ -119,36 +125,39 @@ function measureScrollerEarly(doc: Document) {
 
 function measureScroller(doc: Document) {
   const view = doc.defaultView ?? window
+  const root = doc.documentElement
   const scroller = documentScroller(doc, view)
+  const viewport =
+    scroller === root || view.getComputedStyle(root).overflowY === "visible"
   const computed = view.getComputedStyle(scroller)
   return {
     scroller,
-    gutter: gutterWidth(scroller, doc, view, computed),
+    viewport,
+    gutter: viewport
+      ? view.innerWidth - root.clientWidth
+      : gutterWidth(scroller, computed),
     padding: parseFloat(computed.paddingRight) || 0,
   }
 }
 
 // The root scrolls most pages. A body with its own overflow, under a root
-// that clips, scrolls the rest.
+// that clips, scrolls the rest. Under a visible root, the viewport takes the
+// body's overflow, and clipping the root would make the body scroll instead.
 function documentScroller(doc: Document, view: Window) {
   const { body, documentElement: root } = doc
-  if (!body || view.getComputedStyle(root).overflowY === "visible") {
+  if (!body) {
     return root
   }
-  return /auto|scroll/.test(view.getComputedStyle(body).overflowY) ? body : root
+  const own = view.getComputedStyle(body).overflowY
+  if (view.getComputedStyle(root).overflowY === "visible") {
+    return own === "visible" ? root : body
+  }
+  return /auto|scroll/.test(own) ? body : root
 }
 
 // The room a classic scrollbar takes beside the scroller's content. Overlay
 // scrollbars take none.
-function gutterWidth(
-  scroller: HTMLElement,
-  doc: Document,
-  view: Window,
-  computed: CSSStyleDeclaration
-) {
-  if (scroller === doc.documentElement) {
-    return view.innerWidth - scroller.clientWidth
-  }
+function gutterWidth(scroller: HTMLElement, computed: CSSStyleDeclaration) {
   const borders =
     (parseFloat(computed.borderLeftWidth) || 0) +
     (parseFloat(computed.borderRightWidth) || 0)
