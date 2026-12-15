@@ -268,14 +268,31 @@ Pass `items` when the combobox needs the whole collection, such as recent items,
 
 ```ts
 import { Component } from "@angular/core"
-import { Combobox, ComboboxInput } from "@ui-sdk/angular/combobox"
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxInput,
+  ComboboxItems,
+  ComboboxList,
+} from "@ui-sdk/angular/combobox"
 
 @Component({
   selector: "app-example",
-  imports: [Combobox, ComboboxInput],
+  imports: [
+    Combobox,
+    ComboboxContent,
+    ComboboxInput,
+    ComboboxItems,
+    ComboboxList,
+  ],
   template: `
     <ng-container uiCombobox [items]="fruits">
       <input uiComboboxInput aria-label="Fruit" />
+      <div *uiComboboxContent>
+        <div uiComboboxList>
+          <div uiComboboxItems></div>
+        </div>
+      </div>
     </ng-container>
   `,
 })
