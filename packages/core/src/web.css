@@ -2355,6 +2355,14 @@
       grid-column: 1 / -1;
     }
 
+    /* A header that wraps the buttons and heading, like the default one, still lays them out in a row. */
+    &
+      > :has(> [data-slot="calendar-previous"]):has(
+        > [data-slot="calendar-next"]
+      ) {
+      display: contents;
+    }
+
     &[data-disabled] {
       opacity: 0.5;
     }
@@ -2511,6 +2519,14 @@
         [data-slot="calendar-next"]
       ) {
       grid-column: 1 / -1;
+    }
+
+    /* A header that wraps the buttons and heading, like the default one, still lays them out in a row. */
+    &
+      > :has(> [data-slot="calendar-previous"]):has(
+        > [data-slot="calendar-next"]
+      ) {
+      display: contents;
     }
 
     & [data-slot="calendar"] {
