@@ -302,6 +302,23 @@ test.describe("keyboard", () => {
   )
 
   test(
+    "F6 from nowhere moves focus to the newest toast, and again back to the page",
+    { tag: "@enhancement" },
+    async ({ page, open }) => {
+      await open("toast")
+      await page.getByRole("button", { name: success.trigger }).click()
+      await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+      await page.keyboard.press("F6")
+      await expect(toastNamed(page, success.title)).toBeFocused()
+      await page.keyboard.press("F6")
+      await expect(toastNamed(page, success.title)).not.toBeFocused()
+      expect(
+        await page.evaluate(() => document.activeElement === document.body)
+      ).toBe(true)
+    }
+  )
+
+  test(
     "the shortcut is configurable",
     { tag: "@enhancement" },
     async ({ page, open }) => {

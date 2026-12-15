@@ -455,16 +455,23 @@ function toastRegionApiBody(
     if (!first) {
       return false
     }
-    returnTarget = active
+    returnTarget = active === region.ownerDocument.body ? null : active
     enteredByShortcut = true
     first.el.focus({ preventScroll: true })
     return true
   }
 
+  // With nothing to go back to, like when nothing had focus, focus leaves for the page.
   function returnFocus() {
     enteredByShortcut = false
     if (returnTarget?.isConnected) {
       returnTarget.focus({ preventScroll: true })
+      return
+    }
+    const region = element("region")
+    const active = region && activeElement(region.ownerDocument)
+    if (active && region.contains(active)) {
+      ;(active as HTMLElement).blur()
     }
   }
 
