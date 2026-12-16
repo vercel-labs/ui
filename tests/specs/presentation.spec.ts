@@ -1013,8 +1013,9 @@ test.describe("web.css", () => {
     const sheet = page.locator("#sheet")
     await expect(sheet).toHaveCSS("border-bottom-width", "0px")
     const shadow = await sheet.evaluate((el) => getComputedStyle(el).boxShadow)
-    expect(shadow).toContain("0px 48px 0px 0px")
-    expect(shadow).toContain("0px 96px 0px 0px")
+    for (const offset of [24, 48, 72, 96]) {
+      expect(shadow).toContain(`0px ${offset}px 0px 0px`)
+    }
     for (const id of ["nested", "popover"]) {
       await expect(page.locator(`#${id}`)).toHaveCSS(
         "border-bottom-width",

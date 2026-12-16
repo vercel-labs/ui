@@ -1580,9 +1580,9 @@
     }
   }
 
-  /* Two copies of a sheet's background below it cover the gap a drag past its
-     largest snap point opens. A shadow, since the sheet's own scrolling would
-     clip an ::after. */
+  /* Copies of a sheet's background below it cover the gap a drag past its
+     largest snap point opens, close enough to meet a sheet one item tall. A
+     shadow, since the sheet's own scrolling would clip an ::after. */
   :is(
       [data-slot="menu-content"],
       [data-slot="select-content"],
@@ -1595,7 +1595,9 @@
     )[data-presentation="sheet"]:not([data-nested]) {
     border-bottom: 0;
     box-shadow:
+      0 1.5rem 0 var(--ui-background),
       0 3rem 0 var(--ui-background),
+      0 4.5rem 0 var(--ui-background),
       0 6rem 0 var(--ui-background),
       var(--ui-shadow);
   }
