@@ -150,8 +150,8 @@ test.describe("scroll lock", () => {
   for (const [name, css] of [
     ["clips one way", "html { overflow-x: clip } body { overflow-x: hidden }"],
     [
-      "is visible but the body has layout containment",
-      "body { contain: layout; overflow-x: hidden }",
+      "is visible but the body has style containment",
+      "body { contain: style; overflow-x: hidden }",
     ],
   ]) {
     test(`a page whose root ${name} scrolls by the root, even with a body that clips`, async ({

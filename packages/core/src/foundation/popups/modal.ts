@@ -163,7 +163,7 @@ function documentScroller(doc: Document, view: Window) {
 }
 
 const contained = (style: CSSStyleDeclaration) =>
-  /layout|paint|strict|content/.test(style.contain) ||
+  (!!style.contain && style.contain !== "none") ||
   (!!style.contentVisibility && style.contentVisibility !== "visible")
 
 // The room a classic scrollbar takes beside the scroller's content. Overlay
