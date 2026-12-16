@@ -204,11 +204,22 @@ function revealInList(el: HTMLElement, stop: HTMLElement | undefined) {
 }
 
 // A list on the page, like an inline command palette, can run past the
-// window's edge, so the page follows an item that's still out of view.
-function revealInWindow(el: HTMLElement) {
-  const view = el.ownerDocument.defaultView
+// window's edge, so the page follows its item while focus is in the list or
+// on its field. A highlight it picks itself, like its first item, doesn't.
+function revealInWindow(el: HTMLElement, list: HTMLElement | undefined) {
+  const doc = el.ownerDocument
+  const focused = doc.activeElement
+  const controls = focused?.getAttribute("aria-controls")?.split(/\s+/)
+  const inUse =
+    !!list &&
+    !!focused &&
+    (list.contains(focused) || (!!list.id && !!controls?.includes(list.id)))
+  const view = doc.defaultView
+  if (!inUse || !view) {
+    return
+  }
   const { top, bottom } = el.getBoundingClientRect()
-  if (view && (top < 0 || bottom > view.innerHeight)) {
+  if (top < 0 || bottom > view.innerHeight) {
     el.scrollIntoView?.({ block: "nearest", inline: "nearest" })
   }
 }
@@ -745,7 +756,7 @@ function createListboxEngine(
       return
     }
     revealInList(el, (config.scrollRoot ?? config.container)?.())
-    revealInWindow(el)
+    revealInWindow(el, config.container?.())
   }
 
   // The highlight last scrolled into view, so one that mounts highlighted, like
@@ -1416,5 +1427,6 @@ export {
   type ListSeparator,
   type ListStatusState,
   revealInList,
+  revealInWindow,
   toListItem,
 }
