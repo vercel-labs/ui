@@ -500,15 +500,17 @@ test.describe("hidden slides", () => {
     await open("carousel", { loop: "" })
     const errors: string[] = []
     page.on("pageerror", (error) => errors.push(error.message))
-    const region = page.getByRole("region", { name: carouselFixture.label })
+    const box = await page
+      .getByRole("region", { name: carouselFixture.label })
+      .evaluateHandle((el) => el.parentElement!)
     await nextButton(page).click()
     await nextButton(page).click()
-    await region.evaluate((el) => {
-      el.parentElement!.style.display = "none"
+    await box.evaluate((el) => {
+      el.style.display = "none"
     })
     await page.waitForTimeout(1000)
-    await region.evaluate((el) => {
-      el.parentElement!.style.display = ""
+    await box.evaluate((el) => {
+      el.style.display = ""
     })
     await expectShown(page, 2)
     expect(errors).toEqual([])
