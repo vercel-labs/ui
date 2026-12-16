@@ -70,3 +70,35 @@ test("a closed select shows a label itemToLabel gives after the value", async ()
   await act(async () => root.unmount())
   container.remove()
 })
+
+test("a controlled select whose value and labels change together reads the new value", async () => {
+  function Role({
+    value,
+    names,
+  }: {
+    value: string
+    names: Record<string, string>
+  }) {
+    return (
+      <Select
+        value={value}
+        items={[]}
+        itemToLabel={(item: string) => names[item].toUpperCase()}
+      >
+        <SelectTrigger aria-label="Role">
+          <SelectValue />
+        </SelectTrigger>
+      </Select>
+    )
+  }
+  const container = document.body.appendChild(document.createElement("div"))
+  const root = createRoot(container)
+  await act(async () => root.render(<Role value="a" names={{ a: "admin" }} />))
+  const value = () =>
+    container.querySelector('[data-slot="select-value"]')?.textContent
+  expect(value()).toBe("ADMIN")
+  await act(async () => root.render(<Role value="b" names={{ b: "viewer" }} />))
+  expect(value()).toBe("VIEWER")
+  await act(async () => root.unmount())
+  container.remove()
+})

@@ -242,13 +242,19 @@ function createValueSelection(config: {
   }
 
   // A new `itemToLabel` can name the value differently, like a name fetched
-  // after the value, with no item to tell the parts.
+  // after the value, with no item to tell the parts. Read once the options
+  // are written, since the old value may be one the new mapper doesn't know.
   function relabel() {
-    const before = lastLabels
-    if (options().itemToLabel && labels() !== before) {
-      relabeled++
-      store.set({ labels: listbox.labelsVersion() + relabeled })
+    if (!options().itemToLabel) {
+      return
     }
+    const before = lastLabels
+    queueMicrotask(() => {
+      if (labels() !== before) {
+        relabeled++
+        store.set({ labels: listbox.labelsVersion() + relabeled })
+      }
+    })
   }
 
   // Each value's label, the same list while nothing changed, so a part that reads it doesn't re-render.
