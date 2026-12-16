@@ -1941,6 +1941,11 @@
       color: var(--ui-foreground);
       outline: none;
     }
+
+    /* The group dims itself when its field is disabled. */
+    & :is([data-slot="input"], [data-slot="textarea"]) {
+      opacity: 1;
+    }
   }
 
   [data-slot="password-input-control"] {
