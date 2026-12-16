@@ -318,7 +318,15 @@ function valueIconPart<
         // loads, so the copy follows the icon while it's on the page.
         const view = icon?.isConnected ? icon.ownerDocument.defaultView : null
         if (icon && view?.MutationObserver) {
-          changes ??= new view.MutationObserver(() => copyIcon(shown, el))
+          // An icon whose item left is remembered as a copy, and the element
+          // itself may be emptied on its way out, so the copy shows instead.
+          changes ??= new view.MutationObserver(() => {
+            if (selectedIcon(api) === shown) {
+              copyIcon(shown, el)
+            } else {
+              write()
+            }
+          })
           changes.observe(icon, {
             childList: true,
             subtree: true,

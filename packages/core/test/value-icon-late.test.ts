@@ -78,3 +78,48 @@ test.each(cases)(
     expect(value.innerHTML).toBe(icon.innerHTML)
   }
 )
+
+test.each(cases)(
+  "a $name's value icon keeps its copy when the icon is emptied as its item leaves",
+  async ({ make }) => {
+    const instance = make() as PrimitiveInstance
+    const place = (
+      el: HTMLElement,
+      part: Parameters<typeof bind>[0],
+      parent: HTMLElement = document.body
+    ) => {
+      parent.append(el)
+      const unbind = bind(part, el)
+      cleanups.push(unbind)
+      return { el, unbind }
+    }
+    const list = place(document.createElement("div"), instance.part("list"))
+    const option = place(
+      document.createElement("div"),
+      instance.part("item", { value: "done" }),
+      list.el
+    )
+    option.el.append("Done")
+    const icon = place(
+      document.createElement("span"),
+      instance.part("item-icon", { item: "done" }),
+      option.el
+    )
+    const svg =
+      '<svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"></path></svg>'
+    icon.el.innerHTML = svg
+    const value = place(
+      document.createElement("span"),
+      instance.part("value-icon")
+    )
+    cleanups.push(() => instance.destroy())
+    await settle()
+    expect(value.el.innerHTML).toBe(svg)
+    icon.unbind()
+    cleanups = cleanups.filter((cleanup) => cleanup !== icon.unbind)
+    icon.el.replaceChildren()
+    icon.el.remove()
+    await settle()
+    expect(value.el.innerHTML).toBe(svg)
+  }
+)
