@@ -3433,19 +3433,23 @@ function createAgent(
       const listed = (item: unknown) =>
         Array.isArray(list) && list.some((value) => sameValue(value, item))
       const placed =
-        result !== false || !Array.isArray(list)
+        result !== false
           ? undefined
-          : /^(close|hide)All$/.test(action)
-            ? list.length === 0
-            : /^(open|show|select)All$/.test(action)
-              ? multiple === true
-              : !args.length
-                ? undefined
-                : /^(close|hide)$/.test(action)
-                  ? !listed(args[0])
-                  : /^(open|show|select)$/.test(action)
-                    ? listed(args[0])
-                    : undefined
+          : multiple === false && /^(open|show|select)All$/.test(action)
+            ? false
+            : !Array.isArray(list)
+              ? undefined
+              : /^(close|hide)All$/.test(action)
+                ? list.length === 0
+                : /^(open|show|select)All$/.test(action)
+                  ? multiple === true
+                  : !args.length
+                    ? undefined
+                    : /^(close|hide)$/.test(action)
+                      ? !listed(args[0])
+                      : /^(open|show|select)$/.test(action)
+                        ? listed(args[0])
+                        : undefined
       // A set already at its goal, like a clear of an empty field, did as asked.
       // Any other method that answers false, like an increment at the max or
       // an app's own action, moved nothing.
