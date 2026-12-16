@@ -499,30 +499,48 @@ test.describe("web.css", () => {
     new URL("../../packages/core/src/web.css", import.meta.url)
   )
 
-  test("a header wrapped around Previous, the heading and Next keeps them in one row", async ({
-    page,
-    framework,
-  }) => {
-    test.skip(framework !== "web", "Plain markup, the same in every framework.")
-    await page.setContent(`<!doctype html>
-      <div data-slot="calendar">
-        <div>
-          <button data-slot="calendar-previous"></button>
-          <h2 data-slot="calendar-heading">October 2026</h2>
-          <button data-slot="calendar-next"></button>
+  for (const [name, previous, next] of [
+    [
+      "buttons",
+      `<button data-slot="calendar-previous"></button>`,
+      `<button data-slot="calendar-next"></button>`,
+    ],
+    [
+      "web component parts",
+      `<ui-calendar-previous style="display: contents"><button data-slot="calendar-previous"></button></ui-calendar-previous>`,
+      `<ui-calendar-next style="display: contents"><button data-slot="calendar-next"></button></ui-calendar-next>`,
+    ],
+  ]) {
+    test(`a header wrapped around Previous, the heading and Next keeps them in one row, with ${name}`, async ({
+      page,
+      framework,
+    }) => {
+      test.skip(
+        framework !== "web",
+        "Plain markup, the same in every framework."
+      )
+      await page.setContent(`<!doctype html>
+        <div data-slot="calendar">
+          <div>
+            ${previous}
+            <h2 data-slot="calendar-heading">October 2026</h2>
+            ${next}
+          </div>
+          <table data-slot="calendar-grid"></table>
         </div>
-        <table data-slot="calendar-grid"></table>
-      </div>
-    `)
-    await page.addStyleTag({ path: webCss })
-    const middles = await page.evaluate(() =>
-      ["calendar-previous", "calendar-heading", "calendar-next"].map((slot) => {
-        const box = document
-          .querySelector(`[data-slot="${slot}"]`)!
-          .getBoundingClientRect()
-        return box.top + box.height / 2
-      })
-    )
-    expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(2)
-  })
+      `)
+      await page.addStyleTag({ path: webCss })
+      const middles = await page.evaluate(() =>
+        ["calendar-previous", "calendar-heading", "calendar-next"].map(
+          (slot) => {
+            const box = document
+              .querySelector(`[data-slot="${slot}"]`)!
+              .getBoundingClientRect()
+            return box.top + box.height / 2
+          }
+        )
+      )
+      expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(2)
+    })
+  }
 })
