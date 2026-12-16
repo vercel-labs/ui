@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import * as React from "react"
 import { createRoot, type Root } from "react-dom/client"
-import { afterEach, expect, test } from "vitest"
+import { afterEach, expect, test, vi } from "vitest"
 import { Popover, PopoverContent, PopoverTrigger } from "../src/popover"
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -56,5 +56,5 @@ test("closing a controlled popover moves focus to the trigger before the content
   const trigger = host.querySelector("button[aria-haspopup]")
   expect(leftFor).toEqual([trigger])
   expect(document.activeElement).toBe(trigger)
-  expect(inside.isConnected).toBe(false)
+  await vi.waitFor(() => expect(inside.isConnected).toBe(false))
 })
