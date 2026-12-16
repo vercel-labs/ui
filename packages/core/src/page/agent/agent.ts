@@ -147,6 +147,9 @@ const openAfter: Record<string, boolean> = {
   close: false,
   hide: false,
 }
+// What a range of dates, like a range date picker's, takes as its value.
+const rangeValue = 'takes [start, end], like ["2030-03-12", "2030-03-14"]'
+
 // State worth showing beside the controlled keys.
 const shown = [
   "min",
@@ -461,6 +464,17 @@ const isItem = (part: Bound) =>
     part.slot === "tab" ||
     (part.slot === "root" && part.el.getAttribute("role") === "radio"))
 
+// An item's value as an agent reads it. A part keyed by an id its framework
+// made, like a menu item's `v-3` in Vue, reads its own value, or its text.
+function itemValue(part: Bound, label: string) {
+  const props = part.props as { id?: unknown; value?: unknown } | undefined
+  const value = props?.value
+  const made =
+    props?.id === part.key &&
+    (value == null || (typeof value !== "object" && String(value) !== part.key))
+  return made ? (value == null ? label : String(value)) : part.key
+}
+
 // The items on the page, named by their trigger when they have one, like an
 // accordion's sections, else by their text.
 function renderedItems(parts: Bound[]) {
@@ -484,7 +498,8 @@ function renderedItems(parts: Bound[]) {
   const nested = items.map((part) => part.el)
   return items.map((part) => {
     const el = triggers.get(part.key) ?? part.el
-    return { value: part.key, label: textOf(el, nested) || nameOf(el) }
+    const label = textOf(el, nested) || nameOf(el)
+    return { value: itemValue(part, label), label }
   })
 }
 
@@ -2761,6 +2776,16 @@ function createAgent(
           )
         }
       }
+      if (
+        action === "setValue" &&
+        state.mode === "range" &&
+        args[0] !== null &&
+        !(Array.isArray(args[0]) && args[0].length === 2)
+      ) {
+        throw new Error(
+          `setValue on ${entry.label ?? entry.component} (${entry.ref}) ${rangeValue}.`
+        )
+      }
       // One number, like a single slider's, takes no object, flag or list.
       if (
         action === "setValue" &&
@@ -3765,8 +3790,12 @@ function createAgent(
         const api = instance.api as { setOpen?: unknown; setValue?: unknown }
         const closed =
           !items.length && !(instance.get() as { open?: boolean }).open
-        if (
+        // A date picker's value is a date, not one of its items.
+        if ((instance.get() as { mode?: unknown }).mode === "range") {
+          component.note = `act's setValue ${rangeValue}.`
+        } else if (
           closed &&
+          !entry.agent?.items &&
           typeof api.setOpen === "function" &&
           typeof api.setValue === "function"
         ) {
