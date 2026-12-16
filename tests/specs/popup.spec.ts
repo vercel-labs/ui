@@ -147,15 +147,22 @@ test.describe("scroll lock", () => {
     expect(result).toEqual([1500, "hidden", 1500])
   })
 
-  test("a page whose root clips one way scrolls by the root, even with a body that clips", async ({
-    page,
-  }) => {
-    const result = await core(
+  for (const [name, css] of [
+    ["clips one way", "html { overflow-x: clip } body { overflow-x: hidden }"],
+    [
+      "is visible but the body has layout containment",
+      "body { contain: layout; overflow-x: hidden }",
+    ],
+  ]) {
+    test(`a page whose root ${name} scrolls by the root, even with a body that clips`, async ({
       page,
-      "modal",
-      `
+    }) => {
+      const result = await core(
+        page,
+        "modal",
+        `
       const style = document.createElement("style")
-      style.textContent = "html { overflow-x: clip } body { overflow-x: hidden }"
+      style.textContent = ${JSON.stringify(css)}
       document.head.append(style)
       const tall = document.body.appendChild(document.createElement("div"))
       tall.style.height = "4000px"
@@ -171,9 +178,10 @@ test.describe("scroll lock", () => {
       style.remove()
       return locked
     `
-    )
-    expect(result).toEqual([1500, "hidden"])
-  })
+      )
+      expect(result).toEqual([1500, "hidden"])
+    })
+  }
 })
 
 test.describe("presence", () => {

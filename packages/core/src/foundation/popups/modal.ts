@@ -142,19 +142,29 @@ function measureScroller(doc: Document) {
 
 // The root scrolls most pages. A body with its own overflow, under a root
 // that clips, scrolls the rest. Under a root visible both ways, the viewport
-// takes the body's overflow, and clipping the root would make the body scroll.
+// takes the body's overflow, unless containment on either keeps it there.
 function documentScroller(doc: Document, view: Window) {
   const { body, documentElement: root } = doc
   if (!body) {
     return root
   }
-  const own = view.getComputedStyle(body).overflowY
-  const { overflowX, overflowY } = view.getComputedStyle(root)
-  if (overflowY === "visible") {
-    return own === "visible" || overflowX !== "visible" ? root : body
+  const bodyStyle = view.getComputedStyle(body)
+  const rootStyle = view.getComputedStyle(root)
+  const own = bodyStyle.overflowY
+  if (rootStyle.overflowY === "visible") {
+    const takes =
+      own !== "visible" &&
+      rootStyle.overflowX === "visible" &&
+      !contained(bodyStyle) &&
+      !contained(rootStyle)
+    return takes ? body : root
   }
   return /auto|scroll/.test(own) ? body : root
 }
+
+const contained = (style: CSSStyleDeclaration) =>
+  /layout|paint|strict|content/.test(style.contain) ||
+  (!!style.contentVisibility && style.contentVisibility !== "visible")
 
 // The room a classic scrollbar takes beside the scroller's content. Overlay
 // scrollbars take none.
