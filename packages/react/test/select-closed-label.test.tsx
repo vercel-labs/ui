@@ -71,7 +71,9 @@ test("a closed select shows a label itemToLabel gives after the value", async ()
   container.remove()
 })
 
-test("a controlled select whose value and labels change together reads the new value", async () => {
+test("a controlled select whose value and labels change together labels only the new value with the new names", async () => {
+  const viewers = { b: "viewer" }
+  const stale: string[] = []
   function Role({
     value,
     names,
@@ -83,7 +85,12 @@ test("a controlled select whose value and labels change together reads the new v
       <Select
         value={value}
         items={[]}
-        itemToLabel={(item: string) => names[item].toUpperCase()}
+        itemToLabel={(item: string) => {
+          if (names === viewers && !(item in names)) {
+            stale.push(item)
+          }
+          return names[item]?.toUpperCase() ?? item
+        }}
       >
         <SelectTrigger aria-label="Role">
           <SelectValue />
@@ -97,8 +104,9 @@ test("a controlled select whose value and labels change together reads the new v
   const value = () =>
     container.querySelector('[data-slot="select-value"]')?.textContent
   expect(value()).toBe("ADMIN")
-  await act(async () => root.render(<Role value="b" names={{ b: "viewer" }} />))
+  await act(async () => root.render(<Role value="b" names={viewers} />))
   expect(value()).toBe("VIEWER")
+  expect(stale).toEqual([])
   await act(async () => root.unmount())
   container.remove()
 })
