@@ -779,9 +779,9 @@ function createPopupLayer<
     upstream = openerLayer?.returnTarget ?? (() => openerTarget)
   }
 
-  // A field that focuses as the content mounts, like with React's
-  // `autoFocus`, scrolls to where the content sits in the page before it
-  // shows, so the boxes around the trigger and any container are read first.
+  // A field that focuses as the content mounts, like with React's `autoFocus`,
+  // scrolls the page before the content shows, so the boxes around the trigger,
+  // or the opener when the trigger is inside the content, are read first.
   function recordScroll() {
     stopWatching()
     scrolled = undefined
@@ -796,7 +796,7 @@ function createPopupLayer<
         at = at.parentElement ?? (at.getRootNode() as Partial<ShadowRoot>).host
       }
     }
-    record(options.trigger() ?? document.scrollingElement)
+    record(options.trigger() ?? before ?? document.scrollingElement)
     const watch = (container: Element | DocumentFragment) =>
       record(
         container instanceof Element
@@ -910,18 +910,32 @@ function createPopupLayer<
     // The framework renders `data-closed` after this, too late for exit
     // keyframes keyed on it, so it's written here first.
     exiting.forEach((target) => writeOpen(target, false))
+    // Focus returns after the app's options, so content with nothing to animate
+    // stays until then, and its blur says where focus went.
+    let handingOver = mode === true && hadFocus && isHandingOver()
     let ended = false
-    const stop = animateOutTogether(exiting, () => {
+    let held: (() => void) | undefined
+    const end = () => {
       ended = true
       stopExit = undefined
       store.set({ mounted: false } as Partial<State>)
       hide()
       complete(false, closed)
+    }
+    const stop = animateOutTogether(exiting, () => {
+      if (handingOver) {
+        held = end
+      } else {
+        end()
+      }
     })
     // An exit with nothing to animate has finished: a cleanup kept for it
     // would hold the closed content until the next open.
     if (!ended) {
-      stopExit = stop
+      stopExit = () => {
+        held = undefined
+        stop()
+      }
     }
     releaseInert?.()
     releaseInert = undefined
@@ -949,11 +963,13 @@ function createPopupLayer<
       }
       // Closed by the app's options, the content's props from the same change
       // can arrive after them, so a new `finalFocus` is read once they have.
-      if (isHandingOver()) {
+      if (handingOver) {
         queueMicrotask(() => {
           if (!openedSince(order)) {
             back(options.finalFocus?.() ?? setting)
           }
+          handingOver = false
+          held?.()
         })
       } else {
         back(setting)
@@ -1701,19 +1717,30 @@ function createPopupLayer<
     // A popup inside this one that showed first, like nested dialogs mounted
     // open in one commit, shows again, so it lands above this one and nests under it.
     // Only the nearest ones: each shows the popups inside it again in turn.
-    const inside = activeLayers().filter(
-      (other) => other !== own && showsAgain.get(other)?.inside(host)
-    )
-    for (const other of inside) {
-      const shows = showsAgain.get(other)!
-      const nested = inside.some(
-        (mid) =>
-          mid !== other && mid.el instanceof HTMLElement && shows.inside(mid.el)
+    const showInside = () => {
+      const inside = activeLayers().filter(
+        (other) =>
+          other !== own &&
+          (other.order ?? 0) < (own.order ?? 0) &&
+          showsAgain.get(other)?.inside(host)
       )
-      if (!nested) {
-        shows.again()
+      for (const other of inside) {
+        const shows = showsAgain.get(other)!
+        const nested = inside.some(
+          (mid) =>
+            mid !== other &&
+            mid.el instanceof HTMLElement &&
+            shows.inside(mid.el)
+        )
+        if (!nested) {
+          shows.again()
+        }
       }
     }
+    showInside()
+    // React gives a sheet's content its ref before the viewport around it,
+    // which is where a popup inside it that renders into a container sits.
+    queueMicrotask(() => layer === own && showInside())
     // Children bind in the same commit. Focus once they have.
     queueMicrotask(() => initialFocus(config.initialFocus, config.chosenFocus))
 
