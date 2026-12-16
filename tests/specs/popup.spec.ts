@@ -146,6 +146,34 @@ test.describe("scroll lock", () => {
     )
     expect(result).toEqual([1500, "hidden", 1500])
   })
+
+  test("a page whose root clips one way scrolls by the root, even with a body that clips", async ({
+    page,
+  }) => {
+    const result = await core(
+      page,
+      "modal",
+      `
+      const style = document.createElement("style")
+      style.textContent = "html { overflow-x: clip } body { overflow-x: hidden }"
+      document.head.append(style)
+      const tall = document.body.appendChild(document.createElement("div"))
+      tall.style.height = "4000px"
+      window.scrollTo(0, 1500)
+      const release = module.lockScroll()
+      const locked = [
+        window.scrollY,
+        getComputedStyle(document.documentElement).overflowY,
+      ]
+      release()
+      window.scrollTo(0, 0)
+      tall.remove()
+      style.remove()
+      return locked
+    `
+    )
+    expect(result).toEqual([1500, "hidden"])
+  })
 })
 
 test.describe("presence", () => {

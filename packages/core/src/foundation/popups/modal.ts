@@ -141,16 +141,17 @@ function measureScroller(doc: Document) {
 }
 
 // The root scrolls most pages. A body with its own overflow, under a root
-// that clips, scrolls the rest. Under a visible root, the viewport takes the
-// body's overflow, and clipping the root would make the body scroll instead.
+// that clips, scrolls the rest. Under a root visible both ways, the viewport
+// takes the body's overflow, and clipping the root would make the body scroll.
 function documentScroller(doc: Document, view: Window) {
   const { body, documentElement: root } = doc
   if (!body) {
     return root
   }
   const own = view.getComputedStyle(body).overflowY
-  if (view.getComputedStyle(root).overflowY === "visible") {
-    return own === "visible" ? root : body
+  const { overflowX, overflowY } = view.getComputedStyle(root)
+  if (overflowY === "visible") {
+    return own === "visible" || overflowX !== "visible" ? root : body
   }
   return /auto|scroll/.test(own) ? body : root
 }
