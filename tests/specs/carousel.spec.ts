@@ -472,8 +472,8 @@ test.describe("more", () => {
     const slide = (index: number) =>
       slideLink(page, index).locator("xpath=ancestor::*[@role='group'][1]")
     await slide(3).evaluate((el) => el.parentElement?.prepend(el))
-    await expect(slide(3)).toHaveAttribute("aria-label", "1 of 4")
-    await expect(slide(0)).toHaveAttribute("aria-label", "2 of 4")
+    await expect(slide(3)).toHaveAttribute("aria-label", "1 of 5")
+    await expect(slide(0)).toHaveAttribute("aria-label", "2 of 5")
     await expect(slide(3)).toHaveAttribute("data-active")
     await expect(slide(3)).not.toHaveAttribute("inert")
     await expectShown(page, 3)
