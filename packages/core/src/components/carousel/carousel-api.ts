@@ -325,6 +325,12 @@ function carouselApiBody(
       slides,
       store.get().loop && slides.length > 1 && motion !== undefined
     )
+    // Back to one slide a page, the margins written for groups go before the
+    // slides' own are read.
+    if (store.get().slidesPerPage === 1 && snapAreas) {
+      clearSnapAreas(slides, store.get().align)
+      snapAreas = false
+    }
     // Read after writing the order, to check the slides follow it.
     applyLayout({ ...readCarouselLayout(viewport, slides, axis()), first })
     // Slides that didn't rotate, or a track too short to, lay out in their own order.
@@ -334,9 +340,6 @@ function carouselApiBody(
     if (store.get().slidesPerPage !== 1) {
       writeSnapAreas(slides, layout, axis().vertical)
       snapAreas = true
-    } else if (snapAreas) {
-      clearSnapAreas(slides, store.get().align)
-      snapAreas = false
     }
     // Unrotated, a centered first page can't reach its place, and a rotation
     // keeps the slides where they are, so the page lines up only now.
