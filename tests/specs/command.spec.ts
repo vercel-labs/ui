@@ -175,8 +175,9 @@ test.describe("keyboard", () => {
     await input(page).focus()
     for (let step = 0; step < 5; step++) {
       await page.keyboard.press("ArrowDown")
-      // A row's height is fractional, so its edge can land a fraction past the window's.
-      await expect(highlightedOption(page)).toBeInViewport({ ratio: 0.99 })
+      // The page scrolls by whole pixels and a row's height is fractional, so
+      // its edge can stay part of a pixel past the window's.
+      await expect(highlightedOption(page)).toBeInViewport({ ratio: 0.9 })
     }
   })
 
