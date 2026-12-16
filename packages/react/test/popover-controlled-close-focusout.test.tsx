@@ -37,7 +37,12 @@ test("closing a controlled popover moves focus to the trigger before the content
   const inside = [...host.querySelectorAll("button")].find(
     (button) => button.textContent === "Inside"
   )!
+  // jsdom hides the popover, which a browser would show.
+  host.querySelector<HTMLElement>(
+    '[data-slot="popover-content"]'
+  )!.style.display = "block"
   inside.focus()
+  expect(document.activeElement).toBe(inside)
   const leftFor: (EventTarget | null)[] = []
   host.addEventListener("focusout", (event) =>
     leftFor.push(event.relatedTarget)
