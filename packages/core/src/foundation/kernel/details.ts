@@ -322,13 +322,18 @@ function resolveSource(reason: string, eventSource?: () => ChangeSource) {
   return cause ?? "programmatic"
 }
 
+// A scope core makes itself, like the one a change's callbacks run in, so a
+// controller call inside it is the code's, whatever the app's scope around it.
 function withSource<T>(source: ChangeSource | undefined, run: () => T) {
   const outer = cause
+  const outerGiven = given
   cause = source
+  given = undefined
   try {
     return run()
   } finally {
     cause = outer
+    given = outerGiven
   }
 }
 
@@ -348,12 +353,15 @@ function withSource<T>(source: ChangeSource | undefined, run: () => T) {
  * @experimental
  */
 function withGivenSource<T>(source: ChangeSource | undefined, run: () => T) {
-  const outer = given
+  const outer = cause
+  const outerGiven = given
+  cause = source
   given = source
   try {
-    return withSource(source, run)
+    return run()
   } finally {
-    given = outer
+    cause = outer
+    given = outerGiven
   }
 }
 
