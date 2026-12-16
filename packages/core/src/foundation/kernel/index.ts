@@ -86,6 +86,7 @@ export type { Focus, HandledKey, Role, Unneeded } from "./roles"
 export type {
   AgentSurface,
   BaseSlotProps,
+  InferredProps,
   Named,
   OptionsOf,
   Part,
@@ -101,6 +102,7 @@ export type {
   SlotDefinition,
   SlotFactory,
   SlotName,
+  Unset,
   WithFeatures,
   WithGeneric,
 } from "./primitive-types"
