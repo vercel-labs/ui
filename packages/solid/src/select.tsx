@@ -46,7 +46,11 @@ import {
   Show,
   useContext,
 } from "solid-js"
-import { joinField, useFieldControl } from "./field-context"
+import {
+  joinField,
+  useFieldControl,
+  useLabelledFieldControl,
+} from "./field-context"
 import { formInputs } from "./form-inputs"
 import { ListItems, type ListParts } from "./list-items"
 import { markSegments, textToMark } from "./list-text"
@@ -119,6 +123,8 @@ type SelectProps<
   T = string,
   Multiple extends boolean | undefined = false,
 > = SelectOptions<T, Multiple> & {
+  /** Starts the ids of its parts, like `country-option-fr` for `country`. Read once, when it's created. */
+  id?: string
   children?: JSX.Element
 }
 
@@ -202,7 +208,7 @@ type TriggerPartProps = Omit<
 function SelectTrigger(props: TriggerPartProps) {
   const nearest = useContext(SelectContext)
   const rest = omit(props, "disabled", "controller")
-  const field = useFieldControl(rest)
+  const field = useLabelledFieldControl(rest)
   const part = (select: SelectContextValue) =>
     triggerPart(select, () => ({ disabled: props.disabled }), rest, field)
   if (nearest && !mayHaveProp(props, "controller")) {

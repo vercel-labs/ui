@@ -100,45 +100,50 @@ An always-visible list to choose one option from, or several with `multiple`.
 
   const id = $props.id()
   const field = useJoinField()
-  const listbox = usePrimitive(listboxPrimitive, () => ({
-    id,
-    get value() {
-      return value
-    },
-    defaultValue,
-    multiple,
-    activation,
-    deselectable,
-    orientation,
-    loop,
-    virtualFocus,
-    keepInView,
-    items,
-    itemToValue,
-    isItemEqualToValue,
-    disabled: disabled || field?.disabled(),
-    readOnly: readOnlyOf(readOnly, rest),
-    required,
-    name: name ?? field?.name(),
-    form,
-    controller,
-    debug,
-    onValueChange: (next: unknown, details: Details) => {
-      // The callback runs first, so a cancel there keeps `value`, and a value the parent sets there wins.
-      const before = value
-      onValueChange?.(next, details)
-      if (!details.canceled && sameShape(value, before)) {
-        value = next
-      }
-    },
-    onHighlight,
-  }))
+  const listbox = usePrimitive(
+    listboxPrimitive,
+    () => ({
+      id,
+      get value() {
+        return value
+      },
+      defaultValue,
+      multiple,
+      activation,
+      deselectable,
+      orientation,
+      loop,
+      virtualFocus,
+      keepInView,
+      items,
+      itemToValue,
+      isItemEqualToValue,
+      disabled: disabled || field?.disabled(),
+      readOnly: readOnlyOf(readOnly, rest),
+      required,
+      name: name ?? field?.name(),
+      form,
+      controller,
+      debug,
+      onValueChange: (next: unknown, details: Details) => {
+        // The callback runs first, so a cancel there keeps `value`, and a value the parent sets there wins.
+        const before = value
+        onValueChange?.(next, details)
+        if (!details.canceled && sameShape(value, before)) {
+          value = next
+        }
+      },
+      onHighlight,
+    }),
+    { id: () => rest.id }
+  )
   provideInstance(listboxPrimitive, listbox)
   const root = useHandlePart(listbox, "root")
   const control = field?.control(
     () => rest.id as string | undefined,
     () => rest["aria-describedby"],
-    () => rest["aria-label"]
+    () => rest["aria-label"],
+    () => rest["aria-labelledby"]
   )
   // The hidden inputs that take part in a form: one for the value, or one
   // more per value with `multiple`. The input's attributes change with the

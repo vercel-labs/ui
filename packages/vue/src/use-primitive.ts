@@ -156,12 +156,14 @@ const emptyObject: Record<string, unknown> = Object.freeze({})
 function mergeAttrs(
   result: Record<string, any>,
   attrs: Attrs,
-  hasUser: boolean
+  hasUser: boolean,
+  part: Part
 ) {
   const own = yieldToAuthor(
     attrs,
     hasUser ? (name) => result[name] != null : neverHas,
-    (name) => result[name]
+    (name) => result[name],
+    part
   )
   for (const key in own) {
     const value = own[key]
@@ -297,12 +299,14 @@ const memo = <Value>(compute: () => Value) => {
  */
 function usePrimitive<P extends Primitive>(
   primitive: P,
-  options: () => OptionsOf<P>
+  options: () => OptionsOf<P> & { id?: string }
 ) {
   refuseVapor("A ui-sdk root")
   // Prefixed so a page using ui-sdk is recognizable from its HTML. Part ids
   // stay unprefixed, since some are keys, like saved resizable layouts.
-  const id = `ui-sdk-${useId()}`
+  const generated = `ui-sdk-${useId()}`
+  // The instance keeps the id it was made with, so its parts' ids never move.
+  let id: string | undefined
   const snapshot = createListSnapshots(primitive, memo)
   // What reaches outside the instance, like its controller, starts once it
   // mounts, since a server never mounts or unmounts it: a module-level
@@ -310,7 +314,9 @@ function usePrimitive<P extends Primitive>(
   noteEarlyText()
   let instance!: ReturnType<P>
   watchEffect(() => {
-    const latest = snapshot({ ...options(), id })
+    const current = options()
+    id ??= current.id || generated
+    const latest = snapshot({ ...current, id })
     if (instance) {
       instance.setOptions(latest)
       return
@@ -370,7 +376,7 @@ function usePrimitive<P extends Primitive>(
         hasUser = true
       }
     }
-    mergeAttrs(result, attrs, hasUser)
+    mergeAttrs(result, attrs, hasUser, part)
     const handlers = partHandlers(part)
     for (const type in handlers) {
       const handler = handlers[type as keyof typeof handlers]!
