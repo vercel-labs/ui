@@ -360,7 +360,7 @@ async function modal(context: PatternContext, role: "dialog" | "alertdialog") {
 const dialog = (context: PatternContext) => modal(context, "dialog")
 const alertdialog = (context: PatternContext) => modal(context, "alertdialog")
 
-/** Combobox: a name and aria-expanded, Down opening its popup, Down and Up moving the active option, and Escape. */
+/** Combobox: a name and aria-expanded, Down opening its popup, Down and Up moving the active option, and Escape. A list that's always open skips the open and close keys. */
 async function combobox(context: PatternContext) {
   const box = findWidget(context, ["combobox"])
   if (!box) {
@@ -385,6 +385,15 @@ async function combobox(context: PatternContext) {
     )
   }
   const wasOpen = expanded()
+  // A list shown before the check that isn't a popover, like a command
+  // palette's, is always open: it has no open or close key to check.
+  const shownBefore = wasOpen
+    ? popupOf(box, ["listbox", "grid", "tree", "dialog"])
+    : undefined
+  const alwaysOpen =
+    !!shownBefore &&
+    isShown(shownBefore) &&
+    !shownBefore.hasAttribute("popover")
   await context.focus(box)
   if (!expanded()) {
     await context.press("ArrowDown")
@@ -415,6 +424,9 @@ async function combobox(context: PatternContext) {
   }
   if (kind === "listbox") {
     await checkActiveOption(context, box, popup)
+  }
+  if (alwaysOpen) {
+    return
   }
   await context.press("Escape")
   if (expanded()) {

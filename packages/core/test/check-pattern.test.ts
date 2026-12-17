@@ -6,6 +6,7 @@ import { accordion } from "../src/components/accordion/accordion"
 import { checkbox } from "../src/components/checkbox/checkbox"
 import { collapsible } from "../src/components/collapsible/collapsible"
 import { combobox } from "../src/components/combobox/combobox"
+import { command } from "../src/components/command/command"
 import { alertDialog } from "../src/components/dialog/alert-dialog"
 import { dialog } from "../src/components/dialog/dialog"
 import { listbox } from "../src/components/listbox/listbox-root"
@@ -431,6 +432,20 @@ describe("our primitives pass", () => {
     ;(comboboxView.part("input") as HTMLElement).focus()
     await comboboxView.keys("ArrowDown")
     await checkPattern(comboboxView.root, "combobox")
+  })
+
+  test("combobox, always open, like a command palette", async () => {
+    const commandView = view(
+      mount(
+        command,
+        {},
+        `<root>
+          <input aria-label="Search">
+          <list><item value="new">New file</item><item value="open">Open file</item></list>
+        </root>`
+      )
+    )
+    await checkPattern(commandView.root, "combobox")
   })
 
   test("combobox, closed", async () => {
