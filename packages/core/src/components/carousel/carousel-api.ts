@@ -176,12 +176,21 @@ function carouselApiBody(
       ? slides.filter(({ el }) => el.getClientRects().length > 0)
       : slides
   }
+  // A carousel that isn't rendered, like one in a closed popup, has no
+  // layout to read, so it keeps its pages until it shows again.
+  const unrendered = () => element("viewport")?.checkVisibility?.() === false
   const loop = createCarouselLoop({
     slides: shownSlides,
     motion: () => motion,
     pages: () => layout,
     visual: () => visual,
-    measure,
+    measure() {
+      if (unrendered()) {
+        return false
+      }
+      measure()
+      return true
+    },
     from: { component: "carousel", id: context.id },
   })
 
@@ -306,7 +315,12 @@ function carouselApiBody(
   function measure() {
     measureQueued = false
     const viewport = element("viewport")
-    if (!viewport || !viewport.isConnected || store.get().disabled) {
+    if (
+      !viewport ||
+      !viewport.isConnected ||
+      store.get().disabled ||
+      unrendered()
+    ) {
       return
     }
     // Slides that bound before they were in the page, as Vue binds them, get watched now.
@@ -676,6 +690,22 @@ function carouselApiBody(
           resizeObserver = undefined
         }
       })
+    }
+    // A keyed list moves slides without unbinding them or changing their size.
+    if (typeof MutationObserver !== "undefined") {
+      const observer = new MutationObserver((records) => {
+        if (
+          records.some((record) =>
+            [...record.addedNodes].some((node) =>
+              items.includes(node as HTMLElement)
+            )
+          )
+        ) {
+          queueMeasure()
+        }
+      })
+      observer.observe(viewport, { childList: true, subtree: true })
+      cleanups.push(() => observer.disconnect())
     }
     // Content that can't take focus still needs a tab stop to scroll by keyboard.
     const tabStop = bindTabStop(viewport, () => true, { skipWhenHolding: true })
