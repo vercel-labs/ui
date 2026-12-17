@@ -927,6 +927,17 @@ describe("broken markup fails", () => {
     )
   })
 
+  test("an open combobox whose list sits in a popover and Escape doesn't close", async () => {
+    const root = render(`
+      <div>
+        <input role="combobox" aria-label="Date" aria-expanded="true" aria-controls="dates" aria-haspopup="grid">
+        <div popover style="display: block"><div role="grid" id="dates" aria-label="Dates"><div role="row"><div role="gridcell">1</div></div></div></div>
+      </div>`)
+    await expect(checkPattern(root, "combobox")).rejects.toThrow(
+      /Escape should close its popup/
+    )
+  })
+
   test("an accordion header button with no name", async () => {
     const root = render(`
       <div>

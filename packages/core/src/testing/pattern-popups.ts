@@ -385,15 +385,16 @@ async function combobox(context: PatternContext) {
     )
   }
   const wasOpen = expanded()
-  // A list shown before the check that isn't a popover, like a command
-  // palette's, is always open: it has no open or close key to check.
+  // A list shown before the check in the same layer as its input, like a
+  // command palette's, is always open: it has no open or close key to check.
   const shownBefore = wasOpen
     ? popupOf(box, ["listbox", "grid", "tree", "dialog"])
     : undefined
+  const layerOf = (element: Element) => element.closest("[popover], dialog")
   const alwaysOpen =
     !!shownBefore &&
     isShown(shownBefore) &&
-    !shownBefore.hasAttribute("popover")
+    layerOf(shownBefore) === layerOf(box)
   await context.focus(box)
   if (!expanded()) {
     await context.press("ArrowDown")
