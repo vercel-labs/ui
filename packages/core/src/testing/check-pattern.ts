@@ -77,8 +77,9 @@ const checks: Partial<
  * state back where it can; a menu check presses Enter on an item, which runs
  * its action.
  *
- * A combobox whose list shows before the check and isn't a popover, like a
- * command palette's, counts as always open, so its open and close keys aren't checked.
+ * A combobox whose list shows before the check in the same layer as its input,
+ * like a command palette's, counts as always open, so its open and close keys
+ * aren't checked. A list in its own popover or dialog is a popup.
  *
  * It holds widgets to more than the APG's letter in three places: Home and
  * End are required in a listbox, tabs and a toolbar, where the APG makes them
