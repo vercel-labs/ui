@@ -468,6 +468,7 @@ function stepperApiBody(
       // step, with no event.
       place: (value: string | null) => store.set({ value }),
       status,
+      current: () => currentOf(store.get()),
       reachable,
       canStep: (state: State, by: 1 | -1) => stepFrom(state, by) !== null,
       keydown(event: KeyboardEvent, el: HTMLElement) {
@@ -703,8 +704,8 @@ const stepperPrimitive = /* @__PURE__ */ definePrimitive({
     }),
   }),
   // Next and Back name no step, so the agent bridge couldn't ask a marked step
-  // before entering it. `setValue` names the step and asks it.
-  agent: { actions: ["setValue"] },
+  // before entering it. `setValue` names the step and asks it, and the one it leaves.
+  agent: { actions: ["setValue"], current: (api) => api.internal.current() },
 })
 
 /**

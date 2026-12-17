@@ -3204,7 +3204,7 @@ function createAgent(
       if (action !== "setValue" && !/^clear/.test(action) && !lets) {
         return args[0]
       }
-      const current = state.value
+      const current = state.value ?? entry.agent?.current?.(instance.api)
       return [args[0], current]
         .flat()
         .filter((value) => value !== undefined && value !== null)
