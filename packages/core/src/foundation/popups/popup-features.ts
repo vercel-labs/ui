@@ -5,15 +5,11 @@
 // popover styles.
 import { elements } from "../kernel/elements"
 import { whenKept } from "../kernel/keep"
+import { lazily } from "../kernel/lazily"
 import { isFocusFromKeyboard } from "../kernel/modality"
 import { openAttrs } from "../kernel/attrs"
 import { isBrowser } from "../platform/env"
-import {
-  position,
-  preparePosition,
-  type Anchor,
-  type PositionProps,
-} from "../platform/position"
+import type { Anchor, PositionProps } from "../platform/position"
 import { activeElement, composedContains } from "../platform/platform"
 import { type Side } from "../platform/sides"
 import { rovingStopOf } from "../focus/roving-focus"
@@ -24,10 +20,12 @@ import { createHoverIntent } from "./hover"
 import {
   disabledTriggerAttrs,
   openerOf,
+  pageFreeze,
   popupTriggerAttrs,
   prepareReset,
   type PopupOpener,
   resetPopoverStyles,
+  shownCode,
 } from "./popup"
 import type { PopupContentProps, PopupTriggerProps } from "./popup-slots"
 
@@ -103,11 +101,41 @@ function placementOptions(
   }
 }
 
+// The code that places a popup beside its anchor, loaded with the code that
+// shows it, so a page ships it once a placed popup is about to open.
+const placing = /* @__PURE__ */ lazily(() => import("../platform/position"))
+let preparing = false
+
+/**
+ * Resolves once the popup code that started loading is in, or failed, so a
+ * test can wait for a popup that opened before it.
+ */
+const popupCodeSettled = () =>
+  Promise.allSettled(
+    [shownCode, pageFreeze, placing].map((code) => code.pending())
+  )
+
+/**
+ * Loads the placing code ahead of the first open and registers what it
+ * styles with, which restyles the whole page. Opening still does both if it
+ * comes first.
+ */
+function preparePlacement() {
+  if (preparing || !isBrowser) {
+    return
+  }
+  preparing = true
+  void placing.load().then(
+    ({ preparePosition }) => preparePosition(),
+    () => (preparing = false)
+  )
+}
+
 // Placed beside its anchor, which flips and stays on screen. `prepare` runs
 // once an instance is kept, ahead of the first open.
 const placement = {
-  position,
-  prepare: () => whenKept(preparePosition),
+  position: placing,
+  prepare: () => whenKept(preparePlacement),
   anchor: contentAnchor,
   options: placementOptions,
 }
@@ -695,6 +723,9 @@ export {
   initialFocusTarget,
   placement,
   placementOptions,
+  placing,
+  popupCodeSettled,
+  preparePlacement,
   pressOpening,
   styleReset,
   triggerName,

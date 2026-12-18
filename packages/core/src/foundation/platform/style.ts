@@ -183,6 +183,19 @@ function enforceHidden(doc: Document) {
   writeStyle(doc, "ui-sdk-hidden", hiddenRule)
 }
 
+/**
+ * Keeps an element hidden through the renders that would show it, like
+ * content that opened before the code that places it loaded. Returns a
+ * release, which leaves it hidden for that code to show.
+ */
+function keepHidden(el: HTMLElement) {
+  const hide = () => el.hidden || (el.hidden = true)
+  const watcher = new MutationObserver(hide)
+  hide()
+  watcher.observe(el, { attributeFilter: ["hidden"] })
+  return () => watcher.disconnect()
+}
+
 let queued: (() => void)[] | undefined
 
 /**
@@ -243,6 +256,7 @@ export {
   enforceHidden,
   entering,
   hiddenRule,
+  keepHidden,
   registerUninherited,
   setStyle,
   visuallyHiddenStyle,
