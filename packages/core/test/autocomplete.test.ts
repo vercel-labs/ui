@@ -57,7 +57,12 @@ const keys = (instance: ReturnType<typeof autocomplete>) =>
 describe("autocomplete headless", () => {
   test("Enter with nothing highlighted closes the suggestions as a commit of the text", () => {
     const onOpenChange = vi.fn()
-    const instance = autocomplete({ id: "a", items: fruits, onOpenChange })
+    const instance = autocomplete({
+      id: "a",
+      items: fruits,
+      autoHighlight: false,
+      onOpenChange,
+    })
     type(instance, "ap")
     expect(instance.api.isOpen()).toBe(true)
     instance.api.internal.onInputKeyDown(key("Enter"))
@@ -130,6 +135,53 @@ describe("autocomplete headless", () => {
     )
     expect(instance.api.isOpen()).toBe(false)
     expect(enter.defaultPrevented).toBe(false)
+  })
+
+  test("the first match is highlighted while typing by default", () => {
+    const instance = autocomplete({ id: "a", items: fruits })
+    type(instance, "blu")
+    expect(instance.get().highlighted).toBe("Blueberry")
+  })
+
+  test("emptying the text drops the highlight, so Enter submits the empty text", () => {
+    const onSubmit = vi.fn()
+    const instance = autocomplete({ id: "a", items: fruits, onSubmit })
+    type(instance, "ap")
+    expect(instance.get().highlighted).toBe("Apple")
+    type(instance, "", "deleteContentBackward")
+    expect(instance.get().highlighted).toBe(null)
+    instance.api.internal.onInputKeyDown(key("Enter"))
+    expect(onSubmit).toHaveBeenCalledWith("", expect.anything())
+  })
+
+  test("a suggestion that is the text wins over an earlier partial match", () => {
+    const instance = autocomplete({ id: "a", items: ["JavaScript", "Java"] })
+    type(instance, "java")
+    expect(instance.get().highlighted).toBe("Java")
+  })
+
+  test("text set from code highlights nothing", () => {
+    const onSubmit = vi.fn()
+    const instance = autocomplete({
+      id: "a",
+      items: fruits,
+      defaultOpen: true,
+      onSubmit,
+    })
+    instance.api.setValue("ap")
+    expect(instance.get().highlighted).toBe(null)
+    instance.api.internal.onInputKeyDown(key("Enter"))
+    expect(onSubmit).toHaveBeenCalledWith("ap", expect.anything())
+  })
+
+  test("autoHighlight: false highlights nothing while typing", () => {
+    const instance = autocomplete({
+      id: "a",
+      items: fruits,
+      autoHighlight: false,
+    })
+    type(instance, "blu")
+    expect(instance.get().highlighted).toBe(null)
   })
 
   test("Enter on a highlighted suggestion fills it in without submitting", () => {

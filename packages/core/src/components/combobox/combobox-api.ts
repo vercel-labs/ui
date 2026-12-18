@@ -252,6 +252,9 @@ function comboboxApiBody(
   const contentElement = () => popup.element() ?? element("content")
   const touchPress = createTouchPress()
   context.onDestroy(touchPress.cancel)
+  // Off by default with `allowCustomValue`, so Enter keeps typed text as blur does.
+  const autoHighlight = () =>
+    options().autoHighlight ?? !options().allowCustomValue
   const editable = () => {
     const state = store.get()
     return !isDisabled(state) && !state.readOnly
@@ -508,13 +511,16 @@ function comboboxApiBody(
   // item over a create option, and without text the selected item, or with
   // "always" the first. Undefined when it highlights nothing of its own.
   function autoTarget() {
-    const mode = options().autoHighlight
+    const mode = autoHighlight()
     const list = listbox
       .entries()
       .filter((entry) => !isSelectAll(entry.key) && !entry.disabled)
     const items = list.filter((entry) => !entry.pinned)
-    if (filterQuery()) {
-      return mode ? ((items[0] ?? list[0])?.key ?? null) : undefined
+    const text = filterQuery()
+    if (text) {
+      return mode
+        ? ((itemLabelled(text, items) ?? items[0] ?? list[0])?.key ?? null)
+        : undefined
     }
     if (mode !== "always" && mode !== "selected") {
       return undefined
@@ -539,7 +545,9 @@ function comboboxApiBody(
     const target = autoTarget()
     const follows =
       target !== undefined && (fresh || !kept || current === placed)
-    const next = follows ? target : kept ? current : null
+    // Emptied text drops the highlight typing placed, so Enter doesn't choose it.
+    const dropped = target === undefined && current === placed && !filterQuery()
+    const next = follows ? target : kept && !dropped ? current : null
     settling = true
     try {
       if (next !== current) {
@@ -669,7 +677,7 @@ function comboboxApiBody(
       revertQuery("focus-out")
     } else if (!store.get().open) {
       // Items that mount with the list get the first highlight once they have.
-      if (options().autoHighlight && text) {
+      if (autoHighlight() && filterQuery()) {
         pendingHighlight = "first"
       }
       show({ event, by: "keyboard", reason: "input-change" })
@@ -847,17 +855,13 @@ function comboboxApiBody(
         const target = pendingHighlight
         pendingHighlight = null
         if (!store.get().focusInList) {
-          const mode = options().autoHighlight
+          const mode = autoHighlight()
           if (
             mode === "always" ||
             (mode === "selected" && autoTarget() !== undefined)
           ) {
             settleHighlight(false)
-          } else if (
-            target === "first" &&
-            options().autoHighlight &&
-            filterQuery()
-          ) {
+          } else if (target === "first" && mode && filterQuery()) {
             settleHighlight()
           } else if (target) {
             listbox.move(target)
@@ -934,12 +938,13 @@ function comboboxApiBody(
 
   // Turned on after typing, `autoHighlight` highlights the best match once
   // the options are handed over.
-  let autoMode = options().autoHighlight
+  let autoMode = autoHighlight()
   context.onOptions((next) => {
-    if (next.autoHighlight === autoMode) {
+    const mode = next.autoHighlight ?? !next.allowCustomValue
+    if (mode === autoMode) {
       return
     }
-    autoMode = next.autoHighlight
+    autoMode = mode
     queueMicrotask(() => {
       if (store.get().open) {
         settleHighlight(false)
