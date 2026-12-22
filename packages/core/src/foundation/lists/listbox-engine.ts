@@ -723,6 +723,20 @@ function createListboxEngine(
   const disabled = (entry: ListEntry) =>
     entry.disabled || !!config.blocked?.(entry)
 
+  // Items the page hides, like one shown only in some states, are out of the
+  // keys' reach. A list that isn't showing, like a closed popup's, keeps them.
+  function reachable(from: string | null) {
+    const all = entries()
+    const box = config.container?.()
+    if (!box || !rendered(box)) {
+      return all
+    }
+    return all.filter((entry) => {
+      const el = registry.get(entry.key)?.el
+      return entry.key === from || !el?.isConnected || rendered(el)
+    })
+  }
+
   // An item by key: from data, a mounted item, or one whose label was remembered,
   // like a chosen item that left the list.
   function find(key: string | null) {
@@ -836,12 +850,12 @@ function createListboxEngine(
     // A page stops at the ends, as the APG asks, though the arrows wrap.
     { loop = config.loop() && Math.abs(Number(step)) === 1 } = {}
   ) {
-    const all = entries()
+    const current = store.get().highlighted
+    const all = reachable(current)
     const count = all.length
     if (!count) {
       return undefined
     }
-    const current = store.get().highlighted
     if (!config.skipDisabled) {
       const index = current === null ? -1 : indexOf(all, current)
       if (index !== -1 || typeof step !== "number") {
@@ -967,7 +981,7 @@ function createListboxEngine(
 
   // The next enabled item whose label starts with what the user typed, after `from`.
   function search(char: string, from: string | null) {
-    const list = entries().filter((entry) => !entry.pinned)
+    const list = reachable(from).filter((entry) => !entry.pinned)
     const found = typeahead(
       char,
       list.map((entry) => (disabled(entry) ? "" : entry.label)),
@@ -1432,6 +1446,11 @@ function highlightedValue(listbox: Listbox, key: string | null) {
   const entry = listbox.find(key)
   return entry && !entry.pinned ? (entry.value ?? null) : null
 }
+
+const rendered = (el: HTMLElement) =>
+  !el.closest("[inert]") &&
+  (el.checkVisibility?.({ visibilityProperty: true }) ??
+    !el.closest("[hidden]"))
 
 export {
   createListboxEngine,
