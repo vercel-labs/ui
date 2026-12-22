@@ -118,17 +118,20 @@ function popupPart<P extends Primitive, S extends SlotName<P>>(
   inline?: () => boolean | undefined
 ) {
   const element = () => usePart(popup, slot, part, props, "div")
-  // A field around the popup doesn't reach into it: a control inside is its own.
-  return (
-    <FieldContext value={null}>
-      <Show when={popup.present(slot, part)}>
-        {renderPopup(
-          viewport ? () => viewport(popup, element) : element,
-          container,
-          inline
-        )}
-      </Show>
-    </FieldContext>
+  const shown = () => (
+    <Show when={popup.present(slot, part)}>
+      {renderPopup(
+        viewport ? () => viewport(popup, element) : element,
+        container,
+        inline
+      )}
+    </Show>
+  )
+  // A field around the popup doesn't reach into its content: a control there is its own.
+  return slot === "content" ? (
+    <FieldContext value={null}>{shown()}</FieldContext>
+  ) : (
+    shown()
   )
 }
 
