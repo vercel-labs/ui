@@ -42,4 +42,15 @@ describe("parseDate", () => {
   ])("refuses a date outside its era: %s %s", (locale, text) => {
     expect(parseDate(text, locale)).toBeUndefined()
   })
+
+  // German cuts the ROC year to two digits in short dates, so "14" could be
+  // 1925 or 2025.
+  test.each([
+    ["de-u-ca-roc", "23. August 14 Minguo"],
+    ["de-u-ca-roc", "23.08.14 Minguo"],
+  ])("refuses a year its era makes ambiguous: %s %s", (locale, text) => {
+    expect(
+      parseDate(text, locale, { referenceDate: "2026-12-22" })
+    ).toBeUndefined()
+  })
 })

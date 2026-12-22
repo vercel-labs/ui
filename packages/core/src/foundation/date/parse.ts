@@ -270,7 +270,10 @@ const eraStyles: Intl.DateTimeFormatOptions[] = [
 ]
 
 // A locale's eras, and the words it writes an era's first year with, like Japanese "元".
-const eraLists = new Map<string, { named: Era[]; first: string[] }>()
+const eraLists = new Map<
+  string,
+  { named: Era[]; first: string[]; marks: string[] }
+>()
 
 function eras(locale: string | undefined) {
   const key = locale ?? ""
@@ -283,11 +286,12 @@ function eras(locale: string | undefined) {
 
 function readEras(locale: string | undefined) {
   if (!eraNamesOf("2026-10-16", locale).length) {
-    return { named: [], first: [] }
+    return { named: [], first: [], marks: [] }
   }
   const offsets = new Map<string, number>()
   const counting = new Set<string>()
   const first = new Set<string>()
+  const lowest = new Map<string, number>()
   for (let year = 1868; year <= 2100; year++) {
     for (const style of eraStyles) {
       const parts = dateFormatter(locale, style).formatToParts(
@@ -306,6 +310,9 @@ function readEras(locale: string | undefined) {
         first.add(written.value.toLocaleLowerCase(locale))
         continue
       }
+      if (style.dateStyle === "long") {
+        lowest.set(era, Math.min(lowest.get(era) ?? Infinity, year - offset))
+      }
       // An era that counts down, like "民國前", has no one offset.
       if (offsets.has(era) && offsets.get(era) !== offset) {
         counting.add(era)
@@ -316,7 +323,11 @@ function readEras(locale: string | undefined) {
   const named = [...offsets]
     .filter(([name]) => !counting.has(name))
     .sort(([a], [b]) => b.length - a.length)
-  return { named, first: [...first] }
+  // An era whose years never drop below 100, like Buddhist "BE", only marks
+  // the calendar, so a short date's two digits are a cut year. ROC's "Minguo"
+  // starts at 1, so there "14" could be either and the date stays unread.
+  const marks = [...counting].filter((era) => lowest.get(era)! >= 100)
+  return { named, first: [...first], marks }
 }
 
 function eraNamesOf(date: ISODate, locale: string | undefined) {
@@ -534,10 +545,12 @@ function isPatternWord(word: string, locale: string | undefined) {
       for (const part of dateFormatter(locale, options).formatToParts(
         Date.UTC(2026, 9, 16)
       )) {
-        // A calendar's one era, like Buddhist "BE", is written like a word.
         if (
           part.type === "literal" ||
-          (part.type === "era" && !eras(locale).named.length)
+          (part.type === "era" &&
+            eras(locale).marks.includes(
+              part.value.replace(directionMarks, "").toLocaleLowerCase(locale)
+            ))
         ) {
           for (const literal of part.value
             .toLocaleLowerCase(locale)
