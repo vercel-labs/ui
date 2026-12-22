@@ -31,7 +31,7 @@ import {
   popupShownAttrs,
 } from "../../foundation/popups/popup"
 import { modalAttribute } from "../../foundation/popups/modal-attribute"
-import { registerPopupElement } from "../../foundation/popups/popup-elements"
+import { registerPopupContent } from "../../foundation/popups/popup-elements"
 import { settleFlag } from "../../foundation/kernel/bound-keys"
 import type {
   SheetDriverName,
@@ -483,7 +483,7 @@ const drawerPrimitive = /* @__PURE__ */ definePrimitive({
           finalFocus: "string",
           keepMounted: "boolean",
         },
-        connect: registerPopupElement,
+        connect: registerPopupContent,
         role: "dialog",
         state: (state) => ({
           open: state.open,

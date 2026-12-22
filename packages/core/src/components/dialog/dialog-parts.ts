@@ -11,7 +11,7 @@ import {
   popupTriggerAttrs,
 } from "../../foundation/popups/popup"
 import { styleReset } from "../../foundation/popups/popup-features"
-import { registerPopupElement } from "../../foundation/popups/popup-elements"
+import { registerPopupContent } from "../../foundation/popups/popup-elements"
 import {
   bindPopupContent,
   bindTrigger,
@@ -165,7 +165,7 @@ function dialogSlots(
         keepMounted: "boolean",
         inline: "boolean",
       },
-      connect: registerPopupElement,
+      connect: registerPopupContent,
       role: alert ? "alertdialog" : "dialog",
       state: (state) => ({
         open: state.open,
