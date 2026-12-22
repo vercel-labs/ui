@@ -118,20 +118,22 @@ function popupPart<P extends Primitive, S extends SlotName<P>>(
   inline?: () => boolean | undefined
 ) {
   const element = () => usePart(popup, slot, part, props, "div")
-  const shown = () => (
+  const rendered = () =>
+    renderPopup(
+      viewport ? () => viewport(popup, element) : element,
+      container,
+      inline
+    )
+  // A field around the popup doesn't reach into its content: a control there is
+  // its own. The provider sits inside the Show, which keeps the order parts bind in.
+  return (
     <Show when={popup.present(slot, part)}>
-      {renderPopup(
-        viewport ? () => viewport(popup, element) : element,
-        container,
-        inline
+      {slot === "content" ? (
+        <FieldContext value={null}>{rendered()}</FieldContext>
+      ) : (
+        rendered()
       )}
     </Show>
-  )
-  // A field around the popup doesn't reach into its content: a control there is its own.
-  return slot === "content" ? (
-    <FieldContext value={null}>{shown()}</FieldContext>
-  ) : (
-    shown()
   )
 }
 
