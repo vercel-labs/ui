@@ -723,19 +723,20 @@ function createListboxEngine(
   const disabled = (entry: ListEntry) =>
     entry.disabled || !!config.blocked?.(entry)
 
+  function showing() {
+    const box = config.container?.()
+    return !!box && rendered(box)
+  }
+  function hidden(entry: ListEntry) {
+    const el = registry.get(entry.key)?.el
+    return !!el?.isConnected && !rendered(el)
+  }
   // Items the page hides, like one shown only in some states, are out of the
   // keys' reach. A list that isn't showing, like a closed popup's, keeps them.
-  function reachable(from: string | null) {
-    const all = entries()
-    const box = config.container?.()
-    if (!box || !rendered(box)) {
-      return all
-    }
-    return all.filter((entry) => {
-      const el = registry.get(entry.key)?.el
-      return entry.key === from || !el?.isConnected || rendered(el)
-    })
-  }
+  const reachable = (from: string | null) =>
+    showing()
+      ? entries().filter((entry) => entry.key === from || !hidden(entry))
+      : entries()
 
   // An item by key: from data, a mounted item, or one whose label was remembered,
   // like a chosen item that left the list.
@@ -814,11 +815,14 @@ function createListboxEngine(
       config.onHighlight?.(key, rowOf(list, index), event)
       if (config.onLastReached && index !== -1) {
         // Skipped items at the end can't be reached, so the last one left counts.
+        const visible = showing()
         let last = list.length - 1
-        if (config.skipDisabled) {
-          while (last > 0 && list[last].disabled) {
-            last--
-          }
+        while (
+          last > 0 &&
+          ((config.skipDisabled && list[last].disabled) ||
+            (visible && hidden(list[last])))
+        ) {
+          last--
         }
         if (index === last) {
           config.onLastReached()

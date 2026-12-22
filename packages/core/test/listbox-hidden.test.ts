@@ -1,42 +1,78 @@
 // @vitest-environment jsdom
-import { expect, test } from "vitest"
+import { afterEach, expect, test } from "vitest"
 import { listbox } from "../src/components/listbox/listbox-root"
-import { bind } from "../src/foundation/kernel/part"
+import { createStore } from "../src/foundation/kernel/store"
+import { createFilteredListbox, itemKey } from "../src/foundation/lists/listbox"
+import { mount } from "../src/testing/mount"
 
-test("arrow keys and typeahead skip options the page hides", async () => {
-  const list = listbox({ id: "l" })
-  const root = document.body.appendChild(document.createElement("div"))
-  const wrapper = document.createElement("div")
-  wrapper.hidden = true
-  const options = ["Apple", "Banana", "Blueberry", "Date"].map((label) => {
-    const el = document.createElement("div")
-    el.textContent = label
-    return el
-  })
-  options[1].hidden = true
-  wrapper.append(options[2])
-  root.append(options[0], options[1], wrapper, options[3])
-  const unbinds = [
-    bind(list.part("root", {}), root),
-    ...options.map((el) =>
-      bind(
-        list.part("item", { id: el.textContent!, value: el.textContent! }),
-        el
-      )
-    ),
-  ]
-  await Promise.resolve()
-  const press = (key: string) =>
-    document.activeElement!.dispatchEvent(
-      new KeyboardEvent("keydown", { key, bubbles: true })
-    )
-  options[0].focus()
-  press("ArrowDown")
-  expect(list.get().highlighted).toBe("Date")
-  press("ArrowUp")
-  expect(list.get().highlighted).toBe("Apple")
-  press("b")
-  expect(list.get().highlighted).toBe("Apple")
-  unbinds.forEach((unbind) => unbind?.())
+const mounts: { unmount: () => void }[] = []
+afterEach(() => {
+  mounts.splice(0).forEach((mounted) => mounted.unmount())
   document.body.replaceChildren()
+})
+
+async function fruits() {
+  const view = mount(
+    listbox,
+    {},
+    `<root aria-label="Fruit">
+      <item value="apple">Apple</item>
+      <item value="banana" hidden>Banana</item>
+      <div hidden><item value="blueberry">Blueberry</item></div>
+      <item value="date">Date</item>
+    </root>`
+  )
+  mounts.push(view)
+  view.part("item", "apple")!.focus()
+  await view.settle()
+  return view
+}
+
+test("arrow keys skip options the page hides", async () => {
+  const view = await fruits()
+  await view.keys("ArrowDown")
+  expect(document.activeElement?.textContent).toBe("Date")
+  await view.keys("ArrowUp")
+  expect(document.activeElement?.textContent).toBe("Apple")
+})
+
+test("typeahead finds an option the page shows", async () => {
+  const view = await fruits()
+  await view.keys("d")
+  expect(document.activeElement?.textContent).toBe("Date")
+})
+
+test("typeahead skips options the page hides", async () => {
+  const view = await fruits()
+  await view.keys("b")
+  expect(document.activeElement?.textContent).toBe("Apple")
+})
+
+test("the last option the page shows is the end of the list", () => {
+  const store = createStore({ highlighted: null as string | null }, [
+    "highlighted",
+  ])
+  const box = document.body.appendChild(document.createElement("div"))
+  let reached = 0
+  const list = createFilteredListbox({
+    store,
+    focus: "real",
+    items: () => ["a", "b", "c"],
+    toKey: (value) => itemKey(value),
+    filter: () => "contains",
+    query: () => "",
+    loop: () => false,
+    active: () => true,
+    container: () => box,
+    onLastReached: () => reached++,
+  })
+  for (const value of ["a", "b", "c"]) {
+    const el = box.appendChild(document.createElement("div"))
+    el.tabIndex = -1
+    el.hidden = value === "c"
+    list.register(value, el, () => ({ label: value, value }))
+  }
+  list.move("last")
+  expect(store.get().highlighted).toBe("b")
+  expect(reached).toBe(1)
 })
