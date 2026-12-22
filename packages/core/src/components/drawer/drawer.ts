@@ -32,6 +32,7 @@ import {
 } from "../../foundation/popups/popup"
 import { modalAttribute } from "../../foundation/popups/modal-attribute"
 import { registerPopupContent } from "../../foundation/popups/popup-elements"
+import { closeToFields } from "../../foundation/forms/field-root"
 import { settleFlag } from "../../foundation/kernel/bound-keys"
 import type {
   SheetDriverName,
@@ -529,6 +530,7 @@ const drawerPrimitive = /* @__PURE__ */ definePrimitive({
         },
         bind(el, { api, id, store }) {
           contents.add(el)
+          const release = closeToFields(el)
           settleFlag(store, "titled")
           if (dev && el.parentElement?.closest("form")) {
             warn(
@@ -599,6 +601,7 @@ const drawerPrimitive = /* @__PURE__ */ definePrimitive({
             cancelled = true
             waiting?.disconnect()
             detach?.()
+            release()
             contents.delete(el)
           }
         },
