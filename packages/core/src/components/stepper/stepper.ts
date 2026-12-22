@@ -286,8 +286,12 @@ function stepperApiBody(
   const change = createChange(context)
   const controlled = () => options().value !== undefined
 
+  // The steps rendered before any of them bound, with their props. A render
+  // that yields, like a hydration, drops the steps it made before the pause.
+  const rendered = new Map<string, Partial<StepperItemProps>>()
+
   const itemProps = (key: string) =>
-    props<Partial<StepperItemProps>>("item", key)
+    props<Partial<StepperItemProps>>("item", key) ?? rendered.get(key)
   const disabled = (key: string) => !!itemProps(key)?.disabled
 
   // Before triggers bind, like on a server, the steps rendered so far stand
@@ -297,13 +301,15 @@ function stepperApiBody(
     if (state.order.length) {
       return state.order
     }
-    const keys: string[] = []
-    for (const part of context.parts()) {
-      if (part.slot === "item") {
-        keys.push(part.key)
-      }
+    const items = [...context.parts()].filter((part) => part.slot === "item")
+    if (items.some((part) => part.el)) {
+      rendered.clear()
+      return items.map((part) => part.key)
     }
-    return keys
+    for (const part of items) {
+      rendered.set(part.key, part.props)
+    }
+    return [...rendered.keys()]
   }
 
   // The step before one that left the page, current until the value moves,
