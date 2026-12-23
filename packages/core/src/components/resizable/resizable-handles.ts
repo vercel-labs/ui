@@ -3,6 +3,7 @@
 // and handles of nested groups that meet drag together, one along each axis.
 import { swallowNextClick } from "../../foundation/drag-and-drop/pointer"
 import { findLayer, type Layer } from "../../foundation/platform/layers"
+import { composedHops } from "../../foundation/platform/platform"
 import { pressedScrollbar } from "../../foundation/platform/scrollbar"
 import { writeStyle } from "../../foundation/platform/style"
 
@@ -63,7 +64,7 @@ const refreshCursor = (doc: Document) => updateCursor(doc)
 // rendered inside a panel.
 const owns = (target: HandleTarget, top: Element, layer: Layer | undefined) =>
   (target.el.contains(top) || !!target.root()?.contains(top)) &&
-  (!layer || layer.contains(target.el))
+  (!layer || composedHops(target.el).some((hop) => layer.contains(hop)))
 
 // The handles at a point: the nearest, plus one of the other axis where two meet.
 function hitTest(x: number, y: number, coarse: boolean, top: Element | null) {
