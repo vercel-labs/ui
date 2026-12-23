@@ -153,4 +153,24 @@ test.describe("web.css", () => {
     )
     expect(delays).toEqual(["0s", "0.15s"])
   })
+
+  test("a trigger with aria-disabled looks unavailable, like a disabled one", async ({
+    page,
+    framework,
+  }) => {
+    test.skip(framework !== "web", "Plain markup, the same in every framework.")
+    await page.setContent(`<!doctype html>
+      <button data-slot="tooltip-trigger" aria-disabled="true">Publish</button>
+      <button data-slot="tooltip-trigger" data-disabled>Publish</button>
+    `)
+    await page.addStyleTag({ path: webCss })
+    const looks = await page.evaluate(() =>
+      [...document.querySelectorAll("button")].map((button) => {
+        const { opacity, cursor } = getComputedStyle(button)
+        return { opacity, cursor }
+      })
+    )
+    expect(looks[0]).toEqual({ opacity: "0.5", cursor: "not-allowed" })
+    expect(looks[0]).toEqual(looks[1])
+  })
 })
