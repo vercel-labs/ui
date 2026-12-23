@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url"
 import type { Page } from "@playwright/test"
 import { expect, lastAction, test } from "../fixtures"
 
@@ -14,6 +15,44 @@ const partOf = (page: Page, name: string, slot: string) =>
 async function expectFocused(page: Page, name: string) {
   await expect(item(page, name)).toBeFocused()
 }
+
+test("a pending item dims its row once, and not the rows in it", async ({
+  page,
+  framework,
+}) => {
+  test.skip(framework !== "web", "Plain markup, the same in every framework.")
+  await page.setContent(`
+    <div data-slot="tree">
+      <div data-slot="tree-item" data-pending>
+        <div data-slot="tree-label" id="label" data-pending>
+          <span data-slot="tree-indicator" id="arrow" data-pending></span><span>src</span>
+        </div>
+        <div data-slot="tree-group">
+          <div data-slot="tree-item"><div data-slot="tree-label" id="child">a.ts</div></div>
+        </div>
+      </div>
+    </div>
+  `)
+  await page.addStyleTag({
+    path: fileURLToPath(
+      new URL("../../packages/core/src/web.css", import.meta.url)
+    ),
+  })
+  const opacity = (id: string) =>
+    page.locator(`#${id}`).evaluate((el) => {
+      let total = 1
+      for (let node: Element | null = el; node; node = node.parentElement) {
+        const match = /opacity\(([\d.]+)\)/.exec(getComputedStyle(node).filter)
+        if (match) {
+          total *= Number(match[1])
+        }
+      }
+      return Math.round(total * 100) / 100
+    })
+  await expect.poll(() => opacity("label")).toBe(0.6)
+  expect(await opacity("arrow")).toBe(0.6)
+  expect(await opacity("child")).toBe(1)
+})
 
 test.describe("expanding and collapsing", () => {
   test.beforeEach(async ({ open }) => {
