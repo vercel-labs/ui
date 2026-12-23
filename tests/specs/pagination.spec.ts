@@ -55,6 +55,10 @@ test("the current page reads in a solid link", async ({ page, framework }) => {
   const [color, background] = await colors('[data-variant="solid"]')
   expect(color).not.toBe(background)
   expect([color, background]).toEqual(await colors("#plain"))
+  await page.locator('[data-variant="solid"]').hover()
+  const hovered = await colors('[data-variant="solid"]')
+  await page.locator("#plain").hover()
+  expect(hovered).toEqual(await colors("#plain"))
 })
 
 test("pressing a page goes there", async ({ page, open }) => {
