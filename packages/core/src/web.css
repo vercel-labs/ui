@@ -2980,6 +2980,7 @@
     &:is([aria-current="page"], [data-current]) {
       border-color: var(--ui-input);
       background: var(--ui-background);
+      color: var(--ui-foreground);
     }
   }
 
