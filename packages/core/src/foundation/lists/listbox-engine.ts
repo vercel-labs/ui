@@ -1389,13 +1389,17 @@ function createListboxEngine(
         )
     },
     // Whether filtering hides a composed group, or an item outside any group.
+    // A pinned option, like select all, is never filtered.
     hidesGroup() {
       if (data() || !config.query().trim()) {
         return false
       }
       const shown = new Map<string, boolean>()
       for (const registered of registry.list()) {
-        const { group } = registered.meta()
+        const { group, pinned } = registered.meta()
+        if (pinned) {
+          continue
+        }
         if (group === undefined) {
           if (!composedMatches(registered.key, registered.meta())) {
             return true
