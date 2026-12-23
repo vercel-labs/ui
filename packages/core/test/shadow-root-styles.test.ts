@@ -19,6 +19,7 @@ test("a popover's content in a shadow root gets the hidden rule and the popover 
   const content = Object.assign(document.createElement("div"), {
     getAnimations: () => [],
   })
+  content.setAttribute("data-slot", "popover-content")
   content.setAttribute("aria-label", "Panel")
   shadow.append(content)
   const instance = popover({ id: "shadow" })
