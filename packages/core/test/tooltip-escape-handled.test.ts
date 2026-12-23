@@ -26,7 +26,6 @@ function pressEscape(defaultOpen: boolean) {
   const seen: boolean[] = []
   const listen = (event: KeyboardEvent) => seen.push(event.defaultPrevented)
   document.body.addEventListener("keydown", listen)
-  trigger.focus()
   trigger.dispatchEvent(
     new KeyboardEvent("keydown", {
       key: "Escape",
