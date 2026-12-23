@@ -377,7 +377,7 @@ function createVirtualizer(options: VirtualizerOptions) {
       follow()
     } else if (above && scroller) {
       if (options.horizontal) {
-        scroller.scrollLeft += change
+        scroller.scrollLeft += change * scrollLeftSign()
       } else {
         scroller.scrollTop += change
       }
@@ -487,7 +487,9 @@ function createVirtualizer(options: VirtualizerOptions) {
     if (!scroller) {
       return
     }
-    const next = options.horizontal ? scroller.scrollLeft : scroller.scrollTop
+    const next = options.horizontal
+      ? scroller.scrollLeft * scrollLeftSign()
+      : scroller.scrollTop
     scrolled ||= next !== offset
     offset = next
     viewport = options.horizontal ? scroller.clientWidth : scroller.clientHeight
@@ -690,7 +692,9 @@ function createVirtualizer(options: VirtualizerOptions) {
         return
       }
       scroller.scrollTo({
-        [options.horizontal ? "left" : "top"]: target,
+        ...(options.horizontal
+          ? { left: target * scrollLeftSign() }
+          : { top: target }),
         behavior,
       })
       read()
