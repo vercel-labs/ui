@@ -3670,5 +3670,11 @@
       :is(label, [data-slot="label"]):has(> [data-slot="radio"])::after {
       inset-block: calc(var(--ui-spacing) * -1);
     }
+
+    [data-slot="radio-group"]
+      :is(label, [data-slot="label"])
+      > button[data-slot="radio"]::after {
+      inset-block: 0;
+    }
   }
 }

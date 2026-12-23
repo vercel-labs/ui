@@ -251,7 +251,7 @@ test.describe("animation", () => {
   })
 })
 
-test("on a touch screen the end of a radio's label selects that radio", async ({
+test("on a touch screen the bottom of a radio or its label selects that radio", async ({
   browser,
   framework,
 }) => {
@@ -269,13 +269,14 @@ test("on a touch screen the end of a radio's label selects that radio", async ({
       new URL("../../packages/core/src/web.css", import.meta.url)
     ),
   })
-  const hit = async (id: string) => {
-    const box = (await page.locator(`#${id}`).boundingBox())!
+  const hit = async (selector: string, above: number) => {
+    const box = (await page.locator(selector).boundingBox())!
     return page.evaluate(
       ([x, y]) => document.elementFromPoint(x, y)?.closest("[id]")?.id ?? "",
-      [box.x + box.width / 2, box.y + box.height - 3]
+      [box.x + box.width / 2, box.y + box.height - above]
     )
   }
-  expect(await hit("standard")).toBe("standard")
+  expect(await hit("#standard", 3)).toBe("standard")
+  expect(await hit('#standard [data-slot="radio"]', 1)).toBe("standard")
   await context.close()
 })
