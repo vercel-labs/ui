@@ -285,6 +285,7 @@ function stepperApiBody(
   const { store, options, props } = context
   const change = createChange(context)
   const controlled = () => options().value !== undefined
+  const latestState = () => ({ ...store.get(), value: change.latest("value") })
 
   // The steps rendered before the page holds one, with their props. A render
   // that yields, like a hydration, drops the steps it made before the pause.
@@ -438,7 +439,7 @@ function stepperApiBody(
     value: string,
     { reason = "imperative", event }: StepperChangeOptions = {}
   ) {
-    const state = store.get()
+    const state = latestState()
     const keys = order(state)
     // Null would land on a step the agent bridge can't name, so it never
     // asks that step's approval.
@@ -454,7 +455,7 @@ function stepperApiBody(
   }
 
   function step(by: 1 | -1, options: StepperChangeOptions = {}) {
-    const to = stepFrom(store.get(), by)
+    const to = stepFrom(latestState(), by)
     return to !== null && select(to, options)
   }
 
