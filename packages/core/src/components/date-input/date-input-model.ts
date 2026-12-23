@@ -181,6 +181,39 @@ function dayPeriodsOf(locale: string) {
   return names
 }
 
+/**
+ * A time as a person writes it, like `7:05 PM`, `下午7:05` or `19:05`, as
+ * `HH:mm` or `HH:mm:ss`, or null.
+ */
+function parseTime(text: string, locale: string) {
+  const plain = (value: string) =>
+    value.trim().replace(/\s+/g, " ").toLowerCase()
+  let rest = plain(text)
+  let period: number | undefined
+  for (const [at, name] of [...dayPeriodsOf(locale), "AM", "PM"].entries()) {
+    const word = plain(name)
+    if (word && (rest.startsWith(word) || rest.endsWith(word))) {
+      period = at % 2
+      rest = rest.startsWith(word)
+        ? rest.slice(word.length)
+        : rest.slice(0, -word.length)
+      break
+    }
+  }
+  const match = /^ ?(\d{1,2}):(\d{2})(?::(\d{2}))? ?$/.exec(rest)
+  if (!match) {
+    return null
+  }
+  let hour = Number(match[1])
+  if (period !== undefined) {
+    if (hour < 1 || hour > 12) {
+      return null
+    }
+    hour = (hour % 12) + period * 12
+  }
+  return `${pad(hour, 2)}:${match[2]}${match[3] ? `:${match[3]}` : ""}`
+}
+
 const fieldNames = new Map<string, string>()
 const englishNames: Record<EditableType, string> = {
   year: "year",
@@ -573,6 +606,7 @@ export {
   layoutOf,
   normalizeValue,
   pageStepOf,
+  parseTime,
   segmentsOf,
   stepField,
   stepToEnd,
