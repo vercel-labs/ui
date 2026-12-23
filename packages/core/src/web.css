@@ -2806,7 +2806,6 @@
     overflow: hidden;
     border-radius: var(--ui-radius);
     background: var(--ui-muted);
-    touch-action: none;
 
     &[data-mode="frame"] {
       aspect-ratio: 1;
