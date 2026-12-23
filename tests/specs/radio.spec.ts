@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url"
 import { expect, lastAction, slowTransitions, test } from "../fixtures"
 import {
   checkbox,
@@ -248,4 +249,33 @@ test.describe("animation", () => {
     )
     expect(scale).toBeLessThan(0.5)
   })
+})
+
+test("on a touch screen the end of a radio's label selects that radio", async ({
+  browser,
+  framework,
+}) => {
+  test.skip(framework !== "web", "Plain markup, the same in every framework.")
+  const context = await browser.newContext({ hasTouch: true, isMobile: true })
+  const page = await context.newPage()
+  await page.setContent(`
+    <div data-slot="radio-group">
+      <label id="standard"><button data-slot="radio"></button> Standard</label>
+      <label id="express"><button data-slot="radio"></button> Express</label>
+    </div>
+  `)
+  await page.addStyleTag({
+    path: fileURLToPath(
+      new URL("../../packages/core/src/web.css", import.meta.url)
+    ),
+  })
+  const hit = async (id: string) => {
+    const box = (await page.locator(`#${id}`).boundingBox())!
+    return page.evaluate(
+      ([x, y]) => document.elementFromPoint(x, y)?.closest("[id]")?.id ?? "",
+      [box.x + box.width / 2, box.y + box.height - 3]
+    )
+  }
+  expect(await hit("standard")).toBe("standard")
+  await context.close()
 })
