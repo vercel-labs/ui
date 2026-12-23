@@ -536,6 +536,8 @@ describe("date input", () => {
       ["en-US", "12:30 AM", "00:30"],
       ["en-US", "7:05", "07:05"],
       ["zh-CN", "下午7:05", "19:05"],
+      ["gd", "7:05 PM", "19:05"],
+      ["gd", "7:05 f", "19:05"],
     ]) {
       const { segment, instance } = mount(timeInput, { locale })
       const event = new Event("paste", {

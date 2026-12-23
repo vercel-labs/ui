@@ -190,15 +190,22 @@ function parseTime(text: string, locale: string) {
     value.trim().replace(/\s+/g, " ").toLowerCase()
   let rest = plain(text)
   let period: number | undefined
+  let found = ""
+  // The longest name that fits, so Scottish Gaelic's "m" doesn't take the end of "pm".
   for (const [at, name] of [...dayPeriodsOf(locale), "AM", "PM"].entries()) {
     const word = plain(name)
-    if (word && (rest.startsWith(word) || rest.endsWith(word))) {
+    if (
+      word.length > found.length &&
+      (rest.startsWith(word) || rest.endsWith(word))
+    ) {
+      found = word
       period = at % 2
-      rest = rest.startsWith(word)
-        ? rest.slice(word.length)
-        : rest.slice(0, -word.length)
-      break
     }
+  }
+  if (found) {
+    rest = rest.startsWith(found)
+      ? rest.slice(found.length)
+      : rest.slice(0, -found.length)
   }
   const match = /^ ?(\d{1,2}):(\d{2})(?::(\d{2}))? ?$/.exec(rest)
   if (!match) {
