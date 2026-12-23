@@ -2,4 +2,4 @@
 "@ui-sdk/core": patch
 ---
 
-A Stepper's steps also keep their `completed` and `disabled` props through a render that yields between them, and steps that left the page before any step was on it are forgotten once one is.
+Stepper steps hydrate with the status the server gave them when hydration yields between steps, instead of a mismatch that made React render the stepper again.
