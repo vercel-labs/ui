@@ -162,6 +162,7 @@ test.describe("web.css", () => {
     await page.setContent(`<!doctype html>
       <button data-slot="tooltip-trigger" aria-disabled="true">Publish</button>
       <button data-slot="tooltip-trigger" data-disabled>Publish</button>
+      <button data-slot="button" aria-disabled="true" data-pending>Saving</button>
     `)
     await page.addStyleTag({ path: webCss })
     const looks = await page.evaluate(() =>
@@ -172,5 +173,6 @@ test.describe("web.css", () => {
     )
     expect(looks[0]).toEqual({ opacity: "0.5", cursor: "not-allowed" })
     expect(looks[0]).toEqual(looks[1])
+    expect(looks[2]).toEqual({ opacity: "1", cursor: "progress" })
   })
 })
