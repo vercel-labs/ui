@@ -1,6 +1,7 @@
 // Renders only the rows a scroller shows, measuring each as it renders and
 // estimating the rest. Framework-free: an adapter renders `items()`. With
 // `findable`, rows it doesn't render stay findable through hidden stand-ins.
+import { isRTL } from "../platform/env"
 import type { FindableHost, FindableRows, FindableSlot } from "./findable-rows"
 
 let loading: Promise<typeof import("./findable-rows")> | undefined
@@ -149,6 +150,8 @@ function createVirtualizer(options: VirtualizerOptions) {
   let jumpFrame = 0
 
   const margin = () => options.scrollMargin ?? 0
+  // Right to left, scrollLeft runs from 0 at the start to negative.
+  const scrollLeftSign = () => (isRTL(scroller) ? -1 : 1)
   const sizeOf = (index: number) =>
     sizes.get(keyOf(index)) ?? options.estimate(index)
 
@@ -429,9 +432,11 @@ function createVirtualizer(options: VirtualizerOptions) {
       jump = undefined
       return
     }
+    // Aim at where the rows are after every measurement so far.
+    layout()
     // A scroll the jump didn't make ends it, also before its event comes.
-    const now = options.horizontal ? scroller.scrollLeft : scroller.scrollTop
-    if (Math.abs(now - jump.at) >= 1) {
+    read()
+    if (Math.abs(offset - jump.at) >= 1) {
       jump = undefined
       return
     }
@@ -448,7 +453,9 @@ function createVirtualizer(options: VirtualizerOptions) {
     const target = targetOf(jump.index, jump.align)
     if (Math.abs(target - offset) >= 1) {
       scroller.scrollTo({
-        [options.horizontal ? "left" : "top"]: target,
+        ...(options.horizontal
+          ? { left: target * scrollLeftSign() }
+          : { top: target }),
         behavior: "instant",
       })
       read()
