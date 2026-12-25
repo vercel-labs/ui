@@ -42,6 +42,7 @@ export {
   composedClosest,
   composedContains,
   composedHops,
+  eachShortcut,
   formatShortcut,
   hasCommandModifier,
   initialApple,
@@ -51,6 +52,8 @@ export {
   placeOf,
   prefersReducedMotion,
   rendersInside,
+  startedSequence,
+  stepsOf,
   supportsTopLayer,
   watchPortals,
 } from "./platform"
