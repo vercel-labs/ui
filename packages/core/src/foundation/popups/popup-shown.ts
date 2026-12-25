@@ -207,7 +207,7 @@ function showPopup<
       ? behavior.tab(options.modal())
       : behavior.tab
   let stopExit: (() => void) | undefined
-  let endExit: (() => void) | undefined
+  let endExit: ((later?: boolean) => void) | undefined
   let releaseInert: (() => void) | undefined
   let liftCover: (() => void) | undefined
   let releaseWatcher: (() => void) | undefined
@@ -1254,12 +1254,16 @@ function showPopup<
     let handingOver = mode === true && hadFocus && isHandingOver()
     let ended = false
     let held: (() => void) | undefined
-    const end = () => {
+    const end = (later = false) => {
       ended = true
       stopExit = endExit = undefined
       store.set({ mounted: false } as Partial<State>)
       hide()
-      self.complete(false, closed)
+      if (later) {
+        queueMicrotask(() => self.complete(false, closed))
+      } else {
+        self.complete(false, closed)
+      }
     }
     const stop = animateOutTogether(exiting, () => {
       if (handingOver) {
@@ -1276,9 +1280,9 @@ function showPopup<
         stop()
       }
       stopExit = cancel
-      endExit = () => {
+      endExit = (later) => {
         cancel()
-        end()
+        end(later)
       }
     }
     releaseWatcher?.()
@@ -1375,8 +1379,10 @@ function showPopup<
             active === el.ownerDocument.body ||
             composedContains(el, active))
         const from = self.upstream
-        // Removed mid-exit, the exit ends now rather than on a timer after it's gone.
-        endExit?.()
+        // Removed mid-exit, the exit ends now rather than on a timer after
+        // it's gone. It reports a microtask later, outside the framework's
+        // disposal, where Solid refuses state writes.
+        endExit?.(true)
         hide()
         // Removed from the page while open, like a dialog rendered only
         // while it's open, focus goes back to what opened it. New content
@@ -1427,6 +1433,9 @@ function showPopup<
     exit,
     keydown,
     triggerKeydown(event: KeyboardEvent) {
+      if (event.key === "Escape" && self.layer) {
+        return escapeLayer(self.layer, event)
+      }
       const popup = self.shown?.el
       if (
         event.key !== "Tab" ||

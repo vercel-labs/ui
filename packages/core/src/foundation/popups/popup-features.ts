@@ -9,6 +9,7 @@ import { lazily } from "../kernel/lazily"
 import { isFocusFromKeyboard } from "../kernel/modality"
 import { openAttrs } from "../kernel/attrs"
 import { isBrowser } from "../platform/env"
+import { styleRoot } from "../platform/style"
 import type { Anchor, PositionProps } from "../platform/position"
 import { activeElement, composedContains } from "../platform/platform"
 import { type Side } from "../platform/sides"
@@ -715,7 +716,7 @@ const styleReset = {
     prepareReset(selectorsFor(name, contentSlot))
   },
   bind(el: HTMLElement) {
-    resetPopoverStyles(el.ownerDocument, [
+    resetPopoverStyles(styleRoot(el), [
       `[data-slot="${el.getAttribute("data-slot")}"]`,
     ])
   },

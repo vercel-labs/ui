@@ -28,6 +28,7 @@ import {
 } from "../../foundation/popups/popup"
 import { createSteppedPopup } from "../../foundation/popups/popup-steps"
 import type { Anchor } from "../../foundation/platform/position"
+import { styleRoot } from "../../foundation/platform/style"
 import {
   placing,
   preparePlacement,
@@ -685,7 +686,7 @@ function navigationMenuApiBody(
   // The viewport binds as soon as it renders, closed or not, so contents know
   // to render into it before any item opens.
   function bindViewport(el: HTMLElement, part: Part) {
-    resetPopoverStyles(el.ownerDocument, popupSelectors)
+    resetPopoverStyles(styleRoot(el), popupSelectors)
     // Custom elements key a part without a value by a generated id, so it's found by element.
     const props = () =>
       elements<PlacementProps>(context, "viewport")[0]?.props ??
@@ -753,7 +754,7 @@ function navigationMenuApiBody(
         if (cancelled || store.get().viewport) {
           return
         }
-        resetPopoverStyles(el.ownerDocument, popupSelectors)
+        resetPopoverStyles(styleRoot(el), popupSelectors)
         const placed = placement(
           el,
           () => context.props<PlacementProps>("content", key) ?? {},

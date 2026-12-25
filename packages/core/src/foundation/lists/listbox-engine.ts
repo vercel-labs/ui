@@ -54,6 +54,16 @@ type ListData<T = string, Item extends ListItem<T> = ListItem<T>> = (
   Item | ListGroup<T, Item> | ListSeparator | (T & string)
 )[]
 
+type ReadonlyGroup<T, Item extends ListItem<T>> = Omit<ListGroup, "items"> & {
+  items: readonly (Item | (T & string))[]
+}
+
+// What an `items` option takes. A list is only read, so its arrays can be
+// readonly, and `ListData` fits as it is.
+type ReadonlyListData<T, Item extends ListItem<T> = ListItem<T>> = readonly (
+  Item | ReadonlyGroup<T, Item> | ListSeparator | (T & string)
+)[]
+
 /**
  * How typing narrows the list. `"contains"` keeps items whose label or keywords
  * contain the text, and `"startsWith"` those that start with it, ignoring case
@@ -123,7 +133,11 @@ function capData<T>(data: ListData<T>, maxVisible: number) {
 }
 
 // Every item in data, in order, with the group it's in.
-function flattenData<T>(data: ListData<T>, toKey: (value: unknown) => string) {
+function flattenData<T>(
+  items: ReadonlyListData<T>,
+  toKey: (value: unknown) => string
+) {
+  const data = items as ListData<T>
   const entries: ListEntry[] = []
   for (let index = 0; index < data.length; index++) {
     const entry = data[index]
@@ -252,7 +266,7 @@ type KnownItem = {
 type ListEmptyState = {
   /** Whether results are loading. */
   loading: boolean
-  /** Whether no item matches. */
+  /** Whether no item matches. False while results load and after a load fails. */
   empty: boolean
   /** The text the list is filtered by. */
   query: string
@@ -1388,6 +1402,28 @@ function createListboxEngine(
             composedMatches(registered.key, registered.meta())
         )
     },
+    // Whether filtering hides a composed group, or an item outside any group.
+    // A pinned option, like select all, is never filtered.
+    hidesGroup() {
+      if (data() || !config.query().trim()) {
+        return false
+      }
+      const shown = new Map<string, boolean>()
+      for (const registered of registry.list()) {
+        const { group, pinned } = registered.meta()
+        if (pinned) {
+          continue
+        }
+        if (group === undefined) {
+          if (!composedMatches(registered.key, registered.meta())) {
+            return true
+          }
+        } else if (!shown.get(group)) {
+          shown.set(group, composedMatches(registered.key, registered.meta()))
+        }
+      }
+      return [...shown.values()].includes(false)
+    },
     element: (key: string) => registry.get(key)?.el,
     // Counts every label change, so a part showing a label can re-render.
     labelsVersion: () => labelsVersion,
@@ -1476,6 +1512,7 @@ export {
   type ListItem,
   type ListSeparator,
   type ListStatusState,
+  type ReadonlyListData,
   revealInList,
   revealInWindow,
   toListItem,

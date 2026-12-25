@@ -403,7 +403,7 @@ const resets = () =>
   ((globalThis as Record<symbol, unknown>)[
     Symbol.for("ui-sdk.popover-reset@2")
   ] ??= new WeakMap()) as WeakMap<
-    Document,
+    Document | ShadowRoot,
     { selectors: Set<string>; css: string }
   >
 
@@ -414,10 +414,10 @@ const resets = () =>
 // including utilities in layers, and still beats the browser's. Written again
 // with known selectors too, so a page that replaced its adopted sheets gets
 // it back.
-function resetPopoverStyles(doc: Document, selectors: string[]) {
-  let reset = resets().get(doc)
+function resetPopoverStyles(root: Document | ShadowRoot, selectors: string[]) {
+  let reset = resets().get(root)
   if (!reset) {
-    resets().set(doc, (reset = { selectors: new Set(), css: "" }))
+    resets().set(root, (reset = { selectors: new Set(), css: "" }))
   }
   const known = reset.selectors
   if (!selectors.every((selector) => known.has(selector))) {
@@ -434,7 +434,7 @@ function resetPopoverStyles(doc: Document, selectors: string[]) {
     reset.css = `@layer ui-sdk { :where(${list([...known])}) { inset: auto; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: visible; color: inherit; background: none }${cover} }`
   }
   if (reset.css) {
-    writeStyle(doc, "ui-sdk-popover-reset", reset.css)
+    writeStyle(root, "ui-sdk-popover-reset", reset.css)
   }
 }
 
@@ -907,8 +907,9 @@ function createPopupLayer<
         }
       }
     },
-    // Call from the trigger's keydown. Tab from the trigger enters an open
-    // flowing popup, even when it renders somewhere else in the document.
+    // Call from the trigger's keydown. Escape there closes the popup before
+    // the trigger's ancestors hear it, like a tooltip's. Tab from the trigger
+    // enters an open flowing popup, even when it renders somewhere else.
     triggerKeydown: (event: KeyboardEvent) => surface?.triggerKeydown(event),
     // Call before opening, with how and from what event.
     opening(by: PopupOpener, event?: Event) {

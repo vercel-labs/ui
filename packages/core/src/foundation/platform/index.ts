@@ -71,6 +71,7 @@ export {
   keepHidden,
   registerUninherited,
   setStyle,
+  styleRoot,
   visuallyHiddenStyle,
   writeStyle,
 } from "./style"
