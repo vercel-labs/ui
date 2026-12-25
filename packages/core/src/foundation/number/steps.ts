@@ -71,7 +71,10 @@ function maxOnGrid(range: StepRange) {
   }
   const base = stepBase(range)
   const steps = Math.floor(stepCount(range.max, base, range.step))
-  return roundTo(base + steps * range.step, precisionOf(range))
+  const top = roundTo(base + steps * range.step, precisionOf(range))
+  return top > range.max
+    ? roundTo(base + (steps - 1) * range.step, precisionOf(range))
+    : top
 }
 
 // A value on the step grid, rounded with `round`, like `Math.floor` for where a drag on a track starts; not bounded.

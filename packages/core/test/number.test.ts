@@ -97,6 +97,12 @@ describe("steps", () => {
     expect(stepBy(88, { bound: "max" }, range)).toBe(90.6)
     expect(snapToStep(90.6, range)).toBe(90.6)
   })
+
+  test("keeps the top of the grid within a large max", () => {
+    const range = { min: 77496, max: 2017983360.7879956, step: 0.001 }
+    expect(maxOnGrid(range)).toBe(2017983360.787)
+    expect(snapToStep(range.max, range)).toBe(2017983360.787)
+  })
 })
 
 describe("formatting", () => {
