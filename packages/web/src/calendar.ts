@@ -42,36 +42,9 @@ const calendarLiveState = {
   },
 }
 
-// <ui-calendar> shows months of days with one tab stop. Callbacks fire
-// `valuechange` and `monthchange`, and `value` and `month` are live
-// properties. Left empty, it renders Previous, the heading and Next, and a
-// grid for each month. Custom elements can't make a <table>, so the parts
-// carry the table's roles and display instead. Markup:
-//
-// <ui-calendar mode="range" months="2">
-//   <div>
-//     <ui-calendar-previous><button>‹</button></ui-calendar-previous>
-//     <ui-calendar-heading></ui-calendar-heading>
-//     <ui-calendar-next><button>›</button></ui-calendar-next>
-//   </div>
-//   <ui-calendar-grid offset="0"></ui-calendar-grid>
-//   <ui-calendar-grid offset="1"></ui-calendar-grid>
-// </ui-calendar>
-//
-// <ui-calendar-month-select> and <ui-calendar-year-select> wrap a <select>,
-// or make one, and fill it with the months or years unless it has options:
-//
-// <ui-calendar-month-select><select class="select"></select></ui-calendar-month-select>
-// <ui-calendar-year-select></ui-calendar-year-select>
-//
-// A grid left empty renders its weekdays and weeks. Write them yourself to
-// style their cells: a <template> in each holds the part every column or day
-// copies, and an empty copy shows its label.
-//
-// <ui-calendar-grid offset="0">
-//   <ui-calendar-weekdays><template><ui-calendar-weekday class="weekday"></ui-calendar-weekday></template></ui-calendar-weekdays>
-//   <ui-calendar-weeks><template><ui-calendar-day class="day"></ui-calendar-day></template></ui-calendar-weeks>
-// </ui-calendar-grid>
+// Custom elements can't make a <table>, so the calendar's parts carry the
+// table's roles and display instead. Left empty, the calendar and its grids
+// render their own parts.
 function defineCalendarElements() {
   createParts(calendar, {
     root: {

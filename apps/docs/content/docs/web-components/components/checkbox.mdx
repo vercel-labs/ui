@@ -81,23 +81,12 @@ Use `ui-field-label` and `ui-field-description` when a choice needs more explana
 
 An indeterminate checkbox represents a partly checked set. It has `aria-checked="mixed"` and `data-indeterminate`. A press checks it; only your code puts it back into the mixed state.
 
-Start with `default-checked="indeterminate"`, or pass `"indeterminate"` as the controlled value. The indicator's `data-indeterminate` tells it which icon to show. A [parent checkbox](#parent-checkbox) derives this state from a group for you.
+Start with `default-checked="indeterminate"`, or pass `"indeterminate"` as the controlled value. `web.css` shows a minus while the indicator has `data-indeterminate`. A [parent checkbox](#parent-checkbox) derives this state from a group for you.
 
 ```html
 <ui-checkbox default-checked="indeterminate">
   <ui-checkbox-indicator aria-hidden="true"></ui-checkbox-indicator>
 </ui-checkbox>
-
-<script type="module">
-  import "@ui-sdk/web/checkbox"
-
-  const indicator = document.querySelector("ui-checkbox-indicator")
-  new MutationObserver(() => {
-    indicator.textContent = indicator.hasAttribute("data-indeterminate")
-      ? "–"
-      : "✓"
-  }).observe(indicator, { attributeFilter: ["data-indeterminate"] })
-</script>
 ```
 
 ## Controlled

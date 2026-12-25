@@ -65,7 +65,7 @@ function PageNavigation() {
         {({ items }) => (
           <>
             <PaginationItem>
-              <PaginationPrevious>Previous</PaginationPrevious>
+              <PaginationPrevious aria-label="Previous page" />
             </PaginationItem>
             {items.map((item) => (
               <PaginationItem key={item}>
@@ -77,7 +77,7 @@ function PageNavigation() {
               </PaginationItem>
             ))}
             <PaginationItem>
-              <PaginationNext>Next</PaginationNext>
+              <PaginationNext aria-label="Next page" />
             </PaginationItem>
           </>
         )}

@@ -52,9 +52,9 @@ import {
 <template>
   <NumberInput :default-value="1" :min="0">
     <NumberInputGroup>
-      <NumberInputDecrement aria-label="Decrease">−</NumberInputDecrement>
+      <NumberInputDecrement aria-label="Decrease" />
       <NumberInputControl aria-label="Quantity" />
-      <NumberInputIncrement aria-label="Increase">+</NumberInputIncrement>
+      <NumberInputIncrement aria-label="Increase" />
     </NumberInputGroup>
   </NumberInput>
 </template>
@@ -136,9 +136,9 @@ Set `disabled` on the component or its enclosing fieldset to prevent focus, chan
   <FieldLabel>Quantity</FieldLabel>
   <NumberInput :default-value="3" disabled>
     <NumberInputGroup>
-      <NumberInputDecrement aria-label="Decrease">−</NumberInputDecrement>
+      <NumberInputDecrement aria-label="Decrease" />
       <NumberInputControl />
-      <NumberInputIncrement aria-label="Increase">+</NumberInputIncrement>
+      <NumberInputIncrement aria-label="Increase" />
     </NumberInputGroup>
   </NumberInput>
   <FieldDescription>Sold out. You can't change the quantity.</FieldDescription>
@@ -156,9 +156,9 @@ Set `read-only` to keep the value focusable and included in form data while prev
   <FieldLabel>Seats included</FieldLabel>
   <NumberInput :default-value="5" read-only>
     <NumberInputGroup>
-      <NumberInputDecrement aria-label="Decrease">−</NumberInputDecrement>
+      <NumberInputDecrement aria-label="Decrease" />
       <NumberInputControl />
-      <NumberInputIncrement aria-label="Increase">+</NumberInputIncrement>
+      <NumberInputIncrement aria-label="Increase" />
     </NumberInputGroup>
   </NumberInput>
   <FieldDescription>Set by your plan.</FieldDescription>
@@ -175,9 +175,9 @@ Use `required` to block an empty value. Field associates its error with the inpu
     <FieldLabel>Age</FieldLabel>
     <NumberInput name="age" required :min="18" :max="120">
       <NumberInputGroup>
-        <NumberInputDecrement aria-label="Decrease">−</NumberInputDecrement>
+        <NumberInputDecrement aria-label="Decrease" />
         <NumberInputControl />
-        <NumberInputIncrement aria-label="Increase">+</NumberInputIncrement>
+        <NumberInputIncrement aria-label="Increase" />
       </NumberInputGroup>
     </NumberInput>
     <FieldError match="valueMissing">Enter your age.</FieldError>
