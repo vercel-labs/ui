@@ -1,5 +1,14 @@
 # @ui-sdk/react
 
+## 0.1.0-beta.27
+
+### Patch Changes
+
+- c4e05e7: A Select, Combobox, Autocomplete, Command or Menu with `items`, or a Trigger Menu, with its content inside a component of your own no longer does extra work each time it renders.
+- 69ac149: An `id` on `PasswordInputControl` is the one the toggle's `aria-controls` names in server HTML too, not only once the page hydrates.
+- ca388f5: A component made with `usePrimitive` no longer keeps the options of its first render in memory once it renders with others.
+- Updated @ui-sdk/core to 0.1.0-beta.27
+
 ## 0.1.0-beta.26
 
 ### Minor Changes
