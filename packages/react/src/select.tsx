@@ -45,7 +45,11 @@ import {
   usePlaceContent,
   usePlacedContent,
 } from "./children"
-import { controlRender, useFieldControl } from "./field-context"
+import {
+  controlRender,
+  useFieldControl,
+  useLabelledFieldControl,
+} from "./field-context"
 import { markSegments, textToMark } from "./list-text"
 import {
   Connected,
@@ -98,6 +102,8 @@ type SelectProps<
   T = string,
   Multiple extends boolean | undefined = false,
 > = SelectOptions<T, Multiple> & {
+  /** Starts the ids of its parts, like `country-option-fr` for `country`. Read once, when it's created. */
+  id?: string
   children?: React.ReactNode
 }
 
@@ -158,7 +164,7 @@ function SelectTrigger({
   ...props
 }: Omit<PartProps<"button", SelectTriggerState>, Clashing> &
   SelectTriggerProps) {
-  const field = useFieldControl(props)
+  const field = useLabelledFieldControl(props)
   const unconnected = () =>
     renderElement(
       "button",

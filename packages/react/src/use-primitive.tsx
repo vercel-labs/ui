@@ -164,11 +164,13 @@ const initialOptions = new WeakMap<PrimitiveInstance, object>()
  */
 function usePrimitive<P extends Primitive>(
   primitive: P,
-  options: OptionsOf<P>
+  options: OptionsOf<P> & { id?: string }
 ) {
   // Prefixed so a page using ui-sdk is recognizable from its HTML. Part ids
   // stay unprefixed, since some are keys, like saved resizable layouts.
-  const id = `ui-sdk-${React.useId()}`
+  const generated = `ui-sdk-${React.useId()}`
+  // The instance keeps the id it was made with, so its parts' ids never move.
+  const [id] = React.useState(() => options.id || generated)
   // Without its controller until it commits, so a render React throws away,
   // like a transition that suspended, never takes the controller from the
   // instance on the page.
@@ -698,7 +700,8 @@ function elementPropsFromAttrs(
   const own = yieldToAuthor(
     slotAttrs,
     (name) => user[propNames[name] ?? name] != null,
-    (name) => user[propNames[name] ?? name]
+    (name) => user[propNames[name] ?? name],
+    part
   )
   for (const name in own) {
     const raw = own[name]
@@ -1429,6 +1432,11 @@ type RootOf<P extends Primitive, T extends Tag | undefined> = [
     >(
       props: GenericRootProps<P, Applied<GenericOf<P>, A, B>, T>
     ) => React.ReactElement | null
+type RootlessProps = {
+  /** Starts the ids of its parts. Read once, when it's created. */
+  id?: string
+  children?: React.ReactNode
+}
 // Indexed, not matched with a conditional, so TypeScript infers the parameters from the props.
 type GenericRootProps<
   P extends Primitive,
@@ -1436,7 +1444,7 @@ type GenericRootProps<
   T extends Tag | undefined,
 > = T extends Tag
   ? Props<A["options"] & PropsOf<P, RootSlot<P>>, StateIn<P, RootSlot<P>, A>, T>
-  : A["options"] & { children?: React.ReactNode }
+  : A["options"] & RootlessProps
 type RootPropsIn<
   P extends Primitive,
   A,
@@ -1447,7 +1455,7 @@ type RootPropsIn<
       StateIn<P, RootSlot<P>, A>,
       T
     >
-  : OptionsIn<P, A> & { children?: React.ReactNode }
+  : OptionsIn<P, A> & RootlessProps
 
 // A part's component: generic when the primitive's parameters reach its props or state.
 type PartOf<P extends Primitive, S extends SlotName<P>, T extends Tag> = [
@@ -1553,10 +1561,10 @@ function createParts<
 
   function Root(props: Record<string, any>) {
     const [options, rest] = split(props, schema.options)
-    const handle = usePrimitive(
-      primitive,
-      options as OptionsOf<P>
-    ) as unknown as PrimitiveHandle<Primitive>
+    const handle = usePrimitive(primitive, {
+      ...(options as OptionsOf<P>),
+      id: rest.id,
+    }) as unknown as PrimitiveHandle<Primitive>
     // Whether there's a root tag never changes, so the hooks stay in order.
     if (tags.root) {
       const [slotProps, elementRest] = hasRootOwn

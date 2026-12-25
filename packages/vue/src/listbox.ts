@@ -10,7 +10,7 @@ import {
 } from "@ui-sdk/core/listbox"
 import { defineComponent, h, type PropType } from "vue"
 import { slotContent } from "./children"
-import { useFieldControl } from "./field-context"
+import { useLabelledFieldControl } from "./field-context"
 import { ListItems, type ListParts } from "./list-items"
 import {
   createParts,
@@ -109,13 +109,15 @@ const Listbox = defineComponent({
   },
   slots: Object as PartSlots<typeof listboxPrimitive, "root">,
   setup(props, { slots, emit, attrs }) {
-    const field = useFieldControl(attrs)
+    const field = useLabelledFieldControl(attrs)
+    const id = attrs.id as string | undefined
     const listbox = usePrimitive(listboxPrimitive, () => ({
       ...copyProps(props),
       value: orModel(props.value, props.modelValue),
       name: props.name ?? field?.name(),
       disabled: props.disabled || field?.disabled(),
       readOnly: readOnlyOf(props, attrs),
+      id,
       onValueChange: (value: unknown, details: ValueDetails) => {
         // The change event runs first, so canceling it also keeps v-model as it was.
         emit("valueChange", value, details)
