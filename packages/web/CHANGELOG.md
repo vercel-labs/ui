@@ -1,5 +1,13 @@
 # @ui-sdk/web
 
+## 0.1.0-beta.27
+
+### Patch Changes
+
+- 4525e28: A disabled `<ui-field>` now disables the whole Select, Combobox or Autocomplete inside it, not only its control, so its list stays closed, and a select or combobox submits and requires nothing.
+- 70b0230: `items` and `emptyItems` on Combobox, Select, Autocomplete, Command and Listbox take a readonly array, like a list declared `as const`, and a group's `items` can be readonly too.
+- Updated @ui-sdk/core to 0.1.0-beta.27
+
 ## 0.1.0-beta.26
 
 ### Minor Changes

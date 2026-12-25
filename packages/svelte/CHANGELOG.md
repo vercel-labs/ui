@@ -1,5 +1,13 @@
 # @ui-sdk/svelte
 
+## 0.1.0-beta.27
+
+### Patch Changes
+
+- 70b0230: `items` and `emptyItems` on Combobox, Select, Autocomplete, Command and Listbox take a readonly array, like a list declared `as const`, and a group's `items` can be readonly too.
+- 69ac149: An `id` on `PasswordInputControl` is the one the toggle's `aria-controls` names in server HTML too, not only once the page hydrates.
+- Updated @ui-sdk/core to 0.1.0-beta.27
+
 ## 0.1.0-beta.26
 
 ### Minor Changes
