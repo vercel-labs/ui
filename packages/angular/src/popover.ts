@@ -18,7 +18,7 @@ import {
   type PopoverTriggerProps,
   type PopoverTriggerState,
 } from "@ui-sdk/core/popover"
-import { FieldContext } from "./field-context.ts"
+import { closedToField } from "./field-context.ts"
 import {
   optionalBoolean,
   optionalNumber,
@@ -202,7 +202,7 @@ class PopoverTrigger {
   selector: "[uiPopoverContent]",
   exportAs: "uiPopoverContent",
   // A field around the popup doesn't reach into it: a control inside is its own.
-  providers: [PopupScope, { provide: FieldContext, useValue: null }],
+  providers: [PopupScope, closedToField],
 })
 class PopoverContent {
   /** Which side of the trigger the popover opens on. */

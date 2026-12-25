@@ -19,7 +19,7 @@ import type {
   DialogTriggerState,
   DialogViewportProps,
 } from "@ui-sdk/core/dialog"
-import { FieldContext } from "./field-context.ts"
+import { closedToField } from "./field-context.ts"
 import {
   optionalBoolean,
   type StarInput,
@@ -181,7 +181,7 @@ class DialogViewport {
   selector: "[uiDialogContent], [uiAlertDialogContent]",
   exportAs: "uiDialogContent, uiAlertDialogContent",
   // A field around the popup doesn't reach into it: a control inside is its own.
-  providers: [PopupScope, { provide: FieldContext, useValue: null }],
+  providers: [PopupScope, closedToField],
 })
 class DialogContent {
   /** Where focus goes when the dialog opens. Opening with touch focuses the dialog itself, so no on-screen keyboard appears. */

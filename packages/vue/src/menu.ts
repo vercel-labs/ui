@@ -47,6 +47,7 @@ import {
 } from "./children"
 import { defineItemIcon } from "./item-icon"
 import { MenubarKey } from "./menubar-context"
+import { FieldKey } from "./field-context"
 import {
   containerProp,
   type PopupContainer,
@@ -306,6 +307,8 @@ const MenuContent = withPayload(
       },
       slots: Object as PartSlots<typeof menuPrimitive, "content">,
       setup(props) {
+        // A field around the popup doesn't reach into it: a control inside is its own.
+        provide(FieldKey, null)
         usePlaceContent()
         const menu = useMenu()
         const fromRoot = inject(ContainerKey, () => undefined)
