@@ -19,14 +19,7 @@ const toggleApi: ("getChecked" | "setChecked" | "toggle" | "focus")[] = [
 ]
 
 // <ui-checkbox> is the checkbox itself, and takes part in forms like a native
-// one, with no hidden input. Markup:
-//
-// <label>
-//   <ui-checkbox name="terms" required>
-//     <ui-checkbox-indicator>✓</ui-checkbox-indicator>
-//   </ui-checkbox>
-//   Accept the terms
-// </label>
+// one, with no hidden input.
 function defineCheckboxElements() {
   createParts(checkbox, {
     root: {

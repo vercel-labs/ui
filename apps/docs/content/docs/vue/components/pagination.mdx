@@ -62,14 +62,14 @@ import {
   <Pagination aria-label="Pagination" :page-count="10">
     <PaginationList v-slot="{ state }">
       <PaginationItem>
-        <PaginationPrevious>Previous</PaginationPrevious>
+        <PaginationPrevious aria-label="Previous page" />
       </PaginationItem>
       <PaginationItem v-for="item in state.items" :key="item">
         <PaginationLink v-if="typeof item === 'number'" :page="item" />
         <PaginationEllipsis v-else />
       </PaginationItem>
       <PaginationItem>
-        <PaginationNext>Next</PaginationNext>
+        <PaginationNext aria-label="Next page" />
       </PaginationItem>
     </PaginationList>
   </Pagination>

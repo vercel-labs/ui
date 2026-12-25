@@ -72,7 +72,7 @@ import {
     <nav uiPagination aria-label="Pagination" [pageCount]="10">
       <ul uiPaginationList #list="uiPaginationList">
         <li uiPaginationItem>
-          <button uiPaginationPrevious>Previous</button>
+          <button uiPaginationPrevious aria-label="Previous page"></button>
         </li>
         @for (item of list.state().items; track item) {
           <li uiPaginationItem>
@@ -84,7 +84,7 @@ import {
           </li>
         }
         <li uiPaginationItem>
-          <button uiPaginationNext>Next</button>
+          <button uiPaginationNext aria-label="Next page"></button>
         </li>
       </ul>
     </nav>
