@@ -116,6 +116,12 @@ describe("a select's value hears its value and labels", () => {
     const { listbox } = api.internal
     const highlight = (value: string) => () =>
       listbox.highlight(value, { focus: false })
+    const recent = (label: string) => () =>
+      instance.setOptions({
+        ...options,
+        placeholder: "Choose",
+        emptyItems: [{ value: "apple", label }],
+      })
     const heard = await expectNoMissedUpdates(
       instance,
       [
@@ -145,6 +151,8 @@ describe("a select's value hears its value and labels", () => {
           "change the placeholder",
           () => instance.setOptions({ ...options, placeholder: "Choose" }),
         ],
+        ["list the value as recent", recent("Green apple")],
+        ["rename it there", recent("Red apple")],
         ["clear", () => api.clear()],
       ]
     )
