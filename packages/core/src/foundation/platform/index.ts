@@ -69,6 +69,7 @@ export {
   ahead,
   enforceHidden,
   entering,
+  keepHidden,
   registerUninherited,
   setStyle,
   styleRoot,
