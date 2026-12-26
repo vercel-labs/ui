@@ -19,6 +19,7 @@ import {
   type Layer,
 } from "../platform/layers"
 import { focusedBefore, sourceOf } from "../kernel/modality"
+import { whenConnected } from "../platform/connected"
 import { isBrowser } from "../platform/env"
 import { ahead, enforceHidden, keepHidden, writeStyle } from "../platform/style"
 import {
@@ -788,11 +789,12 @@ function createPopupLayer<
   }
 
   return {
-    // Call from the content slot's `bind`. Content kept mounted binds while
-    // closed and shows when the popup opens. It waits to be in the document, which
-    // Vue's client-only mount binds it before, and for the code that shows it.
+    // Call from the content slot's `bind`. Content bound before it's in the
+    // page, like Vue's refs on a client-only mount or Solid's `render` into a
+    // detached node, can't be shown: it waits for that, and for its code.
     bind(el: HTMLElement, config: AttachConfig = {}) {
       let cancelled = false
+      let stopWaiting: (() => void) | undefined
       let holds: (() => void)[] | undefined
       const release = () => {
         holds?.forEach((show) => show())
@@ -864,13 +866,14 @@ function createPopupLayer<
         begin()
       } else {
         queueMicrotask(() => {
-          if (!cancelled && el.isConnected) {
-            begin()
+          if (!cancelled) {
+            stopWaiting = whenConnected(el, begin)
           }
         })
       }
       return () => {
         cancelled = true
+        stopWaiting?.()
         if (retry === begin) {
           retry = undefined
         }
