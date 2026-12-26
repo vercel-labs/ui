@@ -164,11 +164,14 @@ test("a part's button type gives way to another part's submit, and replaces its 
   expect(el.getAttribute("type")).toBe("button")
 })
 
-test("a part that wrote its button type doesn't read it back on its next write", () => {
+test("a part's next write reads its type once, and keeps a submit the author set since", () => {
   const el = element(`<button></button>`)
   applyAttrs(el, { type: "button" }, "trigger")
   const read = vi.spyOn(el, "getAttribute")
   applyAttrs(el, { type: "button", "aria-expanded": "true" }, "trigger")
-  expect(read).not.toHaveBeenCalledWith("type")
-  expect(el.getAttribute("type")).toBe("button")
+  expect(read.mock.calls.filter(([name]) => name === "type")).toHaveLength(1)
+  read.mockRestore()
+  el.setAttribute("type", "submit")
+  applyAttrs(el, { type: "button", "aria-expanded": "false" }, "trigger")
+  expect(el.getAttribute("type")).toBe("submit")
 })
