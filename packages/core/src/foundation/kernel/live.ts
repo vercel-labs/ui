@@ -392,9 +392,11 @@ function writeAgain(
     }
   }
   // Unlike a name, a `submit` another part wrote, like a button's, outranks it too.
+  // The write below reuses this read, so a trigger's change reads its type once.
   const type = written.get("type")
   if (type !== undefined) {
     const current = el.getAttribute("type")
+    ;(read ??= new Map()).set("type", current)
     if (current !== previous?.get("type") && outranksPartType(current, type)) {
       written.delete("type")
       ;(authors ??= new Set()).add("type")
