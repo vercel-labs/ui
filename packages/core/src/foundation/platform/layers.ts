@@ -30,6 +30,9 @@ type Layer = {
   // Stops an outside press here, so the layers beneath stay open, like a modal
   // dialog whose backdrop was pressed.
   shield?: boolean
+  // Holds only presses on its own element. One on its trigger still reaches
+  // the layers beneath, like a press on a button under a tooltip.
+  passive?: boolean
   // Keeps an element usable while this layer makes the rest of the page
   // inert, like a child popup rendered into a container. Returns a release.
   keep?: (el: HTMLElement) => () => void
@@ -333,8 +336,16 @@ function listen(doc: Document, win: Window) {
       return { dismissed, consume }
     }
     for (const layer of [...realm.stack].reverse()) {
+      const inside = insideTree(layer, target, event)
+      if (
+        inside &&
+        layer.passive &&
+        !(layer.el && composedContains(layer.el, target))
+      ) {
+        continue
+      }
       if (layer.active()) {
-        if (insideTree(layer, target, event)) {
+        if (inside) {
           break
         }
         // A press a popup above consumed never reaches a shield beneath, like
