@@ -1,0 +1,5 @@
+---
+"@ui-sdk/core": patch
+---
+
+A trigger's change no longer reads its `type` back, so opening an accordion item or a select does no extra work.

@@ -295,6 +295,19 @@ function writeFirst(el: HTMLElement, attrs: Attrs, channel: string) {
   applied.set(el, { [channel]: written })
 }
 
+function writesElsewhere(
+  channels: Record<string, Map<string, string>>,
+  channel: string,
+  name: string
+) {
+  for (const key in channels) {
+    if (key !== channel && channels[key].has(name)) {
+      return true
+    }
+  }
+  return false
+}
+
 function writeAgain(
   el: HTMLElement,
   attrs: Attrs,
@@ -392,8 +405,13 @@ function writeAgain(
     }
   }
   // Unlike a name, a `submit` another part wrote, like a button's, outranks it too.
+  // Only a channel that gave way last time, or shares the element with another
+  // that writes a type, reads it, so a trigger's change costs no extra read.
   const type = written.get("type")
-  if (type !== undefined) {
+  if (
+    type !== undefined &&
+    (!previous?.has("type") || writesElsewhere(channels, channel, "type"))
+  ) {
     const current = el.getAttribute("type")
     if (current !== previous?.get("type") && outranksPartType(current, type)) {
       written.delete("type")
