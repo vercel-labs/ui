@@ -80,7 +80,9 @@ function createViewportSize(config: {
       write()
     },
     disconnect() {
-      cancelAnimationFrame(frame)
+      if (frame) {
+        cancelAnimationFrame(frame)
+      }
       resize?.disconnect()
     },
   }
