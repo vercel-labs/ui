@@ -28,6 +28,7 @@ import {
   highlightedValue,
   highlightFromCode,
   type Listbox,
+  type ListData,
 } from "../../foundation/lists/listbox"
 import { noListing } from "../../foundation/lists/listbox-listing"
 import { isDisabled } from "../../foundation/lists/listbox-parts"
@@ -82,7 +83,7 @@ function initialAutocompleteState(
     composingFrom: null,
     initial: options.defaultValue ?? "",
     highlighted: null,
-    items: options.items,
+    items: options.items as ListData<string> | undefined,
     status: options.status ?? "idle",
     listed: false,
     labeled: false,
@@ -105,7 +106,7 @@ function initialAutocompleteState(
 
 function syncAutocompleteState(options: AutocompleteOptions) {
   return {
-    items: options.items,
+    items: options.items as ListData<string> | undefined,
     status: options.status ?? "idle",
     inline: !!options.inlineComplete,
     disabled: !!options.disabled,
@@ -163,7 +164,7 @@ function autocompleteApiBody(
   const core = createAutocompleteCore(context, {
     query: () => store.get().composingFrom ?? store.get().query,
     items: () => store.get().items,
-    emptyItems: () => options().emptyItems,
+    emptyItems: () => options().emptyItems as ListData<string> | undefined,
     // Suggestions are strings, so a filter for them reads every item the engine passes.
     filter: () => (options().filter ?? "contains") as SearchFilter<unknown>,
     autoHighlight: () =>
@@ -359,35 +360,39 @@ function autocompleteApiBody(
     input.setSelectionRange(start, label.length)
   }
 
-  function submit(event?: Event) {
-    options().onSubmit?.(store.get().value, { event })
+  function submit(event?: Event, value = store.get().value) {
+    options().onSubmit?.(value, { event })
     return !event?.defaultPrevented
   }
 
   // Choosing fills the field with the suggestion's label and closes the list.
+  // A controlled value arrives after the event, so this returns the chosen text.
   function choose(key: string, event?: Event) {
     const entry = core.listbox.find(key)
     if (!entry || core.listbox.disabled(entry) || !editable()) {
       return false
     }
-    setValue(entry.label, "item-press", {
+    const chosen = setValue(entry.label, "item-press", {
       event,
       item: { value: entry.key, label: entry.label },
     })
+      ? requested
+      : store.get().value
     const input = inputElement()
-    if (input && input.value !== store.get().value) {
-      input.value = store.get().value
+    if (input && input.value !== chosen) {
+      input.value = chosen
     }
     hide({ reason: "item-press", event })
-    return true
+    return chosen
   }
 
   // A press on a suggestion. With `submitOnSelect`, the form submits, as Enter would.
   function press(key: string, event?: Event) {
-    if (!choose(key, event) || !options().submitOnSelect) {
+    const chosen = choose(key, event)
+    if (chosen === false || !options().submitOnSelect) {
       return
     }
-    if (submit(event)) {
+    if (submit(event, chosen)) {
       submitImplicitly(inputElement()?.form)
     }
   }
@@ -401,11 +406,12 @@ function autocompleteApiBody(
         event.preventDefault()
         return el.click()
       }
-      if (!choose(highlighted, event)) {
+      const chosen = choose(highlighted, event)
+      if (chosen === false) {
         return event.preventDefault()
       }
       // A chosen suggestion submits only with `submitOnSelect`. Otherwise Enter only fills it in.
-      if (!options().submitOnSelect || !submit(event)) {
+      if (!options().submitOnSelect || !submit(event, chosen)) {
         event.preventDefault()
       }
       return

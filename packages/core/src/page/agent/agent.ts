@@ -585,11 +585,14 @@ const isInertBox = (el: Element) => !!el.closest("[inert]")
 const onPage = (el: Element) =>
   boxesOf(el).some((box) => !isInertBox(box)) && !isOffLimits([el])
 
-// Inert content takes nothing from a person, like the page behind a modal
-// dialog or a carousel's slide out of view, so it takes nothing from an agent.
+// Inert content takes nothing from a person, like the page behind a modal dialog.
+// Parts with a box of their own say, since a child that isn't a part, like a
+// label beside inert controls, changes nothing. Children say only when none has.
 function isInert(parts: Bound[]) {
-  const boxes = parts.flatMap((part) => boxesOf(part.el))
-  return boxes.length > 0 && boxes.every(isInertBox)
+  const boxes = parts.map((part) => boxesOf(part.el))
+  const own = boxes.flatMap((box, at) => (box[0] === parts[at].el ? box : []))
+  const shown = own.length > 0 ? own : boxes.flat()
+  return shown.length > 0 && shown.every(isInertBox)
 }
 
 // A toast's action and close, which are on the page whenever the toast is,
@@ -1348,9 +1351,13 @@ function createAgent(
       // what is in reach when anything is, like Delete in a confirm dialog.
       const reached = matched.filter(({ parts }) => !isInert(parts))
       const fits = reached.length ? reached : matched
-      // A tooltip, open or closed, doesn't make its trigger's label ambiguous.
+      // A tooltip, open or closed, doesn't make its trigger's label ambiguous,
+      // unless it's the only one there that takes the action, like setOpen.
       const kept = fits.filter((found) => !tooltipOnTrigger(found, fits))
-      const near = kept.length ? kept : fits
+      const takes = (list: typeof fits) =>
+        !action ||
+        list.some(({ entry, instance }) => can(entry, instance, action))
+      const near = kept.length && (takes(kept) || !takes(fits)) ? kept : fits
       if (near.length === 1) {
         return near[0]
       }
@@ -1924,6 +1931,7 @@ function createAgent(
       if (
         !entry.agent?.reveals ||
         known?.has(entry.ref) ||
+        isInert(parts) ||
         isComponentDisabled(
           instance.get() as Record<string, unknown>,
           parts,
@@ -2105,14 +2113,23 @@ function createAgent(
   async function behind(
     look: () => boolean,
     known?: Set<string>,
-    left = { tries: reach },
+    left = { tries: reach, pages: Infinity },
     trail: string[] = []
   ) {
     const ways: Place[][] = []
     const before = new Set(live().map(({ entry }) => entry.ref))
     const closed = places(known)
+    const paging = new Map<string, number>()
     for (const swaps of [false, true]) {
       for (const place of closed.filter((place) => place.swaps === swaps)) {
+        if (place.paged) {
+          const read = paging.get(place.ref) ?? 0
+          if (read >= left.pages) {
+            unread++
+            continue
+          }
+          paging.set(place.ref, read + 1)
+        }
         if (left.tries-- <= 0 || callerSignal?.aborted) {
           partial = true
           break
@@ -2192,6 +2209,7 @@ function createAgent(
   >()
   let surveyed = false
   let partial = false
+  let unread = 0
   // The component the step running now is on, and whether it's private.
   let stepped: { entry: Entry; secret: boolean } | undefined
   // Text that is one item's value and another item's label takes the value,
@@ -2205,8 +2223,11 @@ function createAgent(
   // steps after it guessed too, and this is what they can name instead.
   async function outline() {
     if (!surveyed) {
-      // A look nobody answers leaves the outline at what it had read.
-      await behind(() => false).catch(() => {})
+      // A look nobody answers leaves the outline at what it had read. It lists
+      // two pages of a list, so it reads no more of them, like from a server.
+      await behind(() => false, undefined, { tries: reach, pages: 2 }).catch(
+        () => {}
+      )
     }
     // A list's later pages hold more of what its first ones show.
     const pages = [...held.keys()].filter((place) => paged.has(place))
@@ -2216,7 +2237,7 @@ function createAgent(
         ([place, labels]) =>
           `${place}: ${labels.slice(0, 8).join(", ")}${labels.length > 8 ? ` and ${labels.length - 8} more` : ""}`
       )
-    const more = pages.length - 2
+    const more = pages.length + unread - 2
     return lines.length
       ? ` Behind what is closed: ${lines.join(". ")}.${more > 0 ? ` ${more} more pages hold more of the same.` : ""}`
       : ""
@@ -2670,6 +2691,9 @@ function createAgent(
       }
       // Command's `run` takes one of its commands. Another component's own `run` takes what it says.
       const runsCommand = action === "run" && entry.component === "command"
+      // A trigger menu's `choose` takes one suggestion, which is read like a command.
+      const choosesSuggestion =
+        action === "choose" && entry.component === "trigger-menu"
       // A run with no command runs the highlighted one, so it's named here, where its marks are read
       // and the approved one is the one that runs.
       if (runsCommand && args[0] == null) {
@@ -2687,6 +2711,11 @@ function createAgent(
       if (runsCommand && typeof args[0] !== "string") {
         throw new Error(
           `Name one command to run in ${entry.label ?? entry.component} (${entry.ref}), by its value or label.`
+        )
+      }
+      if (choosesSuggestion && typeof args[0] !== "string") {
+        throw new Error(
+          `Name one suggestion to choose in ${entry.label ?? entry.component} (${entry.ref}), by its value.`
         )
       }
       // A combobox with `allowCustomValue` takes text that isn't an item.
@@ -3074,7 +3103,8 @@ function createAgent(
         (["setValue", "setChecked", "select", "open", "toggle"].includes(
           action
         ) ||
-          runsCommand)
+          runsCommand ||
+          choosesSuggestion)
       ) {
         const value = (instance.get() as Record<string, unknown>)[
           action === "setChecked" ? "checked" : "value"
@@ -3195,20 +3225,24 @@ function createAgent(
         }
         refuseBlocked()
         // A command the query or page hides has no element, so none of its marks.
-        const hidden = runsCommand
-          ? chosen.find(
-              (item) =>
-                !elementOf?.(item) &&
-                !bound(instance).some((part) => part.key === item)
-            )
-          : undefined
+        const hidden =
+          runsCommand || choosesSuggestion
+            ? chosen.find(
+                (item) =>
+                  !elementOf?.(item) &&
+                  !bound(instance).some(
+                    (part) =>
+                      part.key === item && (runsCommand || isShown(part.el))
+                  )
+              )
+            : undefined
         if (hidden !== undefined) {
           const label =
             (dataOf(entry, instance) ?? []).find(
               (item) => item.value === hidden
             )?.label || hidden
           throw new Error(
-            `"${label}" isn't shown in ${entry.label ?? entry.component} (${entry.ref}) now. Set the query or page that shows it, then run it.`
+            `"${label}" isn't shown in ${entry.label ?? entry.component} (${entry.ref}) now. ${choosesSuggestion ? "Set the query that shows it, then choose it." : "Set the query or page that shows it, then run it."}`
           )
         }
       }
@@ -3223,8 +3257,7 @@ function createAgent(
       if (action !== "setValue" && !/^clear/.test(action) && !lets) {
         return args[0]
       }
-      const current = state.value
-      return [args[0], current]
+      return [args[0], state.value, entry.agent?.current?.(instance.api)]
         .flat()
         .filter((value) => value !== undefined && value !== null)
     }
@@ -3687,6 +3720,7 @@ function createAgent(
       warnings.length = 0
       surveyed = false
       partial = false
+      unread = 0
       stepped = undefined
       try {
         const prior = capture()
@@ -4047,7 +4081,8 @@ function createAgent(
      * together. A step names its component by ref, or by its label or row
      * text, whole words regardless of case and accents, so it can reach one
      * an earlier step brought onto the page. Stops at the first step that
-     * fails, and says which. A call or a step with the wrong shape, like a
+     * fails, and says which. The steps before it stay applied, with no
+     * rollback. A call or a step with the wrong shape, like a
      * value outside `args`, fails before any step runs. When `signal` aborts,
      * a step waiting on `allow` fails as cancelled and later steps don't run.
      */

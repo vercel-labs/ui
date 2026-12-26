@@ -28,6 +28,7 @@ import {
 } from "../../foundation/popups/popup"
 import { createSteppedPopup } from "../../foundation/popups/popup-steps"
 import { position, type Anchor } from "../../foundation/platform/position"
+import { styleRoot } from "../../foundation/platform/style"
 import { type Side } from "../../foundation/platform/sides"
 import {
   animateIn,
@@ -221,7 +222,7 @@ function navigationMenuApiBody(
   if (parent) {
     context.onDestroy(
       parent.api.internal.watch((value) => {
-        if (value !== parent.item && store.get().value !== null) {
+        if (value !== parent.item && change.latest("value") !== null) {
           close({ reason: "parent-close", focus: false })
         }
       })
@@ -231,10 +232,12 @@ function navigationMenuApiBody(
   // A surface: the popup layer and its open and close steps over one view of
   // the store. The viewport's is open while any item is, and a content's while its item is.
   function createSurface(key: string | null) {
-    const view = (state: NavigationMenuStoreState) =>
-      key === null
-        ? { open: state.value !== null, mounted: state.mounted }
-        : { open: state.value === key, mounted: state.contents.includes(key) }
+    const openAt = (value: string | null) =>
+      key === null ? value !== null : value === key
+    const view = (state: NavigationMenuStoreState) => ({
+      open: openAt(state.value),
+      mounted: key === null ? state.mounted : state.contents.includes(key),
+    })
     // Contents left over from a viewport that closed mid-switch go with it.
     function mountedPatch(mounted: boolean, state: NavigationMenuStoreState) {
       if (key === null) {
@@ -301,11 +304,12 @@ function navigationMenuApiBody(
           })
           return changed
         },
+        latest: () => openAt(change.latest("value")),
         onDestroy: context.onDestroy,
         rules: {
           // The viewport stays open while another item takes it over, which opens it anew.
           reopen(_request, open) {
-            if (store.get().value !== asked) {
+            if (change.latest("value") !== asked) {
               open()
             }
           },
@@ -394,7 +398,7 @@ function navigationMenuApiBody(
     stopHover()
     ensureSurface(key)
     asked = key
-    changed = store.get().value === key
+    changed = change.latest("value") === key
     ;(store.get().viewport ? surfaces.get(null)! : surfaces.get(key)!).show({
       reason,
       event,
@@ -409,7 +413,7 @@ function navigationMenuApiBody(
     event,
     focus = true,
   }: CloseOptions = {}) {
-    if (store.get().value === null) {
+    if (change.latest("value") === null) {
       return false
     }
     changed = false
@@ -471,9 +475,9 @@ function navigationMenuApiBody(
     }
     pointerOn = key
     track(event)
-    if (store.get().value !== null) {
+    if (change.latest("value") !== null) {
       intent.enter(event)
-      if (store.get().value === key) {
+      if (change.latest("value") === key) {
         return
       }
       const switchTo = () =>
@@ -515,7 +519,7 @@ function navigationMenuApiBody(
   ) {
     focusPressedTrigger(el)
     const by = openerOf(event)
-    if (store.get().value !== key) {
+    if (change.latest("value") !== key) {
       return open(key, { reason: "trigger-press", event, by })
     }
     // A click on a trigger the pointer opened keeps it open: the user meant to open it.
@@ -675,7 +679,7 @@ function navigationMenuApiBody(
   // The viewport binds as soon as it renders, closed or not, so contents know
   // to render into it before any item opens.
   function bindViewport(el: HTMLElement, part: Part) {
-    resetPopoverStyles(el.ownerDocument, popupSelectors)
+    resetPopoverStyles(styleRoot(el), popupSelectors)
     // Custom elements key a part without a value by a generated id, so it's found by element.
     const props = () =>
       elements<PlacementProps>(context, "viewport")[0]?.props ??
@@ -743,7 +747,7 @@ function navigationMenuApiBody(
         if (cancelled || store.get().viewport) {
           return
         }
-        resetPopoverStyles(el.ownerDocument, popupSelectors)
+        resetPopoverStyles(styleRoot(el), popupSelectors)
         const placed = placement(
           el,
           () => context.props<PlacementProps>("content", key) ?? {},
@@ -900,7 +904,7 @@ function navigationMenuApiBody(
       hoverEnter,
       hoverMove(event: PointerEvent, key: string, disabled?: boolean) {
         track(event)
-        if (aim.active() && store.get().value !== key) {
+        if (aim.active() && change.latest("value") !== key) {
           hoverEnter(event, key, disabled)
         }
       },

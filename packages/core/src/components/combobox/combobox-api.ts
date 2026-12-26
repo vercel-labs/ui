@@ -250,6 +250,20 @@ function comboboxApiBody(
   const inputElement = () => element("input")
   const anchorElement = () => element("chips") ?? element("input")
   const contentElement = () => popup.element() ?? element("content")
+  // An input in the popup searches instead of showing the value, unless a
+  // sheet moved it into its header.
+  const inPopup = (input: HTMLElement | undefined) =>
+    !!input &&
+    !!contentElement()?.contains(input) &&
+    !element("header")?.contains(input)
+  // Placed below an input of its own, the popup would move it and follow it.
+  const placedAgainst = () => {
+    const input = element("input")
+    return (
+      element("chips") ??
+      (inPopup(input) ? (element("trigger") ?? input) : input)
+    )
+  }
   const touchPress = createTouchPress()
   context.onDestroy(touchPress.cancel)
   const editable = () => {
@@ -308,14 +322,11 @@ function comboboxApiBody(
     skip: (key) => key.startsWith("\u0000"),
   })
   const { change, toKey, listbox, selection, setValue, needsList } = listControl
+  const held = () => selection.of(change.latest("value"))
 
-  const maxReached = () => {
+  const maxReached = (values: readonly unknown[] = selection.values()) => {
     const { multiple, maxSelected } = store.get()
-    return (
-      multiple &&
-      maxSelected !== undefined &&
-      selection.values().length >= maxSelected
-    )
+    return multiple && maxSelected !== undefined && values.length >= maxSelected
   }
   keepListing(store, listbox, {
     entry: (key, value) =>
@@ -444,7 +455,7 @@ function comboboxApiBody(
   }
 
   function selectedLabel() {
-    const value = selection.values()[0]
+    const value = held().values[0]
     return value === undefined ? "" : selection.labelOf(value)
   }
 
@@ -456,8 +467,9 @@ function comboboxApiBody(
     }
     listbox.remember(toKey(query), query, query)
     if (store.get().multiple) {
-      if (!selection.isSelected(toKey(query), query) && !maxReached()) {
-        setValue([...selection.values(), query], {
+      const { values, has } = held()
+      if (!has(toKey(query), query) && !maxReached(values)) {
+        setValue([...values, query], {
           reason: "input-change",
           event,
         })
@@ -498,7 +510,7 @@ function comboboxApiBody(
     if (!dirty) {
       return
     }
-    if (cleared && reason === "escape-key" && !selection.values().length) {
+    if (cleared && reason === "escape-key" && !held().values.length) {
       commit(cleared.value, "escape-key")
     }
     setQuery(selectedLabel(), { reason })
@@ -570,9 +582,17 @@ function comboboxApiBody(
     }
     listbox.remember(key, entry.label, entry.value)
     if (state.multiple) {
+      const now = held()
+      if (
+        !entry.pinned &&
+        !now.has(key, entry.value) &&
+        maxReached(now.values)
+      ) {
+        return
+      }
       // A canceled choice leaves the text, which is what the user is filtering with.
       if (
-        !setValue(selection.toggled(key, entry.value), {
+        !setValue(selection.toggled(key, entry.value, change.latest("value")), {
           reason: "item-press",
           event,
         })
@@ -606,7 +626,7 @@ function comboboxApiBody(
     }
     // A chip leaves no trace on screen, so screen readers hear it went.
     if (
-      setValue(selection.without(toKey(value)), {
+      setValue(selection.without(toKey(value), change.latest("value")), {
         reason: "remove-press",
         event,
       })
@@ -649,13 +669,8 @@ function comboboxApiBody(
       // Canceled: the input shows the text it had.
       input.value = store.get().query
     }
-    const selected = selection.values()[0]
-    // An input in the popup searches instead of showing the value, unless a
-    // sheet moved it into its header.
-    const searches =
-      !!input &&
-      !!contentElement()?.contains(input) &&
-      !element("header")?.contains(input)
+    const selected = held().values[0]
+    const searches = inPopup(input)
     if (
       !state.multiple &&
       !searches &&
@@ -680,7 +695,7 @@ function comboboxApiBody(
   const keyboard = createComboboxKeyboard({
     store,
     listbox,
-    selection,
+    selected: () => held().values,
     show,
     hide,
     choose,
@@ -728,7 +743,7 @@ function comboboxApiBody(
       if (!editable()) {
         return false
       }
-      const selected = listOf(store.get().value).length > 0
+      const selected = held().values.length > 0
       // A canceled change keeps the value, and the input keeps its label.
       if (selected && !setValue(selection.empty(), { reason, event })) {
         return false
@@ -764,6 +779,7 @@ function comboboxApiBody(
     // Internal. Used by slots and adapters.
     internal: {
       ...listControl.internal,
+      latestValue: () => change.latest("value"),
       context,
       // Read by the agent bridge, which takes text that isn't an item only with it.
       allowCustomValue: () => !!options().allowCustomValue,
@@ -831,7 +847,7 @@ function comboboxApiBody(
       ownsElement,
       inputElement,
       controlElement: inputElement,
-      anchorElement,
+      anchorElement: placedAgainst,
       filterQuery,
       labelOf: selection.labelOf,
       // Before the items mount, like on the server, the adapter finds the

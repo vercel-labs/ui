@@ -409,10 +409,12 @@ type MenuNode = {
     hoverItem: (el: HTMLElement, event: PointerEvent) => void
     cancelHoverOpen: () => void
     trackPointer: (event: PointerEvent) => void
+    stationary: (event: PointerEvent) => boolean
     layer: () => Layer | undefined
     barArrow: (by: 1 | -1, event: KeyboardEvent) => boolean
     subscribe: (listener: () => void) => () => void
     forgetEscape: () => void
+    typeIn: (event: KeyboardEvent) => void
   }
 }
 
@@ -977,6 +979,15 @@ function menuApiBody(
       forgetEscape() {
         escapeAsked = false
       },
+      typeIn(event: KeyboardEvent) {
+        const list = shownEntries()
+        const { highlighted } = store.get()
+        search(
+          event,
+          list,
+          list.findIndex((entry) => entry.key === highlighted)
+        )
+      },
       trackPointer(event: PointerEvent) {
         if (event.pointerType === "touch") {
           return
@@ -984,6 +995,10 @@ function menuApiBody(
         pointerX = event.clientX
         pointerY = event.clientY
       },
+      // Chromium fires pointerleave without movement when the content flips
+      // or resizes away from the pointer.
+      stationary: (event: PointerEvent) =>
+        pointerX === event.clientX && pointerY === event.clientY,
       popup,
       arrowElement: () => element("arrow"),
       presentation,
@@ -1330,14 +1345,7 @@ function menuApiBody(
       case " ": {
         // Space continues a search only when it still matches something.
         if (event.key === " " && typeahead.active()) {
-          const found = typeahead(
-            " ",
-            list.map((entry) => entry.label()),
-            index
-          )
-          if (found !== -1) {
-            event.preventDefault()
-            highlight(list[found].key, { scroll: true })
+          if (search(event, list, index)) {
             return
           }
           typeahead.reset()
@@ -1363,16 +1371,29 @@ function menuApiBody(
       !event.metaKey &&
       !event.altKey
     ) {
-      const found = typeahead(
-        event.key,
-        list.map((entry) => entry.label()),
-        index
-      )
-      if (found !== -1) {
-        event.preventDefault()
-        highlight(list[found].key, { scroll: true })
+      // A submenu the pointer opened leaves focus on its trigger here, and
+      // typing searches it, as in native menus.
+      const child = openChild()
+      if (child) {
+        child.internal.typeIn(event)
+      } else {
+        search(event, list, index)
       }
     }
+  }
+
+  function search(event: KeyboardEvent, list: readonly Entry[], index: number) {
+    const found = typeahead(
+      event.key,
+      list.map((entry) => entry.label()),
+      index
+    )
+    if (found === -1) {
+      return false
+    }
+    event.preventDefault()
+    highlight(list[found].key, { scroll: true })
+    return true
   }
 
   return api

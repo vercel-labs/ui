@@ -31,7 +31,8 @@ import {
   popupShownAttrs,
 } from "../../foundation/popups/popup"
 import { modalAttribute } from "../../foundation/popups/modal-attribute"
-import { registerPopupElement } from "../../foundation/popups/popup-elements"
+import { registerPopupContent } from "../../foundation/popups/popup-elements"
+import { closeToFields } from "../../foundation/forms/field-root"
 import { settleFlag } from "../../foundation/kernel/bound-keys"
 import type {
   SheetDriverName,
@@ -483,7 +484,7 @@ const drawerPrimitive = /* @__PURE__ */ definePrimitive({
           finalFocus: "string",
           keepMounted: "boolean",
         },
-        connect: registerPopupElement,
+        connect: registerPopupContent,
         role: "dialog",
         state: (state) => ({
           open: state.open,
@@ -529,6 +530,7 @@ const drawerPrimitive = /* @__PURE__ */ definePrimitive({
         },
         bind(el, { api, id, store }) {
           contents.add(el)
+          const release = closeToFields(el)
           settleFlag(store, "titled")
           if (dev && el.parentElement?.closest("form")) {
             warn(
@@ -574,7 +576,7 @@ const drawerPrimitive = /* @__PURE__ */ definePrimitive({
               })
             }
           }
-          let waiting: MutationObserver | undefined
+          let stopWaiting: (() => void) | undefined
           if (sheetLoaded()) {
             begin()
           } else {
@@ -582,13 +584,22 @@ const drawerPrimitive = /* @__PURE__ */ definePrimitive({
             // page's flow until then, so it stays hidden. Content open from
             // the start keeps what the server rendered.
             const hide = () => el.hidden || (el.hidden = true)
-            waiting = new MutationObserver(hide)
-            if (store.get().open && api.internal.popup.opener() !== "initial") {
+            // React binds the content before the `open` it rendered with
+            // reaches the store.
+            const hideOpened = () =>
+              store.get().open &&
+              api.internal.popup.opener() !== "initial" &&
               hide()
-            }
+            const waiting = new MutationObserver(hide)
+            hideOpened()
             waiting.observe(el, { attributeFilter: ["hidden"] })
+            const off = store.subscribe(hideOpened)
+            stopWaiting = () => {
+              waiting.disconnect()
+              off()
+            }
             loadSheet().then(() => {
-              waiting?.disconnect()
+              stopWaiting?.()
               if (!cancelled) {
                 el.hidden = !store.get().mounted
                 begin()
@@ -597,8 +608,9 @@ const drawerPrimitive = /* @__PURE__ */ definePrimitive({
           }
           return () => {
             cancelled = true
-            waiting?.disconnect()
+            stopWaiting?.()
             detach?.()
+            release()
             contents.delete(el)
           }
         },

@@ -142,7 +142,7 @@ import type {
   AvatarLoadingStatus,
   AvatarLoadingStatusChangeReason,
 } from "@ui-sdk/core/avatar"
-import type { GaugeOptions } from "@ui-sdk/core/renderer"
+import type { GaugeOptions, ReadonlyListData } from "@ui-sdk/core/renderer"
 import type { MeterOptions } from "@ui-sdk/core/meter"
 import type {
   PopoverController,
@@ -198,6 +198,7 @@ import type {
 import type {
   CommandController,
   CommandData,
+  CommandDataItem,
   CommandOptions,
   CommandPagesChangeReason,
   CommandQueryChangeReason,
@@ -238,6 +239,10 @@ import type { Overlays } from "@ui-sdk/core/overlays"
 import type { OverlayHostToastOptions } from "./overlays"
 import type { ToolbarController } from "@ui-sdk/core/toolbar"
 import type { TimelineController } from "@ui-sdk/core/timeline"
+import type {
+  StepperController,
+  StepperValueChangeReason,
+} from "@ui-sdk/core/stepper"
 import type { MenubarController } from "@ui-sdk/core/menubar"
 import type {
   TooltipController,
@@ -253,6 +258,7 @@ import type { calendar } from "@ui-sdk/core/calendar"
 import type { carousel } from "@ui-sdk/core/carousel"
 import type { checkbox, checkboxGroup } from "@ui-sdk/core/checkbox"
 import type { timeline } from "@ui-sdk/core/timeline"
+import type { stepper } from "@ui-sdk/core/stepper"
 import type { collapsible } from "@ui-sdk/core/collapsible"
 import type { colorPicker } from "@ui-sdk/core/color-picker"
 import type { combobox } from "@ui-sdk/core/combobox"
@@ -1069,7 +1075,8 @@ interface UiListboxElement
   /** The selected value. A string names an item by its key, comma-separated with `multiple`. */
   value: unknown
   /** The items as data. Renders them for you. */
-  items?: ListData<unknown>
+  get items(): ListData<unknown> | undefined
+  set items(items: ReadonlyListData<unknown> | undefined)
   api: ListboxController<unknown, boolean>
   controller?: ListboxController<any, any>
 }
@@ -1529,6 +1536,26 @@ interface UiTimelineElement
 }
 
 /**
+ * The events of `<ui-stepper>`.
+ * @experimental
+ */
+type StepperEvents = {
+  valuechange: UiChangeEvent<string | null, StepperValueChangeReason>
+}
+/**
+ * `<ui-stepper>`: `value`, typed events and the controller's methods on `api`.
+ * @experimental
+ */
+interface UiStepperElement
+  extends
+    UiElement<StepperEvents>,
+    AttributeProperties<typeof stepper, "api" | "value"> {
+  value: string | null
+  api: StepperController
+  controller?: StepperController
+}
+
+/**
  * `<ui-toast-region>`: the toaster it shows, how toasts rendered from data look, and `api` to focus or pause it.
  * @stable
  */
@@ -1612,7 +1639,6 @@ interface UiSelectElement
       | "itemToLabel"
       | "isItemEqualToValue"
       | "filter"
-      | "emptyItems"
       | "announcement"
     >,
     FormControlProperties<
@@ -1633,7 +1659,11 @@ interface UiSelectElement
   /** The text in the search field. */
   query: string
   /** The items as data. Renders the content for you. */
-  items?: ListData<unknown>
+  get items(): ListData<unknown> | undefined
+  set items(items: ReadonlyListData<unknown> | undefined)
+  /** Items shown instead of `items` while the search field is empty, like recent choices. Groups work, like `{ type: "group", label: "Recent", items }`. Needs `items` and a `SelectInput`. */
+  get emptyItems(): ListData<unknown> | undefined
+  set emptyItems(items: ReadonlyListData<unknown> | undefined)
   api: SelectController<unknown, boolean>
   controller?: SelectController<any, any>
 }
@@ -1670,7 +1700,6 @@ interface UiComboboxElement
       | "itemToLabel"
       | "isItemEqualToValue"
       | "filter"
-      | "emptyItems"
       | "announcement"
     >,
     FormControlProperties<
@@ -1691,7 +1720,11 @@ interface UiComboboxElement
   /** The input's text. */
   query: string
   /** The items as data. Renders the list for you. */
-  items?: ListData<unknown>
+  get items(): ListData<unknown> | undefined
+  set items(items: ReadonlyListData<unknown> | undefined)
+  /** Items shown instead of `items` while the input is empty, like recent choices or suggestions. Groups work, like `{ type: "group", label: "Recent", items }`. Needs `items`. */
+  get emptyItems(): ListData<unknown> | undefined
+  set emptyItems(items: ReadonlyListData<unknown> | undefined)
   api: ComboboxController<unknown, boolean>
   controller?: ComboboxController<any, any>
 }
@@ -1715,7 +1748,7 @@ type AutocompleteEvents = OpenEvents<AutocompleteOpenChangeReason> & {
 interface UiAutocompleteElement
   extends
     UiElement<AutocompleteEvents>,
-    Pick<AutocompleteOptions, "filter" | "emptyItems" | "announcement">,
+    Pick<AutocompleteOptions, "filter" | "announcement">,
     AttributeProperties<
       typeof autocomplete,
       | "announcement"
@@ -1731,7 +1764,11 @@ interface UiAutocompleteElement
   /** The text. */
   value: string
   /** The suggestions as data. Renders the list for you. */
-  items?: ListData<string>
+  get items(): ListData<string> | undefined
+  set items(items: ReadonlyListData<string> | undefined)
+  /** Suggestions shown instead of `items` while the field is empty, like recent searches, with `openOnFocus`. Groups work, like `{ type: "group", label: "Recent", items }`. Needs `items`. */
+  get emptyItems(): ListData<string> | undefined
+  set emptyItems(items: ReadonlyListData<string> | undefined)
   api: AutocompleteController
   controller?: AutocompleteController
 }
@@ -1763,7 +1800,7 @@ type CommandEvents = {
 interface UiCommandElement
   extends
     UiElement<CommandEvents>,
-    Pick<CommandOptions, "filter" | "emptyItems" | "announcement">,
+    Pick<CommandOptions, "filter" | "announcement">,
     AttributeProperties<
       typeof command,
       | "announcement"
@@ -1783,7 +1820,11 @@ interface UiCommandElement
   /** The stack of open pages. */
   pages: string[]
   /** The commands as data. Renders the list for you. */
-  items?: CommandData
+  get items(): CommandData | undefined
+  set items(items: ReadonlyListData<string, CommandDataItem> | undefined)
+  /** Commands shown instead of `items` on the first page while the search is empty, like recent or suggested ones. Groups work, like `{ type: "group", label: "Suggestions", items }`. Needs `items`. */
+  get emptyItems(): CommandData | undefined
+  set emptyItems(items: ReadonlyListData<string, CommandDataItem> | undefined)
   api: CommandController
   controller?: CommandController
 }
@@ -2009,6 +2050,7 @@ declare global {
     "ui-resizable": UiResizableElement
     "ui-checkbox": UiCheckboxElement
     "ui-timeline": UiTimelineElement
+    "ui-stepper": UiStepperElement
     "ui-switch": UiSwitchElement
     "ui-checkbox-group": UiCheckboxGroupElement
     "ui-radio-group": UiRadioGroupElement
@@ -2184,6 +2226,24 @@ declare global {
     "ui-timeline-time": UiPartElement<typeof timeline, "time">
     "ui-timeline-title": UiPartElement<typeof timeline, "title">
     "ui-timeline-description": UiPartElement<typeof timeline, "description">
+    "ui-stepper-list": UiPartElement<typeof stepper, "list">
+    "ui-stepper-item": UiPartElement<
+      typeof stepper,
+      "item",
+      "value" | "disabled" | "completed"
+    >
+    "ui-stepper-trigger": UiPartElement<typeof stepper, "trigger">
+    "ui-stepper-indicator": UiPartElement<typeof stepper, "indicator">
+    "ui-stepper-separator": UiPartElement<typeof stepper, "separator">
+    "ui-stepper-title": UiPartElement<typeof stepper, "title">
+    "ui-stepper-description": UiPartElement<typeof stepper, "description">
+    "ui-stepper-panel": UiPartElement<
+      typeof stepper,
+      "panel",
+      "value" | "keepMounted"
+    >
+    "ui-stepper-previous": UiPartElement<typeof stepper, "previous">
+    "ui-stepper-next": UiPartElement<typeof stepper, "next">
     "ui-collapsible-trigger": UiPartElement<typeof collapsible, "trigger">
     "ui-collapsible-panel": UiPartElement<
       typeof collapsible,
@@ -2978,6 +3038,7 @@ export {
   type SelectEvents,
   type SliderEvents,
   type SwitchEvents,
+  type StepperEvents,
   type TabsEvents,
   type ToggleEvents,
   type ToggleGroupEvents,
@@ -2996,6 +3057,7 @@ export {
   type UiChangeEvent,
   type UiCheckboxElement,
   type UiCheckboxGroupElement,
+  type UiStepperElement,
   type UiTimelineElement,
   type UiCollapsibleElement,
   type UiColorPickerElement,

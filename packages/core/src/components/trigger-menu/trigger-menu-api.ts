@@ -761,10 +761,11 @@ function triggerMenuApiBody(
       // Types the trigger at the caret, unless a match for it is there already.
       if (levels.matchAtCaret()?.match.trigger !== char) {
         const at = levels.caret()
-        if (at === null) {
+        const insertion = levels.insertionAtCaret(char)
+        if (at === null || insertion === null) {
           return unopened<TriggerMenuOpenChangeReason, never>(reason, event)
         }
-        select.write({ start: at, end: at }, char)
+        select.write({ start: at, end: at }, insertion)
       }
       if (!levels.reopen(reason, event)) {
         return unopened<TriggerMenuOpenChangeReason, never>(reason, event)
@@ -806,7 +807,9 @@ function triggerMenuApiBody(
     },
     choose(value: string) {
       const entry =
-        store.get().open && levels.current() ? listbox.find(value) : undefined
+        store.get().open && levels.current()
+          ? listbox.entries().find((entry) => entry.key === value)
+          : undefined
       if (!entry || listbox.disabled(entry)) {
         return false
       }
@@ -900,7 +903,7 @@ function triggerMenuApiBody(
         })
       },
       isEmpty: (state: TriggerMenuState) =>
-        (state.status ?? state.loading) !== "loading" &&
+        (state.status ?? state.loading) === "idle" &&
         (!!state.items || state.settled) &&
         !listbox.entries().length,
       itemProps: (key: string) => context.props<ItemMeta>("item", key),

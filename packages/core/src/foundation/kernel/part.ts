@@ -4,9 +4,9 @@
 // calls.
 import { afterBind } from "./after-bind"
 import { buttonKeydown, buttonKeyup } from "./button-keys"
-import { isButtonType, takesButtonType } from "./button-type"
+import { isButtonType, outranksPartType, takesButtonType } from "./button-type"
 import { checkFocus, checkRole, dev, warn } from "#dev"
-import { enforceHidden } from "../platform/style"
+import { enforceHidden, styleRoot } from "../platform/style"
 import { isComposing, on } from "./events"
 import type {
   AnySlot,
@@ -93,6 +93,9 @@ type PartOwner = {
   // Whether a render took an own id since parts last heard, which they hear
   // once the elements bind, so a part rendered before it points at it too.
   renamed?: boolean
+  // The first part `firstAsleep` found per slot, until one binds. A hydration
+  // that yields drops the parts rendered so far before they commit.
+  firsts?: Map<string, string>
 }
 
 const emptyState: Readonly<Record<string, never>> = Object.freeze({})
@@ -425,6 +428,13 @@ function yieldToAuthor(
       ;(result ??= { ...attrs })[name] = undefined
     }
   }
+  if (
+    attrs.type === "button" &&
+    given("type") &&
+    (!valueOf || outranksPartType(valueOf("type"), attrs.type))
+  ) {
+    ;(result ??= { ...attrs }).type = undefined
+  }
   // A reference outranks `aria-label`, so one to ids ui-sdk made gives way to the author's.
   if (
     madeLabel(attrs["aria-labelledby"]) &&
@@ -687,14 +697,22 @@ function firstAsleep(view: object, slot: string) {
   if (!part) {
     return undefined
   }
-  let first: string | undefined
-  for (const other of ordered(part.owner).values()) {
+  const { owner } = part
+  let first = owner.firsts?.get(slot)
+  if (first !== undefined) {
+    return first
+  }
+  for (const other of ordered(owner).values()) {
     if (other.slot === slot) {
       if (other.el?.isConnected) {
         return other.key
       }
       first ??= other.key
     }
+  }
+  if (first !== undefined) {
+    owner.firsts ??= new Map()
+    owner.firsts.set(slot, first)
   }
   return first
 }
@@ -847,13 +865,14 @@ function bind(part: Part, el: HTMLElement, host: Host = { by: "core" }) {
   const binding = {}
   part.el = el
   kept.binding = binding
+  owner.firsts?.delete(part.slot)
   const cleanups = [lease(kept)]
   const flags = flagsOf(part)
   if (flags & writesButtonType && el.localName) {
     settleButtonType(part, el, host)
   }
   if (flags & canHide) {
-    enforceHidden(el.ownerDocument)
+    enforceHidden(styleRoot(el))
   }
 
   if (
