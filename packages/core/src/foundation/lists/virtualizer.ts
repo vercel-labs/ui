@@ -18,6 +18,7 @@ type VirtualItem = {
   key: string
   start: number
   size: number
+  lane?: number
   found?: true
 }
 
@@ -48,6 +49,12 @@ type VirtualizerOptions = {
   overscan?: number
   /** Whether the list scrolls sideways. @defaultValue false */
   horizontal?: boolean
+  /**
+   * How many columns the rows fill side by side, or rows when horizontal.
+   * Each row goes in the lane that ends first and keeps it by key, like a
+   * masonry grid. Not a finite number counts as 1. @defaultValue 1
+   */
+  lanes?: number
   /** Pixels in the scroller before the first row, like a sticky header. @defaultValue 0 */
   scrollMargin?: number
   /**
@@ -107,6 +114,18 @@ function createVirtualizer(options: VirtualizerOptions) {
   let viewport = 0
   // Where each row starts, rebuilt when a count or size changes.
   let starts: number[] = []
+  // With lanes: each row's lane, kept by key so a measurement never moves a
+  // row to another lane; the row before it in its lane; its size; the
+  // furthest any row up to it reaches; and the lowest start from it on.
+  let lanesOf: number[] | undefined
+  let laneByKey = new Map<string, number>()
+  let previous: number[] = []
+  let sizesAt: number[] = []
+  let reach: number[] = []
+  let lowest: number[] = []
+  // The first row a measurement moved since the lanes were last settled.
+  let unsettled = Infinity
+  let laidOutLanes = 1
   let dirty = true
   let snapshot: VirtualItem[] = []
   let total = 0
@@ -155,28 +174,97 @@ function createVirtualizer(options: VirtualizerOptions) {
   const sizeOf = (index: number) =>
     sizes.get(keyOf(index)) ?? options.estimate(index)
 
+  const lanes = () => {
+    const lanes = options.lanes ?? 1
+    return Number.isFinite(lanes) ? Math.max(1, Math.floor(lanes)) : 1
+  }
+
   function layout() {
-    if (!dirty && starts.length === options.count()) {
+    if (
+      !dirty &&
+      starts.length === options.count() &&
+      laidOutLanes === lanes()
+    ) {
+      settle()
       return
     }
     dirty = false
+    if (laidOutLanes !== lanes()) {
+      laneByKey.clear()
+    }
+    laidOutLanes = lanes()
+    unsettled = Infinity
     const count = options.count()
     starts = new Array(count)
-    let at = 0
-    for (let i = 0; i < count; i++) {
-      starts[i] = at
-      at += sizeOf(i)
+    if (laidOutLanes === 1) {
+      lanesOf = undefined
+      let at = 0
+      for (let i = 0; i < count; i++) {
+        starts[i] = at
+        at += sizeOf(i)
+      }
+      total = at
+      return
     }
-    total = at
+    lanesOf = new Array(count)
+    previous = new Array(count)
+    sizesAt = new Array(count)
+    reach = new Array(count)
+    lowest = new Array(count)
+    const ends = new Array<number>(laidOutLanes).fill(0)
+    const last = new Array<number>(laidOutLanes).fill(-1)
+    // Only the rows the list still has keep their lane.
+    const kept = new Map<string, number>()
+    let furthest = 0
+    for (let i = 0; i < count; i++) {
+      const key = keyOf(i)
+      const lane = laneByKey.get(key) ?? ends.indexOf(Math.min(...ends))
+      kept.set(key, lane)
+      starts[i] = ends[lane]
+      lanesOf[i] = lane
+      previous[i] = last[lane]
+      last[lane] = i
+      sizesAt[i] = sizeOf(i)
+      ends[lane] += sizesAt[i]
+      furthest = Math.max(furthest, ends[lane])
+      reach[i] = furthest
+    }
+    laneByKey = kept
+    total = furthest
+    lowestFrom(count - 1)
   }
 
-  // The first row whose end is past `at`, by binary search.
+  // Lays the rows from the first one a measurement moved out again, in their
+  // lanes, once for all the measurements since. Reads no keys.
+  function settle() {
+    if (!lanesOf || unsettled >= starts.length) {
+      return
+    }
+    for (let i = unsettled; i < starts.length; i++) {
+      const before = previous[i]
+      starts[i] = before === -1 ? 0 : starts[before] + sizesAt[before]
+      reach[i] = Math.max(i ? reach[i - 1] : 0, starts[i] + sizesAt[i])
+    }
+    unsettled = Infinity
+    total = reach[starts.length - 1] ?? 0
+    lowestFrom(starts.length - 1)
+  }
+
+  function lowestFrom(index: number) {
+    for (let i = index; i >= 0; i--) {
+      lowest[i] = Math.min(starts[i], lowest[i + 1] ?? Infinity)
+    }
+  }
+
+  // The first row whose end is past `at`, by binary search. With lanes, the
+  // first row that any row up to it reaches past `at`.
   function rowAt(at: number) {
     let low = 0
     let high = starts.length - 1
     while (low < high) {
       const middle = (low + high) >> 1
-      if (starts[middle] + sizeOf(middle) <= at) {
+      const end = lanesOf ? reach[middle] : starts[middle] + sizeOf(middle)
+      if (end <= at) {
         low = middle + 1
       } else {
         high = middle
@@ -194,7 +282,11 @@ function createVirtualizer(options: VirtualizerOptions) {
       const from = rowAt(Math.max(0, offset - margin()))
       let to = from
       const end = offset - margin() + viewport
-      while (to < count - 1 && starts[to] + sizeOf(to) < end) {
+      // With lanes, the rows go on while any row after starts before the end.
+      while (
+        to < count - 1 &&
+        (lanesOf ? lowest[to + 1] : starts[to] + sizeOf(to)) < end
+      ) {
         to++
       }
       if (scrolled && aimed !== undefined) {
@@ -235,6 +327,7 @@ function createVirtualizer(options: VirtualizerOptions) {
         key: keyOf(index),
         start: starts[index],
         size: sizeOf(index),
+        ...(lanesOf && { lane: lanesOf[index] }),
         ...(index === foundIndex && { found: true as const }),
       }))
     const same =
@@ -245,6 +338,7 @@ function createVirtualizer(options: VirtualizerOptions) {
           item.start === snapshot[i].start &&
           item.size === snapshot[i].size &&
           item.index === snapshot[i].index &&
+          item.lane === snapshot[i].lane &&
           item.found === snapshot[i].found
       )
     if (same) {
@@ -345,6 +439,18 @@ function createVirtualizer(options: VirtualizerOptions) {
     },
   }
 
+  // With lanes, the rendered row that starts nearest below the top of the view.
+  function topRow() {
+    const top = offset - margin()
+    let found = -1
+    for (let i = Math.max(0, windowFrom); i <= windowTo; i++) {
+      if (starts[i] >= top && (found === -1 || starts[i] < starts[found])) {
+        found = i
+      }
+    }
+    return found
+  }
+
   function record(el: HTMLElement) {
     const index = measured.get(el)
     if (index === undefined) {
@@ -362,15 +468,31 @@ function createVirtualizer(options: VirtualizerOptions) {
     // end, below the top, like content opening inside it.
     const start = (starts[index] ?? 0) + margin()
     const measuredBefore = sizes.has(key)
-    const above =
+    let above =
       !!scroller &&
       (measuredBefore
         ? start + sizeOf(index) <= offset
         : start < offset && !landed)
-    const change = size - sizeOf(index)
+    let change = size - sizeOf(index)
     sizes.set(key, size)
     // Only the rows after this one move, so a measurement reads no keys.
-    if (index < starts.length) {
+    if (lanesOf && index < starts.length) {
+      // Only the rows after it in its lane move, so the top row in view
+      // measures how far what's in view moved.
+      sizesAt[index] = size
+      // From the row itself, so its own reach takes its new size.
+      unsettled = Math.min(unsettled, index)
+      const top = above ? topRow() : -1
+      if (top === -1) {
+        change = 0
+      } else {
+        const was = starts[top]
+        settle()
+        change = starts[top] - was
+      }
+      // Writing the scroller where it already is would end a smooth scroll.
+      above = change !== 0
+    } else if (index < starts.length) {
       for (let i = index + 1; i < starts.length; i++) {
         starts[i] += change
       }
@@ -505,7 +627,7 @@ function createVirtualizer(options: VirtualizerOptions) {
       compute()
       return snapshot
     },
-    /** The height, or width when horizontal, of every row together, for the box the rows sit in. */
+    /** The height, or width when horizontal, of every row together, for the box the rows sit in. With lanes, of the longest lane. */
     size() {
       layout()
       return total
