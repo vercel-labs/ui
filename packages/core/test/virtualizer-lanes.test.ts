@@ -146,6 +146,36 @@ test("a row above the fold that grows keeps the top row in view still", () => {
   expect(shown.start - el.scrollTop).toBe(offset)
 })
 
+test("a measured row across the top edge that grows leaves the scroller where it is", () => {
+  const rows = createVirtualizer({
+    count: () => 1000,
+    estimate: (index) => 60 + (index % 3) * 20,
+    lanes: 3,
+    overscan: 6,
+  })
+  const el = scroller(() => rows.size())
+  cleanups.push(rows.connect(el))
+  el.scrollTop = 3030
+  el.dispatchEvent(new Event("scroll"))
+  // The one that ends first, so the top row in view is in its lane.
+  const end = (item: { start: number; size: number }) => item.start + item.size
+  const across = rows
+    .items()
+    .filter((item) => item.start < 3030 && end(item) > 3030)
+    .sort((a, b) => end(a) - end(b))[0]
+  let height = across.size + 1
+  const row = document.createElement("div")
+  row.getBoundingClientRect = () => ({ height, width: 100 }) as DOMRect
+  cleanups.push(rows.measure(across.index, row))
+  const top = el.scrollTop
+  height = 400
+  cleanups.push(rows.measure(across.index, row))
+  expect(el.scrollTop).toBe(top)
+  expect(rows.items().find(({ index }) => index === across.index)?.size).toBe(
+    400
+  )
+})
+
 test("a number of lanes that isn't finite counts as one lane", () => {
   for (const lanes of [Number.NaN, Number.POSITIVE_INFINITY]) {
     const rows = createVirtualizer({
