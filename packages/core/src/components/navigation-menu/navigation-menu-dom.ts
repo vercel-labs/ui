@@ -15,6 +15,11 @@ function createViewportSize(config: {
   content: () => HTMLElement | undefined
 }) {
   const sizes = new WeakMap<Element, { width: number; height: number }>()
+  let frame = 0
+  const writeInFrame = () => {
+    frame = 0
+    write()
+  }
   const resize =
     typeof ResizeObserver === "undefined"
       ? undefined
@@ -32,7 +37,9 @@ function createViewportSize(config: {
                   }
             )
           }
-          write()
+          // Resizing the viewport inside the callback resizes the popup that
+          // placement observes, which browsers report as a loop.
+          frame ||= requestAnimationFrame(writeInFrame)
         })
 
   function write() {
@@ -66,13 +73,18 @@ function createViewportSize(config: {
         sizes.delete(el)
       }
     },
-    // Measures a content now, a forced layout, for a viewport about to show
-    // that can't wait for the observer.
+    // Measures a content now, a forced layout, for a viewport that can't wait
+    // a frame for the observer.
     measure(el: HTMLElement) {
       sizes.set(el, layoutSize(el))
       write()
     },
-    disconnect: () => resize?.disconnect(),
+    disconnect() {
+      if (frame) {
+        cancelAnimationFrame(frame)
+      }
+      resize?.disconnect()
+    },
   }
 }
 
