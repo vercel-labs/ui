@@ -1378,6 +1378,7 @@ function createPopupLayer<
           : behavior.blocking,
       outsidePress: behavior.outsidePress,
       shield: behavior.shield,
+      passive: options.preset === "tooltip" || options.preset === "hoverCard",
       component: options.owner?.component,
       id: options.owner?.id,
       el,
