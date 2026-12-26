@@ -566,6 +566,30 @@ test.describe("viewport", () => {
     }).toPass()
   })
 
+  test("switching panels resizes the viewport without a ResizeObserver loop", async ({
+    page,
+  }) => {
+    const errors = await page.evaluateHandle(() => {
+      const messages: string[] = []
+      window.addEventListener("error", (event) => messages.push(event.message))
+      return messages
+    })
+    for (const [name, panelLink] of [
+      ["Products", "Analytics"],
+      ["Resources", "Blog"],
+      ["Products", "Analytics"],
+      ["Resources", "Blog"],
+    ]) {
+      await trigger(page, name).click()
+      await expect(link(page, panelLink)).toBeVisible()
+    }
+    await expect(async () => {
+      const box = (await viewport(page).boundingBox())!
+      expect(Math.round(box.width)).toBe(202)
+    }).toPass()
+    expect(await errors.jsonValue()).toEqual([])
+  })
+
   test("the viewport moves to the newly open trigger", async ({ page }) => {
     await trigger(page, "Products").hover()
     await expect(link(page, "Analytics")).toBeVisible()

@@ -649,14 +649,21 @@ function navigationMenuApiBody(
     return true
   }
 
-  // The first content to render shows the viewport. Frameworks that bind
-  // parents first bind the parts inside it later in the task, so the open
-  // content is measured and placed a microtask later, still before paint.
+  let measuring = false
+  let joined = false
+
+  // The first content to render shows the viewport, and every one sizes it.
+  // Frameworks that bind parents first bind the parts inside it later in the
+  // task, so the open content is measured a microtask later, before paint.
   function showViewport() {
-    if (!attachViewport()) {
+    joined = attachViewport() || joined
+    if (measuring) {
       return
     }
+    measuring = true
     queueMicrotask(() => {
+      const place = joined
+      measuring = joined = false
       const content = openContent()
       if (
         viewportPopup?.unbind &&
@@ -664,7 +671,9 @@ function navigationMenuApiBody(
         viewportPopup.el.contains(content)
       ) {
         viewportSize.measure(content)
-        surfaces.get(null)!.place()
+        if (place) {
+          surfaces.get(null)!.place()
+        }
       }
     })
   }
