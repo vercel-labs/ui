@@ -14,6 +14,8 @@ import {
 } from "../src/menu"
 
 Element.prototype.getAnimations ??= () => []
+HTMLElement.prototype.showPopover ??= function () {}
+HTMLElement.prototype.hidePopover ??= function () {}
 
 let root: Root | undefined
 
