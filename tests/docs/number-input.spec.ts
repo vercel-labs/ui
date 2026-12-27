@@ -41,7 +41,8 @@ const checks: Record<string, Check> = {
   },
   step: steps("Hours", "1.5", "1.75"),
   format: steps("Price", "$19.99", "$20.00"),
-  locale: steps("Preis", /^1\.234,50\s€$/, /^1\.234,51\s€$/),
+  // The press focuses the field, which drops the group separators.
+  locale: steps("Preis", /^1\.234,50\s€$/, /^1234,51\s€$/),
   wheel: steps("Font size", "16", "17"),
   scrub: async (preview) => {
     await expect(preview.getByRole("group", { name: "Frame" })).toBeVisible()
