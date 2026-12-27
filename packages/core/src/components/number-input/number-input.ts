@@ -463,9 +463,6 @@ const numberInputPrimitive = /* @__PURE__ */ definePrimitive({
           }
         )
         write()
-        if (input.matches(":focus")) {
-          api.internal.focusin(input)
-        }
         // React's wheel listeners are passive, and its beforeinput isn't the
         // native event, so the field listens itself.
         const onWheel = (event: WheelEvent) => {
@@ -485,6 +482,9 @@ const numberInputPrimitive = /* @__PURE__ */ definePrimitive({
           () => input.removeEventListener("wheel", onWheel),
           () => input.removeEventListener("beforeinput", onBeforeInput),
         ]
+        if (input.matches(":focus")) {
+          api.internal.focusin(input)
+        }
         return () => cleanups.forEach((cleanup) => cleanup())
       },
     }),

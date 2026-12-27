@@ -92,7 +92,7 @@ function symbolsOf(
       .map((sample) =>
         sample
           .filter((part) => part.type === "integer")
-          .map((part) => part.value.length)
+          .map((part) => [...part.value].length)
       )
       .find((sizes) => sizes.length > 2) ?? [3, 3]
   ).slice(-2)

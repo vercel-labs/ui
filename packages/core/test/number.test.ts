@@ -185,6 +185,12 @@ describe("parsing", () => {
     )
   })
 
+  test("counts digits written outside the basic plane as one each", () => {
+    for (const locale of ["ff-Adlm", "ccp"]) {
+      expect(parseNumber(formatNumber(1234.5, locale), locale)).toBe(1234.5)
+    }
+  })
+
   test("reads a group separator the locale only writes in longer numbers", () => {
     expect(parseNumber("1.000", "es")).toBe(1000)
     expect(parseNumber("1.000", "de")).toBe(1000)
