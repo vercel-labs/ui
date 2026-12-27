@@ -823,8 +823,9 @@ function readAuthored(
 ) {
   let authored: [string, string | null][] | undefined
   yieldToAuthor(attrs, (name) => {
-    // The write reads `type` back itself and keeps an author's `submit`.
-    if (name !== "type") {
+    // The write reads `type` and `tabindex` back itself, and keeps an author's
+    // `submit` or tabindex.
+    if (name !== "type" && name !== "tabindex") {
       ;(authored ??= []).push([name, el.getAttribute(name)])
     }
     return false
