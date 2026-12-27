@@ -35,6 +35,7 @@ import {
 } from "@ui-sdk/core/renderer"
 import * as React from "react"
 import {
+  mergeClassNames,
   mergeProps,
   mergeRefs,
   mergeStyles,
@@ -262,26 +263,7 @@ function usePrimitive<P extends Primitive>(
       own.destroyed = false
       setInstance(create(carried(primitive, instance, options)))
     }
-    return () => {
-      own.mounted--
-      queueMicrotask(() => {
-        if (own.mounted || own.destroyed) {
-          return
-        }
-        release(instance)
-        const leave = () => {
-          own.destroyed = true
-          instance.destroy()
-        }
-        if (!anchors.has(instance)) {
-          owners?.register(own, instance, own)
-        } else if (inPage(instance)) {
-          hide(instance, leave)
-        } else {
-          leave()
-        }
-      })
-    }
+    return unmounted(own, instance)
   }, [instance])
 
   // Once every part in the commit bound, StrictMode's rebinds too: their store
@@ -290,20 +272,7 @@ function usePrimitive<P extends Primitive>(
 
   // One object for the instance's life, so context consumers never re-render
   // because of it. Parts subscribe to what they render through usePart.
-  const stable = React.useMemo(() => {
-    const handle: PrimitiveHandle<P> = {
-      primitive,
-      instance,
-      get state() {
-        return stateIn(this)
-      },
-      // Read when used, since reading it wakes an asleep instance.
-      get api() {
-        return instance.api as TypesOf<P>["api"]
-      },
-    }
-    return handle
-  }, [instance])
+  const stable = React.useMemo(() => handleOf(primitive, instance), [instance])
 
   // What a provider around the root gives its parts, kept for the root's own
   // part and a part outside it, like a trigger connected by a controller,
@@ -331,6 +300,50 @@ function usePrimitive<P extends Primitive>(
     return showing
   }
   return stable
+}
+
+// Made outside usePrimitive, like the cleanup below: a closure made in a
+// render keeps all of that render's variables alive, its options included,
+// for as long as React keeps the closure.
+function handleOf<P extends Primitive>(primitive: P, instance: ReturnType<P>) {
+  const handle: PrimitiveHandle<P> = {
+    primitive,
+    instance,
+    get state() {
+      return stateIn(this)
+    },
+    // Read when used, since reading it wakes an asleep instance.
+    get api() {
+      return instance.api as TypesOf<P>["api"]
+    },
+  }
+  return handle
+}
+
+function unmounted(
+  own: { mounted: number; destroyed: boolean },
+  instance: PrimitiveInstance
+) {
+  return () => {
+    own.mounted--
+    queueMicrotask(() => {
+      if (own.mounted || own.destroyed) {
+        return
+      }
+      release(instance)
+      const leave = () => {
+        own.destroyed = true
+        instance.destroy()
+      }
+      if (!anchors.has(instance)) {
+        owners?.register(own, instance, own)
+      } else if (inPage(instance)) {
+        hide(instance, leave)
+      } else {
+        leave()
+      }
+    })
+  }
 }
 
 // A render's options the instance doesn't have yet, the handles of the
@@ -702,7 +715,7 @@ function elementPropsFromAttrs(
     if (earlier === undefined) {
       result[prop] = value
     } else if (prop === "className" && earlier) {
-      result.className = `${earlier} ${value}`
+      result.className = mergeClassNames(earlier, value)
     } else if (prop === "style" && earlier) {
       result.style = mergeStyles(earlier, value)
     } else {

@@ -176,12 +176,21 @@ function carouselApiBody(
       ? slides.filter(({ el }) => el.getClientRects().length > 0)
       : slides
   }
+  // A carousel that isn't rendered, like one in a closed popup, has no
+  // layout to read, so it keeps its pages until it shows again.
+  const unrendered = () => element("viewport")?.checkVisibility?.() === false
   const loop = createCarouselLoop({
     slides: shownSlides,
     motion: () => motion,
     pages: () => layout,
     visual: () => visual,
-    measure,
+    measure() {
+      if (unrendered()) {
+        return false
+      }
+      measure()
+      return true
+    },
     from: { component: "carousel", id: context.id },
   })
 
@@ -189,8 +198,9 @@ function carouselApiBody(
     interval: () => store.get().interval,
     // Rotation always wraps: it's a rotation, whatever `loop` says about the buttons.
     onTick: () => {
-      const { page, pageCount } = store.get()
+      const { pageCount } = store.get()
       if (pageCount) {
+        const page = change.latest("page")
         go(stepPage(page, 1, pageCount, true), "timeout", undefined, 1)
       }
     },
@@ -218,7 +228,8 @@ function carouselApiBody(
     by: 1 | -1,
     { reason = "imperative", event }: CarouselPageOptions = {}
   ) {
-    const { page, loop } = store.get()
+    const page = change.latest("page")
+    const { loop } = store.get()
     const count = pageCount()
     const target = count === null ? page + by : stepPage(page, by, count, loop)
     return target !== page && target >= 1 && go(target, reason, event, by)
@@ -236,13 +247,13 @@ function carouselApiBody(
     const count = pageCount()
     const target =
       count === null ? Math.max(1, page) : Math.min(Math.max(1, page), count)
-    if (userReasons.has(reason) && store.get().playing) {
+    if (userReasons.has(reason) && change.latest("playing")) {
       change("playing", false, {
         reason: reason as CarouselPlayingChangeReason,
         event,
       })
     }
-    if (target === store.get().page) {
+    if (target === change.latest("page")) {
       return false
     }
     heading = by
@@ -306,7 +317,12 @@ function carouselApiBody(
   function measure() {
     measureQueued = false
     const viewport = element("viewport")
-    if (!viewport || !viewport.isConnected || store.get().disabled) {
+    if (
+      !viewport ||
+      !viewport.isConnected ||
+      store.get().disabled ||
+      unrendered()
+    ) {
       return
     }
     // Slides that bound before they were in the page, as Vue binds them, get watched now.
@@ -325,6 +341,12 @@ function carouselApiBody(
       slides,
       store.get().loop && slides.length > 1 && motion !== undefined
     )
+    // Back to one slide a page, the margins written for groups go before the
+    // slides' own are read.
+    if (store.get().slidesPerPage === 1 && snapAreas) {
+      clearSnapAreas(slides, store.get().align)
+      snapAreas = false
+    }
     // Read after writing the order, to check the slides follow it.
     applyLayout({ ...readCarouselLayout(viewport, slides, axis()), first })
     // Slides that didn't rotate, or a track too short to, lay out in their own order.
@@ -334,9 +356,6 @@ function carouselApiBody(
     if (store.get().slidesPerPage !== 1) {
       writeSnapAreas(slides, layout, axis().vertical)
       snapAreas = true
-    } else if (snapAreas) {
-      clearSnapAreas(slides, store.get().align)
-      snapAreas = false
     }
     // Unrotated, a centered first page can't reach its place, and a rotation
     // keeps the slides where they are, so the page lines up only now.
@@ -677,6 +696,22 @@ function carouselApiBody(
         }
       })
     }
+    // A keyed list moves slides without unbinding them or changing their size.
+    if (typeof MutationObserver !== "undefined") {
+      const observer = new MutationObserver((records) => {
+        if (
+          records.some((record) =>
+            [...record.addedNodes].some((node) =>
+              items.includes(node as HTMLElement)
+            )
+          )
+        ) {
+          queueMeasure()
+        }
+      })
+      observer.observe(viewport, { childList: true, subtree: true })
+      cleanups.push(() => observer.disconnect())
+    }
     // Content that can't take focus still needs a tab stop to scroll by keyboard.
     const tabStop = bindTabStop(viewport, () => true, { skipWhenHolding: true })
     cleanups.push(tabStop.stop)
@@ -714,7 +749,7 @@ function carouselApiBody(
       on(root, "focusin", (event) => {
         const from = event.relatedTarget as Node | null
         if (
-          store.get().playing &&
+          change.latest("playing") &&
           !store.get().disabled &&
           isFocusFromKeyboard() &&
           !(from && root.contains(from))
@@ -828,7 +863,9 @@ function carouselApiBody(
   })
 
   const indicators = carouselIndicators(context, go)
-  const viewportKeys = carouselKeys(context, go, followDirection)
+  const viewportKeys = carouselKeys(context, go, followDirection, () =>
+    change.latest("page")
+  )
   const onViewportKeyDown = (event: KeyboardEvent) => {
     if (!store.get().disabled) {
       viewportKeys(event)
@@ -855,6 +892,7 @@ function carouselApiBody(
     pause: (options?: CarouselPlayingOptions) => setPlaying(false, options),
     internal: {
       id,
+      latest: change.latest,
       canStep,
       ...indicators,
       bindRoot,

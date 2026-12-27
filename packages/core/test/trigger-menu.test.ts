@@ -188,6 +188,19 @@ describe("choosing", () => {
     )
   })
 
+  test("choosing before a space takes its place, so the text keeps one space", () => {
+    const { editor, api } = setup([{ char: "@", items: people }])
+    Object.defineProperty(editor, "element", {
+      get: () => ({ value: editor.text }),
+    })
+    editor.type("Ask about pricing")
+    editor.moveCaret(3)
+    editor.type(" @bo")
+    api.internal.choose("bob")
+    expect(editor.text).toBe("Ask @Bob about pricing")
+    expect(editor.selection()).toEqual({ start: 9, end: 9 })
+  })
+
   test("preventDefault skips the insertion", () => {
     const { editor, api } = setup([{ char: "@", items: people }], {
       onSelect: (value, details) => details.preventDefault(),
@@ -243,6 +256,59 @@ describe("controller", () => {
     editor.type("hi")
     api.setOpen(true)
     expect(state().open).toBe(false)
+  })
+
+  test("open() at the start of the field types the trigger and opens the menu", () => {
+    const { editor, api, state } = setup([{ char: "@", items: people }])
+    void api.open({ trigger: "@" })
+    expect(editor.text).toBe("@")
+    expect(state().open).toBe(true)
+  })
+
+  test("open() after a space types the trigger alone", () => {
+    const { editor, api, state } = setup([{ char: "@", items: people }])
+    editor.type("Ask about pricing ")
+    void api.open({ trigger: "@" })
+    expect(editor.text).toBe("Ask about pricing @")
+    expect(state().open).toBe(true)
+  })
+
+  test("open() right after a word types a space and the trigger as one edit, and opens the menu", () => {
+    const { editor, api, state } = setup([{ char: "@", items: people }])
+    editor.type("Ask about pricing")
+    void api.open({ trigger: "@" })
+    expect(editor.text).toBe("Ask about pricing @")
+    expect(editor.replaced).toEqual([" @"])
+    expect(state().open).toBe(true)
+  })
+
+  test("open() right after a word types no space before a trigger that matches anywhere", () => {
+    const { editor, api, state } = setup([
+      { char: "@", boundary: "anywhere", items: people },
+    ])
+    editor.type("Ask about pricing")
+    void api.open({ trigger: "@" })
+    expect(editor.text).toBe("Ask about pricing@")
+    expect(state().open).toBe(true)
+  })
+
+  test("open() types nothing where the trigger can't match", () => {
+    const { editor, api, state } = setup([
+      { char: "/", boundary: "start", items: people },
+    ])
+    editor.type("Ask about pricing")
+    void api.open({ trigger: "/" })
+    expect(editor.text).toBe("Ask about pricing")
+    expect(state().open).toBe(false)
+  })
+
+  test("open() over a match for the trigger types nothing and opens it", () => {
+    const { editor, api, state } = setup([{ char: "@", items: people }])
+    editor.type("hi @al")
+    api.close()
+    void api.open({ trigger: "@" })
+    expect(editor.text).toBe("hi @al")
+    expect(state().open).toBe(true)
   })
 })
 

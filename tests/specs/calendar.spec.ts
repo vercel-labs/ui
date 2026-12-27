@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url"
 import type { Page } from "@playwright/test"
 import { expect, test } from "../fixtures"
 import { calendarAction, calendarFixture as f } from "../fixtures/calendar"
@@ -490,5 +491,81 @@ test.describe("month and year selects", () => {
     await expect(
       month(page).getByRole("option", { selected: true })
     ).toHaveText("Oktober")
+  })
+})
+
+test.describe("web.css", () => {
+  const webCss = fileURLToPath(
+    new URL("../../packages/core/src/web.css", import.meta.url)
+  )
+
+  for (const [name, previous, next] of [
+    [
+      "buttons",
+      `<button data-slot="calendar-previous"></button>`,
+      `<button data-slot="calendar-next"></button>`,
+    ],
+    [
+      "web component parts",
+      `<ui-calendar-previous style="display: contents"><button data-slot="calendar-previous"></button></ui-calendar-previous>`,
+      `<ui-calendar-next style="display: contents"><button data-slot="calendar-next"></button></ui-calendar-next>`,
+    ],
+  ]) {
+    test(`a header wrapped around Previous, the heading and Next keeps them in one row, with ${name}`, async ({
+      page,
+      framework,
+    }) => {
+      test.skip(
+        framework !== "web",
+        "Plain markup, the same in every framework."
+      )
+      await page.setContent(`<!doctype html>
+        <div data-slot="calendar">
+          <div>
+            ${previous}
+            <h2 data-slot="calendar-heading">October 2026</h2>
+            ${next}
+          </div>
+          <table data-slot="calendar-grid"></table>
+        </div>
+      `)
+      await page.addStyleTag({ path: webCss })
+      const middles = await page.evaluate(() =>
+        ["calendar-previous", "calendar-heading", "calendar-next"].map(
+          (slot) => {
+            const box = document
+              .querySelector(`[data-slot="${slot}"]`)!
+              .getBoundingClientRect()
+            return box.top + box.height / 2
+          }
+        )
+      )
+      expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(2)
+    })
+  }
+
+  test("a day the calendar doesn't show keeps its column in a week that isn't a table row", async ({
+    page,
+    framework,
+  }) => {
+    test.skip(framework !== "web", "Plain markup, the same in every framework.")
+    const weekdays = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
+    await page.setContent(`<!doctype html>
+      <div data-slot="calendar-grid">
+        <div data-slot="calendar-weekdays">
+          ${weekdays.map((name) => `<span data-slot="calendar-weekday">${name}</span>`).join("")}
+        </div>
+        <div data-slot="calendar-week">
+          ${'<span role="gridcell"></span>'.repeat(4)}
+          <button data-slot="calendar-day">1</button>
+        </div>
+      </div>
+    `)
+    await page.addStyleTag({ path: webCss })
+    const left = (selector: string) =>
+      page.locator(selector).evaluate((el) => el.getBoundingClientRect().left)
+    expect(await left('[data-slot="calendar-day"]')).toBe(
+      await left('[data-slot="calendar-weekday"]:nth-child(5)')
+    )
   })
 })

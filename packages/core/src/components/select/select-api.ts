@@ -196,10 +196,12 @@ function selectApiBody(
         hide({ reason, event, focus })
       },
       onOpenChange(open) {
+        // Measured again on each open, and kept while the list animates out,
+        // so it doesn't jump to put a newly chosen item over the trigger.
         if (open) {
+          alignOffset = undefined
           return
         }
-        alignOffset = undefined
         listbox.resetTyping()
         store.set({ highlighted: null })
       },
@@ -352,7 +354,7 @@ function selectApiBody(
     }
     listbox.remember(key, entry.label, entry.value)
     if (state.multiple) {
-      setValue(selection.toggled(key, entry.value), {
+      setValue(selection.toggled(key, entry.value, change.latest("value")), {
         reason: "item-press",
         event,
       })
@@ -380,6 +382,7 @@ function selectApiBody(
     prepare,
     searchElement,
     popupKeyDown: (event) => popup.keydown(event),
+    latestOpen: control.latest,
   })
 
   // The anchor that puts the selected item over the trigger, or null when it doesn't fit.
@@ -453,6 +456,7 @@ function selectApiBody(
     // Internal. Used by slots and adapters.
     internal: {
       ...listControl.internal,
+      latestValue: () => change.latest("value"),
       context,
       focusTrigger,
       hooks,

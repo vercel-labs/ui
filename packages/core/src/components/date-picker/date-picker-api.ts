@@ -21,14 +21,14 @@ import {
   type ISOMonth,
 } from "../calendar/calendar-model"
 import type { CalendarOptions } from "../calendar/calendar"
-import { formatDate } from "../../foundation/date/format"
+import { formatDate, todayDate } from "../../foundation/date/format"
 import { parseDate } from "../../foundation/date/parse"
 import {
   clampDate,
   isISODate,
   type ISODate,
 } from "../../foundation/date/plain-date"
-import { formInternals } from "../../foundation/forms/form"
+import { dispatchChange, formInternals } from "../../foundation/forms/form"
 import { initialApple } from "../../foundation/platform/platform"
 import { deriveOpen } from "../../foundation/popups/popup"
 import {
@@ -176,6 +176,16 @@ function datePickerApiBody(
         control.hide({ reason: "item-press", event })
       }
     },
+    // A typed date's own input already fired its events.
+    changed(reason) {
+      if (
+        reason === "item-press" ||
+        reason === "preset-press" ||
+        reason === "clear-press"
+      ) {
+        dispatchChange(formElement())
+      }
+    },
   })
   const { setValue, setMonth, reveal } = calendar.internal
 
@@ -203,8 +213,14 @@ function datePickerApiBody(
       if (opened && date) {
         reveal(clampDate(date, state.min, state.max), "imperative")
       } else if (opened) {
+        const options = context.options() as CalendarOptions
         const startMonth =
-          firstMonth ?? initialMonth(context.options() as CalendarOptions, null)
+          firstMonth ??
+          initialMonth(
+            options,
+            null,
+            state.today ?? todayDate(options.timeZone)
+          )
         if (startMonth !== state.month) {
           setMonth(startMonth, "imperative")
         }
@@ -214,11 +230,23 @@ function datePickerApiBody(
       return
     }
     last = state.value
+    // Drafts end with the value they were typed over, so they never come back with it.
+    if (state.draftFor && state.draftFor !== valueKey(state.value)) {
+      store.set({ draftFor: "" })
+    }
     if (awaited) {
       awaited = false
       showValue()
     }
   })
+
+  // The element that takes part in the form: the custom element, or a hidden input.
+  function formElement() {
+    const root = element("root")
+    return formInternals(root)
+      ? root
+      : (element("hidden-input", "start") ?? element("hidden-input", "end"))
+  }
 
   // The trigger, or without one, the input that holds the start.
   const triggerElement = () =>
@@ -479,7 +507,10 @@ function datePickerApiBody(
       initialFocus() {
         const state = store.get()
         const content = popup.element()!
-        return element("day", state.focused ?? preferredDate(state)) ?? content
+        return (
+          element("day", state.focused ?? preferredDate(state) ?? undefined) ??
+          content
+        )
       },
       inputKeydown(event: KeyboardEvent, index: number) {
         if (event.key === "Enter") {

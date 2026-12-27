@@ -358,7 +358,7 @@ const menuSlots = (slot: SlotFactory<MenuState, MenuApi>) => ({
         checkName(el, "The trigger", { component: "menu", id })
       }
       // A key press that wakes the menu opens it as the keyboard does, which this tells from the start.
-      trackInput()
+      trackInput(el)
       const state = store.get()
       if (state.nested) {
         return
@@ -550,7 +550,7 @@ const menuSlots = (slot: SlotFactory<MenuState, MenuApi>) => ({
         api.menubar()?.internal.enterMenu()
       },
       pointerleave(event, { api, store, el }) {
-        if (event.pointerType === "touch") {
+        if (event.pointerType === "touch" || api.internal.stationary(event)) {
           return
         }
         const target = event.relatedTarget as Node | null

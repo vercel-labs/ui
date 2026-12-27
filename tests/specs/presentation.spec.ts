@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url"
 import type { Browser, BrowserContext, Locator, Page } from "@playwright/test"
 import { expect, menuNamed, test, waitForStill } from "../fixtures"
 import { hasFixture } from "../fixture-files"
@@ -990,5 +991,81 @@ test.describe("a select sheet in a dialog rendered into a container", () => {
     await expect(list).toBeHidden()
     await expect(dialog).toBeVisible()
     await context.close()
+  })
+})
+
+test.describe("web.css", () => {
+  const webCss = fileURLToPath(
+    new URL("../../packages/core/src/web.css", import.meta.url)
+  )
+
+  test("a popup inside a styled table header keeps its own text styles", async ({
+    page,
+    framework,
+  }) => {
+    test.skip(framework !== "web", "Plain markup, the same in every framework.")
+    await page.setContent(`
+      <style>
+        th {
+          font-weight: 700;
+          letter-spacing: 0.08em;
+          text-align: right;
+          text-transform: uppercase;
+          white-space: nowrap;
+        }
+      </style>
+      <table><tr><th>
+        Status
+        <div data-slot="popover-content" id="popover">
+          <p>This explanation is long enough that it should wrap inside the popover.</p>
+        </div>
+        <div data-slot="menu-content" id="menu">
+          <div data-slot="menu-item">Sort ascending</div>
+        </div>
+      </th></tr></table>
+    `)
+    await page.addStyleTag({ path: webCss })
+    for (const selector of ["#popover p", "#menu [data-slot=menu-item]"]) {
+      const text = page.locator(selector)
+      await expect(text).toHaveCSS("font-weight", "400")
+      await expect(text).toHaveCSS("letter-spacing", "normal")
+      await expect(text).toHaveCSS("text-align", "start")
+      await expect(text).toHaveCSS("text-transform", "none")
+      await expect(text).toHaveCSS("white-space", "normal")
+    }
+    const popover = page.locator("#popover")
+    expect(
+      await popover.evaluate((el) => el.scrollWidth <= el.clientWidth)
+    ).toBe(true)
+  })
+
+  test("a sheet's background reaches past its bottom edge, so a drag past its largest snap point shows no gap", async ({
+    page,
+    framework,
+  }) => {
+    test.skip(framework !== "web", "Plain markup, the same in every framework.")
+    await page.setContent(`
+      <div data-slot="popover-content" data-presentation="sheet" id="sheet">Sheet</div>
+      <div data-slot="menu-content" data-presentation="sheet" data-nested id="nested">Submenu</div>
+      <div data-slot="popover-content" data-presentation="popover" id="popover">Popover</div>
+    `)
+    await page.addStyleTag({ path: webCss })
+    const sheet = page.locator("#sheet")
+    await expect(sheet).toHaveCSS("border-bottom-width", "0px")
+    const shadow = await sheet.evaluate((el) => getComputedStyle(el).boxShadow)
+    for (const offset of [24, 48, 72, 96]) {
+      expect(shadow).toContain(`0px ${offset}px 0px 0px`)
+    }
+    for (const id of ["nested", "popover"]) {
+      await expect(page.locator(`#${id}`)).toHaveCSS(
+        "border-bottom-width",
+        "1px"
+      )
+      expect(
+        await page
+          .locator(`#${id}`)
+          .evaluate((el) => getComputedStyle(el).boxShadow)
+      ).not.toContain("96px")
+    }
   })
 })

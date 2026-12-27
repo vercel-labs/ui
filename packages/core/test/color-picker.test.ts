@@ -59,12 +59,13 @@ describe("color picker", () => {
     expect(onValueChange.mock.lastCall![0]).toBe("#bf6000")
   })
 
-  test("a controlled value the parent keeps holds the thumbs and the color, as a slider does", () => {
+  test("a controlled value the parent keeps holds the thumbs and the color, as a slider does", async () => {
     const onValueChange = vi.fn()
     const picker = make({ value: "#ff0000", onValueChange })
     const hue = () =>
       attrs(picker.part("slider-thumb", { channel: "hue" }))["aria-valuenow"]
     picker.api.internal.sliderKeydown(key("PageUp"), "hue")
+    await Promise.resolve()
     picker.api.internal.sliderKeydown(key("PageUp"), "hue")
     expect(onValueChange.mock.calls.map(([value]) => value)).toEqual([
       "#ff9900",
@@ -76,6 +77,25 @@ describe("color picker", () => {
     )
     picker.setOptions({ id: "c", value: "#ff9900", onValueChange })
     expect(hue()).toBe("36")
+  })
+
+  test("a canceled change leaves the next one on the color the last change asked for", () => {
+    const onValueChange = vi.fn(
+      (_value: string, details: { cancel: () => void }) => {
+        if (onValueChange.mock.calls.length === 2) {
+          details.cancel()
+        }
+      }
+    )
+    const picker = make({ value: "#ff0000", onValueChange })
+    picker.api.internal.sliderKeydown(key("PageUp"), "hue")
+    picker.api.internal.sliderKeydown(key("PageUp"), "hue")
+    picker.api.internal.sliderKeydown(key("PageUp"), "hue")
+    expect(onValueChange.mock.calls.map(([value]) => value)).toEqual([
+      "#ff9900",
+      "#ccff00",
+      "#ccff00",
+    ])
   })
 
   test("a controlled value previewed before it arrives keeps the hue the parts moved to", () => {
@@ -160,6 +180,32 @@ describe("color picker", () => {
       "--color-slider-background:linear-gradient(to right, hsl(0 100% 50%)"
     )
     expect(style("alpha")).toContain("hsl(0 100% 50% / 0), hsl(0 100% 50%))")
+  })
+
+  test("a hue slider also draws every hue at full saturation, whatever the color", () => {
+    const spectrum = (options: ColorPickerOptions, channel = "hue") =>
+      attrs(
+        make(options).part("slider", { channel: channel as "hue" })
+      ).style?.match(/--color-slider-spectrum:([^;]+)/)?.[1]
+    const gray = spectrum({ defaultValue: "#808080" })
+    expect(gray).toBe(spectrum({ defaultValue: "#ff0000" }))
+    expect(gray).toMatch(
+      /^linear-gradient\(to right, hsl\(0 100% 50%\), hsl\(30 100% 50%\)/
+    )
+    expect(spectrum({ space: "hsl", defaultValue: "#000000" })).toMatch(
+      /^linear-gradient\(to right, hsl\(0 100% 50%\), hsl\(30 100% 50%\)/
+    )
+    const oklch = spectrum({ space: "oklch", defaultValue: "oklch(0.2 0 0)" })
+    expect(oklch).toMatch(/^linear-gradient\(to right, oklch\(/)
+    const stops = oklch!
+      .match(/oklch\([^)]+\)/g)!
+      .map((stop) => parseColor(stop)!)
+    expect(stops.every((stop) => isInGamut(stop))).toBe(true)
+    expect(stops.map((stop) => Math.round(stop.coords[2]!) % 360)).toEqual(
+      Array.from({ length: 13 }, (_, at) => (at * 30) % 360)
+    )
+    expect(spectrum({}, "alpha")).toBeUndefined()
+    expect(spectrum({ space: "srgb" }, "blue")).toBeUndefined()
   })
 
   test("in OKLCH, the value stays inside the gamut and the color moves there once a key commits", () => {

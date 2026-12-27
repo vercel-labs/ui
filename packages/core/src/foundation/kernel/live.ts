@@ -8,7 +8,13 @@ import {
   references,
   subscribe,
 } from "./part"
+import { outranksPartType } from "./button-type"
 import type { Attrs, Part } from "./primitive-types"
+
+// A copied element carries references to ids its original's parts made,
+// which aren't the author's.
+const madeReference = (name: string, value: string) =>
+  (name === "aria-labelledby" || name === "for") && madeLabel(value)
 
 /**
  * Attributes from live state, written straight to the bound element on every
@@ -267,8 +273,11 @@ function writeFirst(el: HTMLElement, attrs: Attrs, channel: string) {
       current !== null &&
       current !== value &&
       authorOwned.has(name) &&
-      !(name === "aria-labelledby" && madeLabel(current))
+      !madeReference(name, current)
     ) {
+      continue
+    }
+    if (name === "type" && outranksPartType(current, value)) {
       continue
     }
     written.set(name, value)
@@ -359,7 +368,7 @@ function writeAgain(
       if (
         current === null ||
         current === written.get(name) ||
-        (name === "aria-labelledby" && madeLabel(current))
+        madeReference(name, current)
       ) {
         return
       }
@@ -380,6 +389,17 @@ function writeAgain(
     }
     for (const name of authors) {
       written.delete(name)
+    }
+  }
+  // Unlike a name, a `submit` another part wrote, like a button's, outranks it too.
+  // The write below reuses this read, so a trigger's change reads its type once.
+  const type = written.get("type")
+  if (type !== undefined) {
+    const current = el.getAttribute("type")
+    ;(read ??= new Map()).set("type", current)
+    if (current !== previous?.get("type") && outranksPartType(current, type)) {
+      written.delete("type")
+      ;(authors ??= new Set()).add("type")
     }
   }
   // A reference outranks `aria-label`, so one to ids ui-sdk made gives way to the author's.
