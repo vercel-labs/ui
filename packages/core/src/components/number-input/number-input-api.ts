@@ -419,16 +419,18 @@ function numberInputApiBody(
         commit(event, options().value === undefined ? undefined : asked)
       },
       focusin(el: HTMLInputElement) {
-        const grouped = el.value
-        const start = el.selectionStart ?? grouped.length
-        const end = el.selectionEnd ?? start
-        store.set({ focused: true })
-        if (el.value !== grouped) {
-          el.setSelectionRange(
-            ungroupedPosition(grouped, el.value, start),
-            ungroupedPosition(grouped, el.value, end)
-          )
-        }
+        // After focus settles, since a selection made as focus lands, like
+        // select() before focus(), is dropped by any change to the text.
+        queueMicrotask(() => {
+          if (store.get().focused || !el.matches(":focus")) {
+            return
+          }
+          if (!edited && el.value === store.get().text) {
+            const state = { ...store.get(), focused: true }
+            removeGroups(el, display(state.value, state))
+          }
+          store.set({ focused: true })
+        })
       },
       focusout(event: FocusEvent) {
         api.internal.commitText(event)
@@ -702,14 +704,23 @@ const numberInputApi: (
   ...args: Parameters<typeof numberInputApiBody>
 ) => NumberInputApi = numberInputApiBody
 
-function ungroupedPosition(grouped: string, ungrouped: string, caret: number) {
-  let position = 0
-  for (let index = 0; index < caret; index++) {
-    if (grouped[index] === ungrouped[position]) {
-      position++
+// In place, so the selection and caret stay on the same digits.
+function removeGroups(input: HTMLInputElement, ungrouped: string) {
+  const grouped = input.value
+  const kept: number[] = []
+  for (let index = 0; index < grouped.length; index++) {
+    if (grouped[index] === ungrouped[kept.length]) {
+      kept.push(index)
     }
   }
-  return position
+  if (kept.length !== ungrouped.length) {
+    return
+  }
+  for (let index = grouped.length - 1; index >= 0; index--) {
+    if (!kept.includes(index)) {
+      input.setRangeText("", index, index + 1, "preserve")
+    }
+  }
 }
 
 function wrap(position: number, size: number) {
