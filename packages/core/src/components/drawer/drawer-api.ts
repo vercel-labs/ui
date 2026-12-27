@@ -6,7 +6,10 @@ import { dialogApi, type DialogState } from "../dialog/dialog-api"
 import type { DialogSharedOptions } from "../dialog/dialog"
 import type { Sheet, SheetOutlet } from "../../foundation/popups/sheet"
 import { parentSheet, sheetLayers } from "../../foundation/popups/sheet-layers"
-import type { PhysicalSide } from "../../foundation/platform/sides"
+import {
+  physicalSide,
+  type PhysicalSide,
+} from "../../foundation/platform/sides"
 import type {
   DrawerOptions,
   DrawerOutletProps,
@@ -240,6 +243,12 @@ function drawerApiBody(
       }
     }
   )
+  // Left to right until the sheet lays the drawer out, as on the server.
+  let rtl = false
+  deriveFromOptions(context, ["side"], (_, state, arriving: DrawerOptions) => {
+    const side = physicalSide(arriving.side ?? "bottom", rtl)
+    return side === state.side ? undefined : { side }
+  })
   // The modal setting in effect: none while the page behind is usable.
   deriveState(context, ["modal"], ({ interactive, modalSetting }) => ({
     modal: interactive ? false : modalSetting,
@@ -321,6 +330,7 @@ function drawerApiBody(
     /** The geometry changed: the resolved side and snap points. */
     layout(side: PhysicalSide, snapPoints: readonly ResolvedSnapPoint[]) {
       resolved = snapPoints
+      rtl = side !== physicalSide(options().side ?? "bottom")
       store.set({
         side,
         snapCount: snapPoints.length,
