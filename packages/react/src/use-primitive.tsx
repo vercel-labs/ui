@@ -1182,6 +1182,13 @@ type PartState<P extends Primitive, S extends SlotName<P>> =
 
 const baseScopes = new WeakMap<PrimitiveHandle<Primitive>, Scope>()
 
+// The scope a part that shares its props gave the parts inside, kept while its
+// props stay the same, so they don't render again for its own state.
+const sharedScopes = new WeakMap<
+  Part,
+  { inside: Scope; props: Record<string, unknown>; scope: Scope }
+>()
+
 function baseScopeOf(handle: PrimitiveHandle<Primitive>) {
   const owner = (stables.get(handle) ?? handle) as typeof handle
   let scope = baseScopes.get(owner)
@@ -1260,19 +1267,10 @@ function usePart<
   const render = props.render
   // An instance a part renders with its handle, like a root's, reaches the parts inside it.
   const inside = scope?.handle === owner ? scope : baseScopeOf(owner)
-  // The parts inside a keyed item take its key as its value, as every adapter's do.
-  const provided: Scope = provides.has(slot)
-    ? {
-        handle: inside.handle,
-        around: {
-          ...inside.around,
-          [slot]: keyed.has(slot)
-            ? { ...slotProps, value: (slotProps as { id?: string }).id }
-            : slotProps,
-        },
-        shown: { ...inside.shown, [slot]: slotProps as object },
-      }
-    : inside
+  const providesProps = provides.has(slot)
+  const shown = providesProps
+    ? { ...inside.shown, [slot]: slotProps as object }
+    : inside.shown
   const needsState =
     typeof render === "function" ||
     typeof props.className === "function" ||
@@ -1282,11 +1280,32 @@ function usePart<
     owner,
     slot as never,
     slotProps as never,
-    provided.shown,
+    shown,
     needsState,
     render as RenderProp<any> | undefined,
     (props as { id?: string }).id
   )
+  let provided = inside
+  if (providesProps) {
+    const last = sharedScopes.get(part)
+    const sharedProps = slotProps as Record<string, unknown>
+    if (last?.inside === inside && sameAttrs(last.props, sharedProps)) {
+      provided = last.scope
+    } else {
+      // The parts inside a keyed item take its key as its value, as every adapter's do.
+      provided = {
+        handle: inside.handle,
+        around: {
+          ...inside.around,
+          [slot]: keyed.has(slot)
+            ? { ...sharedProps, value: sharedProps.id }
+            : sharedProps,
+        },
+        shown,
+      }
+      sharedScopes.set(part, { inside, props: sharedProps, scope: provided })
+    }
+  }
   // Removed with its component, a part lets go in this commit, not a microtask later.
   React.useLayoutEffect(
     () => () => {

@@ -69,6 +69,10 @@ const parts = createParts(menuPrimitive, {
 })
 // Radio items take their group's name, and read its value as it renders.
 sharesProps(menuPrimitive, "radio-group")
+// Indicators read their item's props as it renders: a hydration that yields
+// drops the item's part before it commits.
+sharesProps(menuPrimitive, "checkbox-item")
+sharesProps(menuPrimitive, "radio-item")
 
 // Where root popups render. Set on <Menu> or <MenuContent>.
 const ContainerContext = React.createContext<PopupContainer>(undefined)
