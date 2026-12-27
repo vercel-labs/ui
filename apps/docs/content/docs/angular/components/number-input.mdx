@@ -34,6 +34,8 @@ uiNumberInput
 
 Typing updates the value when the text is valid and within bounds. Enter or blur commits it: the text is parsed, clamped, snapped to the step, and formatted. An empty input has the value `null`.
 
+While the input has focus, its text shows no group separators, so `1,234` reads `1234` and a digit can be typed or deleted anywhere. A separator where the locale doesn't group digits, like the comma in `12,5` in English, isn't a number, so that text goes back to the value when committed.
+
 ## Usage
 
 Import the parts and put them together:

@@ -12,11 +12,14 @@ const halfWidth = (char: string) =>
 // Bidirectional marks and other invisible format characters some locales add.
 const formatCharacters = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g
 const spaces = /[\s\u00A0\u202F]/g
+const spaceRuns = /(\d?)[\s\u00A0\u202F]+(?=(\d?))/g
 const apostrophes = /['\u2019]/g
 
 type Symbols = {
   group: string
   decimal: string
+  // Digits in the last group and in each one before it, 3 and 2 in en-IN.
+  groupSizes: { primary: number; secondary: number }
   // Currency, percent and unit text, and literals, which carry no number.
   strip: string[]
   // The locale's own digits, mapped to 0-9.
@@ -64,7 +67,7 @@ function symbolsOf(
   const separators = numberFormatter(locale, {
     numberingSystem: numbering,
     minimumFractionDigits: 1,
-  }).formatToParts(12345.6)
+  }).formatToParts(1234567890.5)
   const separator = (type: "group" | "decimal") =>
     find(type) ?? separators.find((part) => part.type === type)?.value
   const strip = parts
@@ -83,9 +86,20 @@ function symbolsOf(
   for (let digit = 0; digit < 10; digit++) {
     digits.set(digitFormatter.format(digit), String(digit))
   }
+  // Group sizes can change with the style, like percents in bn.
+  const [secondary, primary] = (
+    [formatter.formatToParts(1234567890), separators]
+      .map((sample) =>
+        sample
+          .filter((part) => part.type === "integer")
+          .map((part) => part.value.length)
+      )
+      .find((sizes) => sizes.length > 2) ?? [3, 3]
+  ).slice(-2)
   const symbols: Symbols = {
     group: separator("group") ?? ",",
     decimal: separator("decimal") ?? ".",
+    groupSizes: { primary, secondary },
     // Longest first, so "US$" goes before "$".
     strip: [...new Set(strip)].sort((a, b) => b.length - a.length),
     digits,
@@ -113,8 +127,32 @@ function wordValue(text: string, symbols: Symbols) {
 // Accounting formats wrap negatives in parentheses, like ($1,234.56).
 const parenthesized = /^\s*\(.*\)\s*$/
 
+// While typing, the last group can still be short, like "1,00" before "1,000".
+function isGroupedAsLocale(
+  integer: string,
+  symbols: Symbols,
+  isLastGroupOpen: boolean
+) {
+  const groups = integer.split(symbols.group)
+  if (groups.length === 1) {
+    return true
+  }
+  const { primary, secondary } = symbols.groupSizes
+  const first = groups[0]
+  const leadingDigits = first.length - first.search(/\d*$/)
+  const lastDigits = groups[groups.length - 1].search(/\D|$/)
+  return (
+    leadingDigits >= 1 &&
+    leadingDigits <= secondary &&
+    groups
+      .slice(1, -1)
+      .every((group) => group.length === secondary && /^\d+$/.test(group)) &&
+    (isLastGroupOpen ? lastDigits <= primary : lastDigits === primary)
+  )
+}
+
 // Text reduced to ASCII digits, one "-", and "." as the decimal separator.
-function normalize(text: string, symbols: Symbols) {
+function normalize(text: string, symbols: Symbols, isTyping: boolean) {
   let result = text
     .replace(formatCharacters, "")
     .replace(minusSigns, "-")
@@ -127,22 +165,26 @@ function normalize(text: string, symbols: Symbols) {
   for (const symbol of symbols.strip) {
     result = result.split(symbol).join("")
   }
-  const groupIsSpace = symbols.group.trim() === ""
-  const decimalAt = result.indexOf(symbols.decimal)
-  if (
-    !groupIsSpace &&
-    decimalAt !== -1 &&
-    result.includes(symbols.group, decimalAt + 1)
-  ) {
-    return "?"
-  }
-  result = groupIsSpace
-    ? result.replace(spaces, "")
-    : result.split(symbols.group).join("").replace(spaces, "")
+  // Only a space between digits can group; others sit around currency signs.
+  result =
+    symbols.group.trim() === ""
+      ? result.replace(spaceRuns, (_, digit: string, next: string) =>
+          digit && next ? digit + symbols.group : digit
+        )
+      : result.replace(spaces, "")
   // Swiss numbers group with an apostrophe, typed either straight or curly.
   if (symbols.group === "'" || symbols.group === "\u2019") {
-    result = result.replace(apostrophes, "")
+    result = result.replace(apostrophes, symbols.group)
   }
+  const decimalAt = result.indexOf(symbols.decimal)
+  if (decimalAt !== -1 && result.includes(symbols.group, decimalAt + 1)) {
+    return "?"
+  }
+  const integer = decimalAt === -1 ? result : result.slice(0, decimalAt)
+  if (!isGroupedAsLocale(integer, symbols, isTyping && decimalAt === -1)) {
+    return "?"
+  }
+  result = result.split(symbols.group).join("")
   if (symbols.decimal !== ".") {
     // "." can only be a decimal point when the locale doesn't use it to group.
     if (symbols.group === ".") {
@@ -177,7 +219,7 @@ function parseNumber(
   if (word !== undefined) {
     return word / symbols.divisor
   }
-  const normalized = normalize(text, symbols)
+  const normalized = normalize(text, symbols, false)
   if (!complete.test(normalized)) {
     return null
   }
@@ -203,7 +245,7 @@ function isPartialNumber(
   if (word !== undefined) {
     return allowNegative || word >= 0
   }
-  const normalized = normalize(text, symbols)
+  const normalized = normalize(text, symbols, true)
   if (!partial.test(normalized)) {
     return false
   }

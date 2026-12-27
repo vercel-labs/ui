@@ -161,6 +161,42 @@ describe("parsing", () => {
     expect(parseNumber("1 234,5", "fr-FR")).toBe(1234.5)
   })
 
+  test("reads a group separator only where the locale writes one", () => {
+    expect(parseNumber("1,234", "en")).toBe(1234)
+    expect(parseNumber("1234", "en")).toBe(1234)
+    expect(parseNumber("1,000.5", "en")).toBe(1000.5)
+    expect(parseNumber("12,345,678", "en")).toBe(12345678)
+    expect(parseNumber("1.234,5", "de")).toBe(1234.5)
+    expect(parseNumber("12,5", "en")).toBe(null)
+    expect(parseNumber("1,00", "en")).toBe(null)
+    expect(parseNumber("1,2,3", "en")).toBe(null)
+    expect(parseNumber("1,0000", "en")).toBe(null)
+    expect(parseNumber("12.5", "de")).toBe(null)
+    expect(parseNumber("12 5", "fr")).toBe(null)
+    expect(parseNumber("1 234 567", "fr")).toBe(1234567)
+  })
+
+  test("reads the locale's group sizes", () => {
+    expect(parseNumber("1,00,000", "en-IN")).toBe(100000)
+    expect(parseNumber("100,000", "en-IN")).toBe(null)
+    const percent = { style: "percent" } as const
+    expect(parseNumber(formatNumber(1234, "bn", percent), "bn", percent)).toBe(
+      1234
+    )
+  })
+
+  test("reads a group separator the locale only writes in longer numbers", () => {
+    expect(parseNumber("1.000", "es")).toBe(1000)
+    expect(parseNumber("1.000", "de")).toBe(1000)
+  })
+
+  test("accepts a short last group while typing, until it can't grow", () => {
+    expect(isPartialNumber("12,5", "en")).toBe(true)
+    expect(isPartialNumber("1,00", "en")).toBe(true)
+    expect(isPartialNumber("1,2,3", "en")).toBe(false)
+    expect(isPartialNumber("1,2.5", "en")).toBe(false)
+  })
+
   test("reads the locale's separators", () => {
     expect(parseNumber("1.234,5", "de-DE")).toBe(1234.5)
     expect(parseNumber("1 234,5", "fr-FR")).toBe(1234.5)

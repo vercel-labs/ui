@@ -60,7 +60,16 @@ test.describe("keyboard", () => {
     await page.keyboard.press("ArrowUp")
     await page.keyboard.press("ArrowUp")
     await page.keyboard.press("ArrowUp")
-    await expect(amount(page)).toHaveValue("$1,234.53")
+    await expect(amount(page)).toHaveValue("$1234.53")
+  })
+
+  test("the focused field shows its value without group separators", async ({
+    page,
+  }) => {
+    await amount(page).focus()
+    await expect(amount(page)).toHaveValue("$1234.50")
+    await quantity(page).focus()
+    await expect(amount(page)).toHaveValue("$1,234.50")
   })
 
   test("the buttons aren't in the tab order", async ({ page, tab }) => {
@@ -133,6 +142,14 @@ test.describe("typing", () => {
   }) => {
     await open("number-input", { negative: "" })
     await amount(page).fill("-")
+    await quantity(page).focus()
+    await expect(amount(page)).toHaveValue("$1,234.50")
+  })
+
+  test("a comma where English doesn't group goes back to the value", async ({
+    page,
+  }) => {
+    await amount(page).fill("12,5")
     await quantity(page).focus()
     await expect(amount(page)).toHaveValue("$1,234.50")
   })
