@@ -93,8 +93,10 @@ type Press = {
  * While pressed, `el` has `data-holding`, and `data-held` once held, and
  * `--hold-delay` is `delay`, so CSS can fill a hold-to-confirm button over it.
  * It turns off iOS's long-press callout on `el`, and the context menu a
- * long press opens while a finger or pen presses. Returns a cleanup that
- * stops a press under way without calling `onEnd`.
+ * long press opens while a finger or pen presses. The release is heard
+ * before it reaches `el`, so a handler in the page that stops it can't leave
+ * the press running. Returns a cleanup that stops a press under way without
+ * calling `onEnd`.
  *
  * ```ts
  * bindHold(button, {
@@ -251,8 +253,13 @@ function bindHold(el: HTMLElement, options: BindHoldOptions = {}) {
           end(move, true)
         }
       }),
-      on(doc, "pointerup", (up) => ours(up) && end(up, false)),
-      on(doc, "pointercancel", (cancel) => ours(cancel) && end(cancel, true)),
+      // Heard in capture, before a handler in the page can stop the release.
+      on(doc, "pointerup", (up) => ours(up) && end(up, false), {
+        capture: true,
+      }),
+      on(doc, "pointercancel", (cancel) => ours(cancel) && end(cancel, true), {
+        capture: true,
+      }),
       on(
         doc,
         "contextmenu",

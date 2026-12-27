@@ -290,6 +290,22 @@ describe("bindHold", () => {
     expect(onHold).not.toHaveBeenCalled()
   })
 
+  test.each(["pointerup", "pointercancel"])(
+    "a %s that a handler in the page stops still ends the press",
+    (type) => {
+      const { el, onHold, onEnd } = setup({ delay: 300, repeat: 50 })
+      el.addEventListener(type, (event) => event.stopPropagation())
+      el.dispatchEvent(pointer("pointerdown"))
+      vi.advanceTimersByTime(400)
+      el.dispatchEvent(pointer(type))
+      const holds = onHold.mock.calls.length
+      vi.advanceTimersByTime(1000)
+      expect(onHold).toHaveBeenCalledTimes(holds)
+      expect(onEnd).toHaveBeenCalledTimes(1)
+      expect(el.hasAttribute("data-holding")).toBe(false)
+    }
+  )
+
   test("a mouse released outside the window ends the press", () => {
     const { el, onEnd } = setup()
     el.dispatchEvent(pointer("pointerdown", { pointerType: "mouse" }))
