@@ -139,7 +139,10 @@ function isGroupedAsLocale(
   }
   const { primary, secondary } = symbols.groupSizes
   const first = groups[0]
-  const leadingDigits = first.length - first.search(/\d*$/)
+  let leadingDigits = 0
+  while (/\d/.test(first.charAt(first.length - 1 - leadingDigits))) {
+    leadingDigits++
+  }
   const lastDigits = groups[groups.length - 1].search(/\D|$/)
   return (
     leadingDigits >= 1 &&
