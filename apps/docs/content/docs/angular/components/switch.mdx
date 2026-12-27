@@ -128,7 +128,7 @@ The example ignores presses while a save is running, and shows a spinner in the 
 
 ## Custom Rendering
 
-The switch and thumb go on elements you write. Read their state from a template reference: with `#darkMode="uiSwitch"`, `darkMode.state().checked` says whether it's on. See [Parts and Composition](../parts-and-composition) for more.
+The switch and thumb go on elements you write. Read their state from a template reference: with `#darkMode="uiSwitch"`, `darkMode.state().checked` says whether it's on. Put `uiSwitch` on a button, or another element that isn't an `<input>`, since the switch renders its own hidden native checkbox for forms. See [Parts and Composition](../parts-and-composition) for more.
 
 <ComponentExample
   name="switch/render"

@@ -1,6 +1,7 @@
 // Renders only the rows a scroller shows, measuring each as it renders and
 // estimating the rest. Framework-free: an adapter renders `items()`. With
 // `findable`, rows it doesn't render stay findable through hidden stand-ins.
+import { isRTL } from "../platform/env"
 import type { FindableHost, FindableRows, FindableSlot } from "./findable-rows"
 
 let loading: Promise<typeof import("./findable-rows")> | undefined
@@ -17,6 +18,7 @@ type VirtualItem = {
   key: string
   start: number
   size: number
+  lane?: number
   found?: true
 }
 
@@ -47,6 +49,12 @@ type VirtualizerOptions = {
   overscan?: number
   /** Whether the list scrolls sideways. @defaultValue false */
   horizontal?: boolean
+  /**
+   * How many columns the rows fill side by side, or rows when horizontal.
+   * Each row goes in the lane that ends first and keeps it by key, like a
+   * masonry grid. Not a finite number counts as 1. @defaultValue 1
+   */
+  lanes?: number
   /** Pixels in the scroller before the first row, like a sticky header. @defaultValue 0 */
   scrollMargin?: number
   /**
@@ -74,6 +82,13 @@ type VirtualizerOptions = {
 // the scroll ends. Capturing lets a row's own key handler start one.
 const aimEnds = ["pointerdown", "keydown", "wheel", "scrollend"] as const
 
+// The input that ends an instant `scrollToIndex`. Read on the window, before
+// any handler, so a handler that starts a jump keeps it.
+const jumpEnds = ["pointerdown", "keydown", "wheel"] as const
+
+// About half a second at 60Hz.
+const followFrames = 30
+
 /**
  * Renders a long list by rendering only what's in view. Connect it to the
  * scroller once it mounts, render `items()` absolutely positioned inside a
@@ -99,6 +114,18 @@ function createVirtualizer(options: VirtualizerOptions) {
   let viewport = 0
   // Where each row starts, rebuilt when a count or size changes.
   let starts: number[] = []
+  // With lanes: each row's lane, kept by key so a measurement never moves a
+  // row to another lane; the row before it in its lane; its size; the
+  // furthest any row up to it reaches; and the lowest start from it on.
+  let lanesOf: number[] | undefined
+  let laneByKey = new Map<string, number>()
+  let previous: number[] = []
+  let sizesAt: number[] = []
+  let reach: number[] = []
+  let lowest: number[] = []
+  // The first row a measurement moved since the lanes were last settled.
+  let unsettled = Infinity
+  let laidOutLanes = 1
   let dirty = true
   let snapshot: VirtualItem[] = []
   let total = 0
@@ -127,33 +154,117 @@ function createVirtualizer(options: VirtualizerOptions) {
   // Where a smooth `scrollToIndex` is headed. Until it gets there, rows above
   // its row keep moving the scroller, so the row stays aligned.
   let aimed: number | undefined
+  // An instant `scrollToIndex` the scroller follows as rows measure, until
+  // someone scrolls: `at` is where it left the scroller, `key` its row when the
+  // rows sort, `frames` how long it has waited for the box to grow.
+  let jump:
+    | {
+        index: number
+        key: string
+        align: Exclude<VirtualAlign, "auto">
+        at: number
+        frames: number
+      }
+    | undefined
+  let jumpFrame = 0
 
   const margin = () => options.scrollMargin ?? 0
+  // Right to left, scrollLeft runs from 0 at the start to negative.
+  const scrollLeftSign = () => (isRTL(scroller) ? -1 : 1)
   const sizeOf = (index: number) =>
     sizes.get(keyOf(index)) ?? options.estimate(index)
 
+  const lanes = () => {
+    const lanes = options.lanes ?? 1
+    return Number.isFinite(lanes) ? Math.max(1, Math.floor(lanes)) : 1
+  }
+
   function layout() {
-    if (!dirty && starts.length === options.count()) {
+    if (
+      !dirty &&
+      starts.length === options.count() &&
+      laidOutLanes === lanes()
+    ) {
+      settle()
       return
     }
     dirty = false
+    if (laidOutLanes !== lanes()) {
+      laneByKey.clear()
+    }
+    laidOutLanes = lanes()
+    unsettled = Infinity
     const count = options.count()
     starts = new Array(count)
-    let at = 0
-    for (let i = 0; i < count; i++) {
-      starts[i] = at
-      at += sizeOf(i)
+    if (laidOutLanes === 1) {
+      lanesOf = undefined
+      let at = 0
+      for (let i = 0; i < count; i++) {
+        starts[i] = at
+        at += sizeOf(i)
+      }
+      total = at
+      return
     }
-    total = at
+    lanesOf = new Array(count)
+    previous = new Array(count)
+    sizesAt = new Array(count)
+    reach = new Array(count)
+    lowest = new Array(count)
+    const ends = new Array<number>(laidOutLanes).fill(0)
+    const last = new Array<number>(laidOutLanes).fill(-1)
+    // Only the rows the list still has keep their lane.
+    const kept = new Map<string, number>()
+    let furthest = 0
+    for (let i = 0; i < count; i++) {
+      const key = keyOf(i)
+      const lane = laneByKey.get(key) ?? ends.indexOf(Math.min(...ends))
+      kept.set(key, lane)
+      starts[i] = ends[lane]
+      lanesOf[i] = lane
+      previous[i] = last[lane]
+      last[lane] = i
+      sizesAt[i] = sizeOf(i)
+      ends[lane] += sizesAt[i]
+      furthest = Math.max(furthest, ends[lane])
+      reach[i] = furthest
+    }
+    laneByKey = kept
+    total = furthest
+    lowestFrom(count - 1)
   }
 
-  // The first row whose end is past `at`, by binary search.
+  // Lays the rows from the first one a measurement moved out again, in their
+  // lanes, once for all the measurements since. Reads no keys.
+  function settle() {
+    if (!lanesOf || unsettled >= starts.length) {
+      return
+    }
+    for (let i = unsettled; i < starts.length; i++) {
+      const before = previous[i]
+      starts[i] = before === -1 ? 0 : starts[before] + sizesAt[before]
+      reach[i] = Math.max(i ? reach[i - 1] : 0, starts[i] + sizesAt[i])
+    }
+    unsettled = Infinity
+    total = reach[starts.length - 1] ?? 0
+    lowestFrom(starts.length - 1)
+  }
+
+  function lowestFrom(index: number) {
+    for (let i = index; i >= 0; i--) {
+      lowest[i] = Math.min(starts[i], lowest[i + 1] ?? Infinity)
+    }
+  }
+
+  // The first row whose end is past `at`, by binary search. With lanes, the
+  // first row that any row up to it reaches past `at`.
   function rowAt(at: number) {
     let low = 0
     let high = starts.length - 1
     while (low < high) {
       const middle = (low + high) >> 1
-      if (starts[middle] + sizeOf(middle) <= at) {
+      const end = lanesOf ? reach[middle] : starts[middle] + sizeOf(middle)
+      if (end <= at) {
         low = middle + 1
       } else {
         high = middle
@@ -171,7 +282,11 @@ function createVirtualizer(options: VirtualizerOptions) {
       const from = rowAt(Math.max(0, offset - margin()))
       let to = from
       const end = offset - margin() + viewport
-      while (to < count - 1 && starts[to] + sizeOf(to) < end) {
+      // With lanes, the rows go on while any row after starts before the end.
+      while (
+        to < count - 1 &&
+        (lanesOf ? lowest[to + 1] : starts[to] + sizeOf(to)) < end
+      ) {
         to++
       }
       if (scrolled && aimed !== undefined) {
@@ -212,6 +327,7 @@ function createVirtualizer(options: VirtualizerOptions) {
         key: keyOf(index),
         start: starts[index],
         size: sizeOf(index),
+        ...(lanesOf && { lane: lanesOf[index] }),
         ...(index === foundIndex && { found: true as const }),
       }))
     const same =
@@ -222,6 +338,7 @@ function createVirtualizer(options: VirtualizerOptions) {
           item.start === snapshot[i].start &&
           item.size === snapshot[i].size &&
           item.index === snapshot[i].index &&
+          item.lane === snapshot[i].lane &&
           item.found === snapshot[i].found
       )
     if (same) {
@@ -322,6 +439,18 @@ function createVirtualizer(options: VirtualizerOptions) {
     },
   }
 
+  // With lanes, the rendered row that starts nearest below the top of the view.
+  function topRow() {
+    const top = offset - margin()
+    let found = -1
+    for (let i = Math.max(0, windowFrom); i <= windowTo; i++) {
+      if (starts[i] >= top && (found === -1 || starts[i] < starts[found])) {
+        found = i
+      }
+    }
+    return found
+  }
+
   function record(el: HTMLElement) {
     const index = measured.get(el)
     if (index === undefined) {
@@ -335,23 +464,46 @@ function createVirtualizer(options: VirtualizerOptions) {
     }
     layout()
     // A row above the top that changes size would move what's in view, so
-    // the scroller moves with it.
-    const above =
+    // the scroller moves with it. A measured row across the top grows at its
+    // end, below the top, like content opening inside it.
+    const start = (starts[index] ?? 0) + margin()
+    const measuredBefore = sizes.has(key)
+    let above =
       !!scroller &&
-      (starts[index] ?? 0) + margin() < offset &&
-      !(landed && !sizes.has(key))
-    const change = size - sizeOf(index)
+      (measuredBefore
+        ? start + sizeOf(index) <= offset
+        : start < offset && !landed)
+    let change = size - sizeOf(index)
     sizes.set(key, size)
     // Only the rows after this one move, so a measurement reads no keys.
-    if (index < starts.length) {
+    if (lanesOf && index < starts.length) {
+      // Only the rows after it in its lane move, so the top row in view
+      // measures how far what's in view moved.
+      sizesAt[index] = size
+      // From the row itself, so its own reach takes its new size.
+      unsettled = Math.min(unsettled, index)
+      const top = above ? topRow() : -1
+      if (top === -1) {
+        change = 0
+      } else {
+        const was = starts[top]
+        settle()
+        change = starts[top] - was
+      }
+      // Writing the scroller where it already is would end a smooth scroll.
+      above = change !== 0
+    } else if (index < starts.length) {
       for (let i = index + 1; i < starts.length; i++) {
         starts[i] += change
       }
       total += change
     }
-    if (above && scroller) {
+    if (jump) {
+      realign()
+      follow()
+    } else if (above && scroller) {
       if (options.horizontal) {
-        scroller.scrollLeft += change
+        scroller.scrollLeft += change * scrollLeftSign()
       } else {
         scroller.scrollTop += change
       }
@@ -362,11 +514,108 @@ function createVirtualizer(options: VirtualizerOptions) {
     update()
   }
 
+  // Where the scroller goes to show `index` at `align`, within its range.
+  // The rows show below `scrollMargin`, like under a sticky header.
+  function targetOf(index: number, align: Exclude<VirtualAlign, "auto">) {
+    const start = starts[index] + margin()
+    const size = sizeOf(index)
+    const to =
+      align === "start"
+        ? start - margin()
+        : align === "end"
+          ? start + size - viewport
+          : start + size / 2 - (viewport + margin()) / 2
+    return Math.max(0, Math.min(to, furthest()))
+  }
+
+  // How far the scroller can go now, which lags `size()` until the page
+  // renders the box at its new size.
+  function furthest() {
+    return options.horizontal
+      ? scroller!.scrollWidth - scroller!.clientWidth
+      : scroller!.scrollHeight - scroller!.clientHeight
+  }
+
+  // Whether the row of the jump lies past where the scroller can go yet.
+  function beyond() {
+    if (!jump || jump.index >= starts.length) {
+      return false
+    }
+    const start = starts[jump.index] + margin()
+    const size = sizeOf(jump.index)
+    const to =
+      jump.align === "start"
+        ? start - margin()
+        : jump.align === "end"
+          ? start + size - viewport
+          : start + size / 2 - (viewport + margin()) / 2
+    return to - furthest() >= 1
+  }
+
+  // Puts the row of the last jump back where it aimed, as rows measure.
+  function realign() {
+    if (!jump || !scroller) {
+      jump = undefined
+      return
+    }
+    // Aim at where the rows are after every measurement so far.
+    layout()
+    // A scroll the jump didn't make ends it, also before its event comes.
+    read()
+    if (Math.abs(offset - jump.at) >= 1) {
+      jump = undefined
+      return
+    }
+    // The rows sorted or changed: follow the row to its new index.
+    if (jump.index >= starts.length || keyOf(jump.index) !== jump.key) {
+      const key = jump.key
+      const index = starts.findIndex((_, i) => keyOf(i) === key)
+      if (index === -1) {
+        jump = undefined
+        return
+      }
+      jump.index = index
+    }
+    const target = targetOf(jump.index, jump.align)
+    if (Math.abs(target - offset) >= 1) {
+      scroller.scrollTo({
+        ...(options.horizontal
+          ? { left: target * scrollLeftSign() }
+          : { top: target }),
+        behavior: "instant",
+      })
+      read()
+      scrolled = false
+    }
+    jump.at = offset
+  }
+
+  // The box the rows sit in grows when the page renders the new `size()`,
+  // after a measurement, so the scroller's range lets the row in a frame or a
+  // few later. It waits up to `followFrames` frames for it.
+  function follow() {
+    const view = scroller?.ownerDocument.defaultView
+    if (!jump || jumpFrame || !view?.requestAnimationFrame) {
+      return
+    }
+    jumpFrame = view.requestAnimationFrame(() => {
+      jumpFrame = 0
+      layout()
+      realign()
+      update()
+      if (jump && beyond() && ++jump.frames < followFrames) {
+        follow()
+      }
+    })
+  }
+
   function read() {
     if (!scroller) {
       return
     }
-    const next = options.horizontal ? scroller.scrollLeft : scroller.scrollTop
+    const next = options.horizontal
+      ? scroller.scrollLeft * scrollLeftSign()
+      : scroller.scrollTop
     scrolled ||= next !== offset
     offset = next
     viewport = options.horizontal ? scroller.clientWidth : scroller.clientHeight
@@ -378,7 +627,7 @@ function createVirtualizer(options: VirtualizerOptions) {
       compute()
       return snapshot
     },
-    /** The height, or width when horizontal, of every row together, for the box the rows sit in. */
+    /** The height, or width when horizontal, of every row together, for the box the rows sit in. With lanes, of the longest lane. */
     size() {
       layout()
       return total
@@ -427,8 +676,21 @@ function createVirtualizer(options: VirtualizerOptions) {
       for (const type of aimEnds) {
         el.addEventListener(type, endAim, { capture: true, passive: true })
       }
+      const win = el.ownerDocument.defaultView
+      const endJump = (event: Event) => {
+        // The path, not the target, which a shadow root retargets to its host.
+        if (event.composedPath().includes(el)) {
+          jump = undefined
+        }
+      }
+      for (const type of jumpEnds) {
+        win?.addEventListener(type, endJump, { capture: true, passive: true })
+      }
       const onScroll = () => {
         read()
+        if (jump && Math.abs(offset - jump.at) >= 1) {
+          jump = undefined
+        }
         update()
       }
       el.addEventListener("scroll", onScroll, { passive: true })
@@ -444,6 +706,9 @@ function createVirtualizer(options: VirtualizerOptions) {
         el.removeEventListener("keydown", done)
         for (const type of aimEnds) {
           el.removeEventListener(type, endAim, { capture: true })
+        }
+        for (const type of jumpEnds) {
+          win?.removeEventListener(type, endJump, { capture: true })
         }
         box?.disconnect()
         connected = false
@@ -514,35 +779,48 @@ function createVirtualizer(options: VirtualizerOptions) {
         return
       }
       read()
+      // A second call for the row it follows, like a re-render's, keeps it.
+      const following = jump?.key === keyOf(index) ? jump : undefined
+      jump = undefined
       const start = starts[index] + margin()
       const size = sizeOf(index)
-      // The rows show below `scrollMargin`, like under a sticky header.
-      let to = offset
-      if (align === "start") {
-        to = start - margin()
-      } else if (align === "end") {
-        to = start + size - viewport
-      } else if (align === "center") {
-        to = start + size / 2 - (viewport + margin()) / 2
-      } else if (start < offset + margin()) {
-        to = start - margin()
-      } else if (start + size > offset + viewport) {
-        to = start + size - viewport
-      }
-      const end = options.horizontal
-        ? scroller.scrollWidth - scroller.clientWidth
-        : scroller.scrollHeight - scroller.clientHeight
-      const target = Math.max(0, Math.min(to, end))
-      if (target === offset) {
+      // `auto` aligns to the edge the row comes in from, or stays.
+      const edge =
+        align !== "auto"
+          ? align
+          : start < offset + margin()
+            ? "start"
+            : start + size > offset + viewport
+              ? "end"
+              : undefined
+      if (!edge) {
+        jump = following
         return
       }
+      const target = targetOf(index, edge)
       const smooth =
         behavior === "smooth" ||
         (behavior !== "instant" &&
           scroller.ownerDocument.defaultView?.getComputedStyle(scroller)
             .scrollBehavior === "smooth")
+      if (target === offset) {
+        // Already there, like a second call for the same row: keep following it.
+        if (!smooth) {
+          jump = {
+            index,
+            key: keyOf(index),
+            align: edge,
+            at: offset,
+            frames: 0,
+          }
+          follow()
+        }
+        return
+      }
       scroller.scrollTo({
-        [options.horizontal ? "left" : "top"]: target,
+        ...(options.horizontal
+          ? { left: target * scrollLeftSign() }
+          : { top: target }),
         behavior,
       })
       read()
@@ -550,12 +828,20 @@ function createVirtualizer(options: VirtualizerOptions) {
       scrolled = false
       landed = false
       aimed = smooth && Math.abs(offset - target) >= 1 ? target : undefined
+      if (!smooth) {
+        jump = { index, key: keyOf(index), align: edge, at: offset, frames: 0 }
+        follow()
+      }
       update()
     },
     /** Reads the list again, like after its rows change without a scroll. Find in page sees the new text. */
     refresh() {
       dirty = true
       read()
+      if (jump) {
+        layout()
+        realign()
+      }
       update()
       if (find) {
         find.refresh()

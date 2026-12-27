@@ -8,6 +8,7 @@ import { afterBind } from "../kernel/after-bind"
 import { type AsyncOptionsStatus } from "./async-options"
 import { pressKeepsFocus } from "../focus/press-keeps-focus"
 import { takeTypedText } from "../forms/form"
+import { showKeptText } from "./composition"
 import { isApple } from "../platform/platform"
 import { fuzzyFilter } from "../text/fuzzy"
 import {
@@ -133,6 +134,8 @@ function createAutocompleteCore<
   let mountsQueued = false
   // What changes the text next, so the highlight that follows reports it.
   let cause: HighlightCause<Reason> | null = null
+  // Text set from code, not typed, highlights nothing of its own in "typing" mode.
+  let queryTyped = false
   // Text that was asked for and hasn't arrived, while `settleFor` reads the list.
   let asked: string | undefined
   const query = () => asked ?? config.query()
@@ -144,6 +147,7 @@ function createAutocompleteCore<
     query,
     status: () => store.get().status,
     onLoadMore: () => options().onLoadMore,
+    subscribe: (listener) => store.subscribe(listener),
   })
 
   const listbox = createFilteredListbox({
@@ -193,13 +197,18 @@ function createAutocompleteCore<
       return highlighted
     }
     const mode = config.autoHighlight()
-    const auto = mode === "always" || (mode === "typing" && query() !== "")
+    const auto =
+      mode === "always" || (mode === "typing" && queryTyped && query() !== "")
     const kept =
       highlighted !== null &&
       listbox.entries().some((entry) => entry.key === highlighted)
     const best = auto
       ? (config.preferred?.(listbox) ?? listbox.firstEnabled() ?? null)
       : null
+    // Emptied text drops the highlight, so Enter doesn't choose an earlier match.
+    if (fresh && mode === "typing" && !auto) {
+      return null
+    }
     return fresh && auto ? best : kept ? highlighted : best
   }
 
@@ -248,6 +257,7 @@ function createAutocompleteCore<
       previousQuery = query
       const why = cause ?? { reason: "imperative" }
       cause = null
+      queryTyped = why.reason === "input-change"
       settle(true, why)
     } else if (
       (state.mounts !== before.mounts && !config.settlesMount?.()) ||
@@ -434,8 +444,10 @@ function fieldPart<State extends AutocompleteCoreState, Api extends CoreApi>() {
       )
       write()
       const off = store.subscribe(write)
+      const offKept = showKeptText(input, () => text(api, store.get()))
       return () => {
         off()
+        offKept()
         offFieldName()
       }
     },

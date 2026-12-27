@@ -69,12 +69,18 @@ function defineComboboxElements() {
   createParts(combobox, {
     root: {
       tag: owner,
-      defaults: { loop: true, dismissible: true },
+      defaults: {
+        autoHighlight: (el) => !el.hasAttribute("allow-custom-value"),
+        loop: true,
+        dismissible: true,
+      },
       formAssociated: true,
       display: "contents",
       kinds: popupKinds,
       // A filter function is a property; the attribute takes the named modes.
       properties: ["filter"],
+      // A disabled <ui-field> around it disables it, as a disabled Field does
+      // in the other frameworks.
       options: (el) => {
         const data = el as ComboboxElement
         const multiple =
@@ -86,6 +92,9 @@ function defineComboboxElements() {
           valuesOf(keys, items, data.itemToValue)
         return {
           items,
+          ...(el.closest("ui-field")?.hasAttribute("disabled") && {
+            disabled: true,
+          }),
           ...((typeof data.filter === "function" || data.filter === false) && {
             filter: data.filter,
           }),

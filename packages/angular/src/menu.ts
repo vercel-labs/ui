@@ -56,6 +56,7 @@ import {
   type Change,
   type Waiting,
 } from "./outputs.ts"
+import { closedToField } from "./field-context.ts"
 import {
   plainButton,
   PopupRoot,
@@ -416,7 +417,8 @@ class MenuSubTrigger {
 @Directive({
   selector: "[uiMenuContent], [uiMenuSubContent]",
   exportAs: "uiMenuContent, uiMenuSubContent",
-  providers: [PopupScope],
+  // A field around the popup doesn't reach into it: a control inside is its own.
+  providers: [PopupScope, closedToField],
 })
 class MenuContent {
   /** Which side of the trigger the menu opens on. Submenus open to the side, mirrored in right-to-left layouts. */

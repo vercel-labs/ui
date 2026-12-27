@@ -21,7 +21,7 @@ import {
   type ISOMonth,
 } from "../calendar/calendar-model"
 import type { CalendarOptions } from "../calendar/calendar"
-import { formatDate } from "../../foundation/date/format"
+import { formatDate, todayDate } from "../../foundation/date/format"
 import { parseDate } from "../../foundation/date/parse"
 import {
   clampDate,
@@ -213,8 +213,14 @@ function datePickerApiBody(
       if (opened && date) {
         reveal(clampDate(date, state.min, state.max), "imperative")
       } else if (opened) {
+        const options = context.options() as CalendarOptions
         const startMonth =
-          firstMonth ?? initialMonth(context.options() as CalendarOptions, null)
+          firstMonth ??
+          initialMonth(
+            options,
+            null,
+            state.today ?? todayDate(options.timeZone)
+          )
         if (startMonth !== state.month) {
           setMonth(startMonth, "imperative")
         }
@@ -224,6 +230,10 @@ function datePickerApiBody(
       return
     }
     last = state.value
+    // Drafts end with the value they were typed over, so they never come back with it.
+    if (state.draftFor && state.draftFor !== valueKey(state.value)) {
+      store.set({ draftFor: "" })
+    }
     if (awaited) {
       awaited = false
       showValue()
@@ -497,7 +507,10 @@ function datePickerApiBody(
       initialFocus() {
         const state = store.get()
         const content = popup.element()!
-        return element("day", state.focused ?? preferredDate(state)) ?? content
+        return (
+          element("day", state.focused ?? preferredDate(state) ?? undefined) ??
+          content
+        )
       },
       inputKeydown(event: KeyboardEvent, index: number) {
         if (event.key === "Enter") {

@@ -1,3 +1,4 @@
+import { dev, warn } from "#dev"
 import {
   bindHiddenInput,
   bindInternals,
@@ -150,6 +151,7 @@ type ToggleGroup<Owner extends ToggleOwner> = {
     checked: CheckedState,
     details: { reason: CheckboxCheckedChangeReason; event?: Event }
   ) => boolean
+  latest?: (owner: Owner) => CheckedState
 }
 
 // `Checked` is what the control can be: a checkbox's `CheckedState`, or a switch's boolean.
@@ -165,11 +167,11 @@ function toggleControl<
     PrimitiveContext<AnyOptions, ToggleState, string>,
     "store" | "element" | "options"
   >,
-  change: (
+  change: ((
     key: "checked",
     value: CheckedState,
     details: { reason: CheckboxCheckedChangeReason; event?: Event }
-  ) => boolean,
+  ) => boolean) & { latest: (key: "checked") => CheckedState },
   group?: ToggleGroup<Owner>
 ) {
   // The element that takes part in the form: the hidden input, or the custom element itself.
@@ -184,6 +186,13 @@ function toggleControl<
       (element("input") as HTMLInputElement | undefined)?.form ??
       group?.owner()?.formOwner()
     )
+  }
+
+  const latestChecked = () => {
+    const owner = group?.owner()
+    return owner && group?.latest
+      ? group.latest(owner)
+      : change.latest("checked")
   }
 
   function write(
@@ -227,7 +236,7 @@ function toggleControl<
       setState(checked, details),
     // An indeterminate checkbox becomes checked.
     toggle(details: Details = {}) {
-      return setState(store.get().checked !== true, details)
+      return setState(latestChecked() !== true, details)
     },
     focus: () => element("root")?.focus(),
     form: formOwner,
@@ -345,7 +354,13 @@ function toggleSlots<
           }
         },
       },
-      bind(el, { api, store }) {
+      bind(el, { api, store, id }) {
+        if (dev && el.localName === "input") {
+          warn(
+            `the root is an <input>, so it shows its own checked state, not the ${role}'s. Render a button or another element: the ${role} renders its own hidden input for forms.`,
+            { component: role, id }
+          )
+        }
         api.internal.setElement(el)
         return bindInternals(el, {
           value: () =>

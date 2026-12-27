@@ -242,13 +242,14 @@ const web: Record<string, Check> = {
     await expect(fields.nth(1)).toBeFocused()
     await page.keyboard.type("x")
     await expect(fields.nth(1)).toHaveValue("Cherry")
-    // The arrow keys skip a disabled suggestion, and a press doesn't choose it.
+    // The first match and the arrow keys skip a disabled suggestion, and a press doesn't choose it.
     const field = fields.nth(2)
     await type(field, "b")
     const banana = page.getByRole("option", { name: "Banana" })
     await expect(banana).toHaveAttribute("aria-disabled", "true")
-    await field.press("ArrowDown")
     await expect(highlightedIn(page)).toHaveText("Blackberry")
+    await field.press("ArrowUp")
+    await expect(highlightedIn(page)).not.toHaveText("Banana")
     await banana.click({ force: true })
     await expect(field).toHaveValue("b")
     await close(field, page)
@@ -266,7 +267,7 @@ const web: Record<string, Check> = {
       /^\s*docs/,
       /^\s*refactor/,
     ])
-    await field.press("ArrowDown")
+    // The first match is highlighted, so Enter chooses it.
     await field.press("Enter")
     await expect(field).toHaveValue("feature")
   },
@@ -313,7 +314,6 @@ const web: Record<string, Check> = {
     await field.pressSequentially("an")
     await expect(options).toHaveText(["Banana", "Mango"])
     await expect(await groupsOf(field, page)).toHaveCount(1)
-    await field.press("ArrowDown")
     await field.press("Enter")
     await expect(field).toHaveValue("Banana")
   },
@@ -329,8 +329,8 @@ const web: Record<string, Check> = {
     await expect(field).toHaveValue("Strawberry p")
     await expect(output).toHaveText("text: input-change")
     await field.fill("")
+    // Typing highlights the first match.
     await field.pressSequentially("ch")
-    await field.press("ArrowDown")
     await expect(output).toHaveText("highlighted Cherry")
     await field.press("Escape")
     await expect(output).toHaveText("closed and settled")

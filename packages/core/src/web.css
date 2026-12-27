@@ -265,7 +265,7 @@
     cursor: pointer;
     user-select: none;
 
-    &:hover:not([data-disabled]) {
+    &:hover:not([data-disabled], [aria-disabled="true"]:not([data-pending])) {
       background: var(--ui-muted);
     }
 
@@ -274,7 +274,7 @@
       background: var(--ui-primary);
       color: var(--ui-primary-foreground);
 
-      &:hover:not([data-disabled]) {
+      &:hover:not([data-disabled], [aria-disabled="true"]:not([data-pending])) {
         background: color-mix(
           in oklab,
           var(--ui-primary) 85%,
@@ -296,7 +296,7 @@
       );
       color: var(--ui-destructive);
 
-      &:hover:not([data-disabled]) {
+      &:hover:not([data-disabled], [aria-disabled="true"]:not([data-pending])) {
         background: color-mix(
           in oklab,
           var(--ui-destructive) 14%,
@@ -305,7 +305,9 @@
       }
     }
 
-    &[data-disabled] {
+    /* A trigger whose tooltip says why it's unavailable is aria-disabled instead.
+       A pending button is too, and dims on its own after a delay. */
+    &:is([data-disabled], [aria-disabled="true"]:not([data-pending])) {
       opacity: 0.5;
       cursor: not-allowed;
     }
@@ -354,6 +356,10 @@
     padding: 2px;
     border: 1px solid var(--ui-border);
     border-radius: var(--ui-radius);
+
+    &[data-orientation="vertical"] {
+      flex-direction: column;
+    }
 
     & [data-slot="menu-trigger"] {
       height: calc(var(--ui-spacing) * 7);
@@ -982,6 +988,32 @@
     outline: none;
   }
 
+  /* A popup stays where its part is, so without these it would take the text
+     styles of whatever holds it, like a table header's. */
+  :where(
+    [data-slot="menu-content"],
+    [data-slot="select-content"],
+    [data-slot="combobox-content"],
+    [data-slot="autocomplete-content"],
+    [data-slot="trigger-menu-content"],
+    [data-slot="popover-content"],
+    [data-slot="hover-card-content"],
+    [data-slot="tooltip-content"],
+    [data-slot="date-picker-content"],
+    [data-slot="dialog-content"],
+    [data-slot="alert-dialog-content"],
+    [data-slot="drawer-content"],
+    [data-slot="navigation-menu-viewport"],
+    [data-slot="navigation-menu-content"][popover]
+  ) {
+    font-style: normal;
+    font-weight: 400;
+    letter-spacing: normal;
+    text-align: start;
+    text-transform: none;
+    white-space: normal;
+  }
+
   :is(
     [data-slot="select-content"],
     [data-slot="combobox-content"],
@@ -1267,12 +1299,17 @@
     white-space: nowrap;
     cursor: pointer;
 
-    &:is(:hover, [data-open], [data-current]) {
+    &:is(:hover:not([data-disabled]), [data-open], [data-current]) {
       background: var(--ui-muted);
     }
 
     &[data-current] {
       box-shadow: inset 0 -2px var(--ui-ring);
+    }
+
+    &[data-disabled] {
+      opacity: 0.5;
+      cursor: not-allowed;
     }
   }
 
@@ -1743,12 +1780,16 @@
     [data-slot="carousel-next"],
     [data-slot="pagination-previous"],
     [data-slot="pagination-next"],
+    [data-slot="pagination-first"],
+    [data-slot="pagination-last"],
     [data-slot="pagination-link"],
     [data-slot="color-picker-eye-dropper"],
     [data-slot="file-input-trigger"],
     [data-slot="toast-action"],
     [data-slot="toolbar-button"],
-    [data-slot="toolbar-link"]
+    [data-slot="toolbar-link"],
+    [data-slot="image-cropper-rotate"],
+    [data-slot="image-cropper-flip"]
   ) {
     display: inline-flex;
     flex-shrink: 0;
@@ -1771,11 +1812,12 @@
     cursor: pointer;
     user-select: none;
 
-    &:hover:not([data-disabled]) {
+    &:hover:not([data-disabled], [data-unsupported]) {
       background: var(--ui-muted);
     }
 
-    &[data-disabled] {
+    /* An eye dropper the browser can't run is disabled too. */
+    &:is([data-disabled], [data-unsupported]) {
       opacity: 0.5;
       cursor: not-allowed;
     }
@@ -1785,7 +1827,7 @@
       background: var(--ui-primary);
       color: var(--ui-primary-foreground);
 
-      &:hover:not([data-disabled]) {
+      &:hover:not([data-disabled], [data-unsupported]) {
         background: color-mix(
           in oklab,
           var(--ui-primary) 85%,
@@ -2047,11 +2089,24 @@
     & > [data-slot="date-picker-input"],
     & > * > [data-slot="date-picker-input"] {
       flex: 1;
+    }
+
+    /* Only the input the buttons sit in makes room for them. */
+    &
+      > [data-slot="date-picker-input"]:has(
+        + :is(
+          [data-slot="date-picker-trigger"],
+          [data-slot="date-picker-clear"]
+        )
+      ),
+    &
+      > :has(+ :is(ui-date-picker-trigger, ui-date-picker-clear))
+      > [data-slot="date-picker-input"] {
       padding-inline-end: calc(var(--ui-spacing) * 8);
     }
 
     /* The Date Picker stacks its parts. Here they share a row, and the hint takes the next one. */
-    &[data-slot="date-picker"]:not([data-mode="range"]) {
+    &[data-slot="date-picker"] {
       flex-flow: row wrap;
       column-gap: 0;
 
@@ -2066,6 +2121,14 @@
       }
     }
 
+    /* A range's inputs take a row each, and the buttons fit in the last one's end. */
+    &[data-slot="date-picker"][data-mode="range"] {
+      & > [data-slot="date-picker-input"],
+      & > * > [data-slot="date-picker-input"] {
+        flex-basis: 100%;
+      }
+    }
+
     /* The last button's end margin gives back the step its start margin takes beyond its width. */
     & > [data-slot="date-picker-trigger"],
     & > * > [data-slot="date-picker-trigger"] {
@@ -2074,8 +2137,16 @@
     }
 
     &:has([data-slot="date-picker-clear"]) {
-      & > [data-slot="date-picker-input"],
-      & > * > [data-slot="date-picker-input"] {
+      &
+        > [data-slot="date-picker-input"]:has(
+          + :is(
+            [data-slot="date-picker-trigger"],
+            [data-slot="date-picker-clear"]
+          )
+        ),
+      &
+        > :has(+ :is(ui-date-picker-trigger, ui-date-picker-clear))
+        > [data-slot="date-picker-input"] {
         padding-inline-end: calc(var(--ui-spacing) * 14);
       }
 
@@ -2436,6 +2507,11 @@
     display: flex;
   }
 
+  /* A day the calendar doesn't show is an empty cell that keeps its column. */
+  [data-slot="calendar-week"]:not(tr) > [role="gridcell"]:not([data-slot]) {
+    width: calc(var(--ui-spacing) * 8.5);
+  }
+
   :is([data-slot="calendar-weekday"], [data-slot="calendar-day"]) {
     display: inline-flex;
     align-items: center;
@@ -2780,7 +2856,6 @@
     overflow: hidden;
     border-radius: var(--ui-radius);
     background: var(--ui-muted);
-    touch-action: none;
 
     &[data-mode="frame"] {
       aspect-ratio: 1;
@@ -2865,6 +2940,73 @@
     }
   }
 
+  :is([data-slot="image-cropper-rotate"], [data-slot="image-cropper-flip"]) {
+    width: fit-content;
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  }
+
+  [data-slot="image-cropper-zoom"] {
+    width: 100%;
+    min-width: 0;
+    height: 1.25rem;
+    margin: 0;
+    background: transparent;
+    appearance: none;
+    cursor: pointer;
+
+    &::-webkit-slider-runnable-track {
+      height: 0.25rem;
+      border-radius: calc(var(--ui-radius) / 2);
+      background: var(--ui-muted);
+    }
+
+    &::-moz-range-track {
+      height: 0.25rem;
+      border-radius: calc(var(--ui-radius) / 2);
+      background: var(--ui-muted);
+    }
+
+    &::-webkit-slider-thumb {
+      width: 1rem;
+      height: 1rem;
+      margin-top: -0.375rem;
+      border: 1px solid var(--ui-primary);
+      border-radius: calc(var(--ui-radius) * 999);
+      background: var(--ui-background);
+      appearance: none;
+    }
+
+    &::-moz-range-thumb {
+      box-sizing: border-box;
+      width: 1rem;
+      height: 1rem;
+      border: 1px solid var(--ui-primary);
+      border-radius: calc(var(--ui-radius) * 999);
+      background: var(--ui-background);
+    }
+
+    &:focus-visible {
+      outline: none;
+
+      &::-webkit-slider-thumb {
+        outline: 4px solid var(--ui-ring);
+      }
+
+      &::-moz-range-thumb {
+        outline: 4px solid var(--ui-ring);
+      }
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  }
+
   [data-slot="carousel"] {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -2910,6 +3052,7 @@
   [data-slot="carousel-item"] {
     flex: 0 0 100%;
     min-width: 0;
+    outline-offset: -4px;
   }
 
   [data-slot="carousel-indicator-group"] {
@@ -2945,7 +3088,9 @@
   :is(
     [data-slot="pagination-link"],
     [data-slot="pagination-previous"],
-    [data-slot="pagination-next"]
+    [data-slot="pagination-next"],
+    [data-slot="pagination-first"],
+    [data-slot="pagination-last"]
   ) {
     padding-inline: calc(var(--ui-spacing) * 2);
     border-color: transparent;
@@ -2954,6 +3099,11 @@
     &:is([aria-current="page"], [data-current]) {
       border-color: var(--ui-input);
       background: var(--ui-background);
+      color: var(--ui-foreground);
+
+      &:hover:not([data-disabled]) {
+        background: var(--ui-muted);
+      }
     }
   }
 
@@ -3047,6 +3197,11 @@
 
     &:not(:has(> [data-slot="resizable"])) {
       padding: calc(var(--ui-spacing) * 4);
+    }
+
+    /* Collapsed to nothing, it's inert. One collapsed to a strip keeps its padding. */
+    &[data-collapsed][inert] {
+      padding: 0;
     }
   }
 
@@ -3362,14 +3517,48 @@
     display: inline-flex;
     flex-shrink: 0;
     color: var(--ui-muted-foreground);
-    rotate: -90deg;
 
-    &:is([dir="rtl"] *) {
+    &::before {
+      rotate: -90deg;
+    }
+
+    &:is([dir="rtl"] *)::before {
       rotate: 90deg;
     }
 
-    &[data-expanded] {
+    &[data-expanded]::before {
       rotate: none;
+    }
+  }
+
+  [data-slot="tree-checkbox"] {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 1rem;
+    height: 1rem;
+    border: 1px solid var(--ui-input);
+    border-radius: calc(var(--ui-radius) / 2);
+    background: var(--ui-background);
+    color: var(--ui-primary-foreground);
+
+    &:is([data-checked], [data-indeterminate]) {
+      --ui-icon: var(--ui-icon-check);
+      border-color: var(--ui-primary);
+      background: var(--ui-primary);
+
+      &:not(:has(svg))::before {
+        content: "";
+        width: 0.75rem;
+        height: 0.75rem;
+        background: currentColor;
+        mask: var(--ui-icon) center / contain no-repeat;
+      }
+    }
+
+    &[data-indeterminate] {
+      --ui-icon: var(--ui-icon-minus);
     }
   }
 
@@ -3445,7 +3634,8 @@
   }
 
   [data-slot="toast-title"] {
-    flex: 1 1 60%;
+    flex: 1 1 0;
+    min-width: 50%;
     margin: 0;
     font-size: var(--ui-font-size);
     font-weight: 600;
@@ -3485,19 +3675,19 @@
     }
   }
 
-  /* Shows only after 150ms and stays at least 300ms, so a quick action never flickers. */
-  :where(
-    button[data-slot],
-    [data-slot][role="menuitem"],
-    [data-slot][role="option"]
-  ) {
-    transition: filter 0s linear 0.3s;
-  }
-
+  /* Shows only after 150ms, so a quick action never flickers. A delay on the
+     element itself would also hold back a hover transition of the author's. */
   [data-slot][data-pending] {
     filter: opacity(0.6);
     cursor: progress;
-    transition-delay: 0.15s;
+    transition: filter 0s linear 0.15s;
+  }
+
+  /* A tree item's state is also on its label and indicator. The label dims the
+     row once, and the rows nested in the item stay as they are. */
+  [data-slot="tree-item"][data-pending],
+  [data-slot="tree-label"] [data-slot][data-pending] {
+    filter: none;
   }
 
   /* Touch: inputs at 16px stop iOS from zooming on focus, and small targets get a 44px hit area. */
@@ -3552,10 +3742,15 @@
       height: 2.75rem;
     }
 
+    [data-slot="image-cropper-zoom"] {
+      height: 2.75rem;
+    }
+
     :where(
       button[data-slot],
       [data-slot="navigation-menu-link"],
       [data-slot="segmented-control-item"],
+      [data-slot="token-input-token-remove"],
       :is(label, [data-slot="label"]):has(
         > :is([data-slot="checkbox"], [data-slot="radio"], [data-slot="switch"])
       ),
@@ -3638,6 +3833,23 @@
       position: absolute;
       inset: min(0px, calc((100% - 2.75rem) / 2));
       content: "";
+    }
+
+    /* Stacked close together, a hit area past an edge would take the next one's presses. */
+    [data-slot="tabs-list"][data-orientation="vertical"]
+      button[data-slot="tabs-tab"]::after {
+      inset-block: 0;
+    }
+
+    [data-slot="radio-group"]
+      :is(label, [data-slot="label"]):has(> [data-slot="radio"])::after {
+      inset-block: calc(var(--ui-spacing) * -1);
+    }
+
+    [data-slot="radio-group"]
+      :is(label, [data-slot="label"])
+      > button[data-slot="radio"]::after {
+      inset-block: 0;
     }
   }
 }

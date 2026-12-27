@@ -10,6 +10,7 @@ import {
   hourCycleOf,
   normalizeValue,
   pageStepOf,
+  parseTime,
   segmentsOf,
   stepField,
   stepToEnd,
@@ -263,6 +264,7 @@ function dateInputApiBody(
   const { store, element } = context
   const change = createChange(context)
   const format = () => formatOf(store.get())
+  const latestState = () => ({ ...store.get(), value: change.latest("value") })
 
   const segmentElements = () =>
     elements<{ segment?: Pick<DateInputSegmentData, "key"> }>(
@@ -296,7 +298,7 @@ function dateInputApiBody(
     reason: DateInputValueChangeReason,
     event?: Event
   ) {
-    const current = store.get().value
+    const current = change.latest("value")
     if (buffer) {
       return store.set({ fields, buffer, fieldsFor: keyOf(current) })
     }
@@ -309,7 +311,7 @@ function dateInputApiBody(
   }
 
   function finish(event?: Event) {
-    const state = store.get()
+    const state = latestState()
     if (!state.buffer) {
       return
     }
@@ -328,7 +330,7 @@ function dateInputApiBody(
     if (value !== null && next === null) {
       return false
     }
-    const same = next === store.get().value
+    const same = next === change.latest("value")
     const changed = same || change("value", next, { reason, event })
     store.set({ fields: emptyFields(), fieldsFor: "", buffer: null })
     if (!same && changed && reason !== "reset" && reason !== "restore") {
@@ -368,7 +370,7 @@ function dateInputApiBody(
   }
 
   function step(type: EditableType, key: string, event: KeyboardEvent) {
-    const fields = shownFields(store.get())
+    const fields = shownFields(latestState())
     const { hourCycle } = format()
     let next: Fields
     if (key === "Home" || key === "End") {
@@ -399,7 +401,7 @@ function dateInputApiBody(
     let target = el
     let current = type
     for (const char of text) {
-      const state = store.get()
+      const state = latestState()
       const fields = shownFields(state)
       const buffer = editing(state) ? state.buffer : null
       const advanced = advancedTo === target
@@ -457,7 +459,7 @@ function dateInputApiBody(
     backward: boolean,
     event: Event
   ) {
-    const state = store.get()
+    const state = latestState()
     const fields = shownFields(state)
     const buffer = editing(state) ? state.buffer : null
     if (backward && buffer?.type === type && buffer.text.length > 1) {
@@ -487,10 +489,13 @@ function dateInputApiBody(
     }
     const state = store.get()
     let value = normalizeValue(text, format())
-    if (value === null && state.kind === "date") {
-      const date = parseDate(text, localeOf(state))
-      if (date) {
-        value = normalizeValue(date, format())
+    if (value === null) {
+      const parsed =
+        state.kind === "date"
+          ? parseDate(text, localeOf(state))
+          : parseTime(text, localeOf(state))
+      if (parsed) {
+        value = normalizeValue(parsed, format())
       }
     }
     if (value !== null) {
@@ -579,7 +584,7 @@ function dateInputApiBody(
         return insert(type, el, letter, event ?? new Event("input"))
       }
       return edit(
-        { ...shownFields(store.get()), [type]: null },
+        { ...shownFields(latestState()), [type]: null },
         null,
         "input-change",
         event

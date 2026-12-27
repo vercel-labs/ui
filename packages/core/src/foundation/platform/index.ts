@@ -10,13 +10,16 @@ export {
   buttonRole,
   opensElsewhere,
 } from "./button"
+export { whenConnected } from "./connected"
 export { cssSupports, isAndroid, isBrowser, isIOS, isRTL } from "./env"
 export { isField } from "./field"
 export { measureViewportEarly, trackKeyboard } from "./keyboard"
 export {
   activeLayers,
+  bindEscapeOwner,
   bindPersistentLayer,
   escapeLayer,
+  escapeOwnedAt,
   escapesLayerAbove,
   findLayer,
   inPersistentLayer,
@@ -38,6 +41,7 @@ export {
   ariaKeyshortcuts,
   composedClosest,
   composedContains,
+  composedHops,
   formatShortcut,
   hasCommandModifier,
   initialApple,
@@ -67,6 +71,7 @@ export {
   entering,
   registerUninherited,
   setStyle,
+  styleRoot,
   visuallyHiddenStyle,
   writeStyle,
 } from "./style"

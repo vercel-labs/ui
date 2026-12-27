@@ -176,3 +176,20 @@ describe("tab stop", () => {
     expect(attrs(custom.part("root")).tabindex).toBe("0")
   })
 })
+
+describe("input root", () => {
+  test("a checkbox or switch rendered as an <input> warns, and a button doesn't", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    bind(checkbox({ id: "c" }).part("root"), document.createElement("input"))
+    bind(
+      switchPrimitive({ id: "s" }).part("root"),
+      document.createElement("input")
+    )
+    bind(checkbox({ id: "b" }).part("root"), document.createElement("button"))
+    expect(warn.mock.calls.map(([message]) => message)).toEqual([
+      "[ui-sdk] checkbox#c: the root is an <input>, so it shows its own checked state, not the checkbox's. Render a button or another element: the checkbox renders its own hidden input for forms.",
+      "[ui-sdk] switch#s: the root is an <input>, so it shows its own checked state, not the switch's. Render a button or another element: the switch renders its own hidden input for forms.",
+    ])
+    warn.mockRestore()
+  })
+})

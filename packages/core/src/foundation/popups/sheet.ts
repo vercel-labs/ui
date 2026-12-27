@@ -180,7 +180,7 @@ function sheetAt(target: EventTarget | null) {
 }
 
 // Where the browser has a top layer, a popup opened from inside a sheet is
-// rendered in it, and focus inside it is that popup's to show.
+// rendered in it, and focus and presses inside it are that popup's.
 function inNestedLayer(field: Element, sheet: Element) {
   const layer = field.closest("[popover]")
   return !!layer && layer !== sheet && sheet.contains(layer)
@@ -344,7 +344,9 @@ function attachSheet(el: HTMLElement, input: SheetOptions) {
     size: () => size,
     closedExtent: () => closedExtentFor(side),
     reducedMotion: () => !!reducedMotion?.matches,
-    owns: (target: EventTarget | null) => sheetAt(target) === el,
+    owns: (target: EventTarget | null) =>
+      sheetAt(target) === el &&
+      !(target instanceof Element && inNestedLayer(target, el)),
     canMouseDrag: options.canMouseDrag,
     onSnap: (id: string, reason: SheetSnapReason, event?: Event) => {
       const value = valueOf(id)
@@ -425,6 +427,8 @@ function attachSheet(el: HTMLElement, input: SheetOptions) {
           }),
         ]
       : []),
+    on(el, "pointerdown", notePress, { capture: true }),
+    on(el, "keydown", notePress, { capture: true }),
     on(el, "focusin", revealWhenStill),
   ]
 
@@ -500,8 +504,20 @@ function attachSheet(el: HTMLElement, input: SheetOptions) {
     target.focus({ preventScroll: true })
   }
 
+  // A press focuses what it lands on, and scrolling that into view would
+  // slide it out from under the pointer. A touch focuses after the release,
+  // so the press counts until a key is pressed.
+  let pressed: Node | null = null
+  function notePress(event: Event) {
+    pressed = event.type === "pointerdown" ? (event.target as Node) : null
+  }
+
   let revealAtRest = false
-  function revealWhenStill() {
+  function revealWhenStill(event: FocusEvent) {
+    if (pressed && (event.target as Node).contains(pressed)) {
+      revealAtRest = false
+      return
+    }
     if (driver.isMoving()) {
       revealAtRest = true
     } else {
@@ -519,7 +535,9 @@ function attachSheet(el: HTMLElement, input: SheetOptions) {
     ) {
       return
     }
-    const area = scrollAreaAt(field, el, "bottom")
+    // The area that scrolls around the field, not the field itself, like a
+    // focusable scroll area, which would always sit on its own edge.
+    const area = scrollAreaAt(field.parentElement, el, "bottom")
     if (!area) {
       return
     }

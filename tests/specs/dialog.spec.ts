@@ -787,6 +787,30 @@ test.describe("modal", () => {
     }
   })
 
+  test("Shift+Tab from the body before the page turns inert stays in the dialog", async ({
+    page,
+    tab,
+  }) => {
+    // A slow frame holds back the inert page, which waits for a paint.
+    await page.evaluate(() => {
+      const request = window.requestAnimationFrame.bind(window)
+      window.requestAnimationFrame = (callback) =>
+        window.setTimeout(() => request(callback), 1000)
+    })
+    await openWithKeyboard(page)
+    await page.mouse.click(5, 5, { button: "right" })
+    for (let i = 0; i < 2; i++) {
+      await tab({ shift: true })
+      expect(
+        await page.evaluate(
+          () =>
+            document.activeElement === document.body ||
+            !!document.activeElement?.closest('[role="dialog"]')
+        )
+      ).toBe(true)
+    }
+  })
+
   test("the page doesn't scroll while the dialog is open", async ({
     page,
     open,
