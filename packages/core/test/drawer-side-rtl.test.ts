@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { expect, test, vi } from "vitest"
 import { drawer, type DrawerOptions } from "../src/components/drawer/drawer"
 import { loadSheet } from "../src/components/drawer/drawer-api"
@@ -20,19 +21,29 @@ vi.mock("../src/foundation/popups/sheet", async () => {
   }
 })
 
+function rtlDrawer(side: DrawerOptions["side"]) {
+  const options: DrawerOptions & { id: string } = { id: "d", open: true, side }
+  const instance = drawer(options)
+  const el = document.createElement("div")
+  el.style.direction = "rtl"
+  instance.api.internal.attach(el, el, () => undefined)
+  return { instance, options }
+}
+
 test("in right to left, new options keep the side the sheet laid out, and a new side resolves the same way", async () => {
   await loadSheet()
-  const options: DrawerOptions & { id: string } = {
-    id: "d",
-    open: true,
-    side: "end",
-  }
-  const instance = drawer(options)
-  const el = { querySelectorAll: () => [] } as unknown as HTMLElement
-  instance.api.internal.attach(el, el, () => undefined)
+  const { instance, options } = rtlDrawer("end")
   expect(instance.get().side).toBe("left")
   instance.setOptions({ ...options, modal: false })
   expect(instance.get().side).toBe("left")
+  instance.setOptions({ ...options, side: "start" })
+  expect(instance.get().side).toBe("right")
+})
+
+test("in right to left, a drawer laid out at the bottom resolves start to the right", async () => {
+  await loadSheet()
+  const { instance, options } = rtlDrawer("bottom")
+  expect(instance.get().side).toBe("bottom")
   instance.setOptions({ ...options, side: "start" })
   expect(instance.get().side).toBe("right")
 })
