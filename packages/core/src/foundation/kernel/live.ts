@@ -213,6 +213,10 @@ function adoptAuthored(el: HTMLElement) {
   }
 }
 
+/** Whether a write kept `name` on `el` for its author, without reading the element. */
+const keptForAuthor = (el: HTMLElement, name: string) =>
+  authored.get(el)?.has(name) === true
+
 /** Whether `el` has `name` set by its author, not to a value a channel wrote. */
 function isAuthored(el: HTMLElement, name: string) {
   const current = el.getAttribute(name)
@@ -610,6 +614,7 @@ export {
   type Direct,
   isAuthored,
   keepFound,
+  keptForAuthor,
   live,
   type Live,
   markAuthored,

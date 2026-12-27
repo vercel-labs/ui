@@ -21,6 +21,7 @@ import {
   type Feature,
   formCallback,
   inDocumentOrder,
+  keptForAuthor,
   markAuthored,
   portalTarget,
   present as isPresent,
@@ -824,8 +825,9 @@ function readAuthored(
   let authored: [string, string | null][] | undefined
   yieldToAuthor(attrs, (name) => {
     // The write reads `type` and `tabindex` back itself, and keeps an author's
-    // `submit` or tabindex.
-    if (name !== "type" && name !== "tabindex") {
+    // `submit` or tabindex. A tabindex it kept is read here too, so the part's
+    // own comes back once the author removes theirs.
+    if (name !== "type" && (name !== "tabindex" || keptForAuthor(el, name))) {
       ;(authored ??= []).push([name, el.getAttribute(name)])
     }
     return false

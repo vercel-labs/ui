@@ -48,6 +48,19 @@ test("a disabled button keeps the author's tabindex once it binds", async () => 
   expect(button.hasAttribute("disabled")).toBe(true)
 })
 
+test("a button's own tabindex comes back once the author's is removed", async () => {
+  defineButtonElements()
+  document.body.innerHTML = `<ui-button><span tabindex="-1">Save</span></ui-button>`
+  await wait()
+  const host = document.querySelector("ui-button")!
+  const span = document.querySelector("span")!
+  expect(span.getAttribute("tabindex")).toBe("-1")
+  span.removeAttribute("tabindex")
+  host.setAttribute("focusable-when-disabled", "")
+  await wait()
+  expect(span.getAttribute("tabindex")).toBe("0")
+})
+
 test("a disabled link without an href keeps its link role", async () => {
   defineButtonElements()
   document.body.innerHTML = `<ui-button disabled><a role="link" aria-disabled="true">View order</a></ui-button>`

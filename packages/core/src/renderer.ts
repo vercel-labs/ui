@@ -93,6 +93,7 @@ export { applyGiven } from "./foundation/kernel/given"
 export {
   adoptAuthored,
   applyAttrs,
+  keptForAuthor,
   markAuthored,
   releaseAttrs,
 } from "./foundation/kernel/live"
