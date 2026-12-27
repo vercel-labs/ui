@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest"
 import { drawer, type DrawerOptions } from "../src/components/drawer/drawer"
-import { partState } from "../src/foundation/kernel/part"
+import { attrs, partState } from "../src/foundation/kernel/part"
 
 describe("snap points while closed", () => {
   test("a snap point set while closed is where it opens next", () => {
@@ -189,4 +189,20 @@ test("an open drawer whose snap points become empty keeps a snap point", () => {
   const instance = drawer(options)
   instance.setOptions({ ...options, snapPoints: [] })
   expect(instance.api.getSnapPoint()).not.toBeUndefined()
+})
+
+describe("side", () => {
+  test("a side passed later lands as it does for a drawer made with it", () => {
+    const instance = drawer({ id: "d", open: true })
+    instance.setOptions({ id: "d", open: true, side: "end" })
+    expect(instance.get().side).toBe("right")
+    expect(attrs(instance.part("content"))["data-side"]).toBe("right")
+  })
+
+  test("a preview with a new side shows it", () => {
+    const instance = drawer({ id: "d", open: true })
+    expect(instance.preview({ id: "d", open: true, side: "top" })?.side).toBe(
+      "top"
+    )
+  })
 })

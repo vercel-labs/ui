@@ -1,4 +1,12 @@
-import { expect, expectFocus, lastAction, menuNamed, test } from "../fixtures"
+import { fileURLToPath } from "node:url"
+import {
+  expect,
+  expectFocus,
+  lastAction,
+  menuNamed,
+  pageNow,
+  test,
+} from "../fixtures"
 import { closed, enter, menubar, trigger } from "./menubar.helpers"
 
 // A row of menus with one tab stop, like the WAI-ARIA menubar pattern:
@@ -154,19 +162,21 @@ test("crossing another trigger on the way to the open menu keeps the menu", asyn
   await expect(menuNamed(page, "Edit")).toHaveCount(0)
 })
 
-test("resting on another trigger on the way to the open menu switches to it", async ({
+test("resting on another trigger on the way to the open menu switches to it after 100ms", async ({
   page,
   open,
 }) => {
   await page.clock.install()
   await open("menubar")
+  await page.clock.pauseAt((await pageNow(page)) + 1000)
   await trigger(page, "File").click()
   const file = (await trigger(page, "File").boundingBox())!
   await page.mouse.move(file.x + file.width - 6, file.y + 6)
   const edit = (await trigger(page, "Edit").boundingBox())!
   await page.mouse.move(edit.x + 8, edit.y + edit.height - 4, { steps: 4 })
-  await expect(menuNamed(page, "File")).toBeVisible()
-  await page.clock.runFor(300)
+  await page.clock.runFor(90)
+  await expect(menuNamed(page, "Edit")).toHaveCount(0)
+  await page.clock.runFor(60)
   await expect(menuNamed(page, "Edit")).toBeVisible()
 })
 
@@ -271,5 +281,31 @@ test.describe("vertical", () => {
     const menu = await menuNamed(page, "Edit").boundingBox()
     const button = await trigger(page, "Edit").boundingBox()
     expect(menu!.x).toBeGreaterThanOrEqual(button!.x + button!.width - 1)
+  })
+})
+
+test.describe("web.css", () => {
+  const webCss = fileURLToPath(
+    new URL("../../packages/core/src/web.css", import.meta.url)
+  )
+
+  test("a vertical menubar stands its triggers in a column", async ({
+    page,
+    framework,
+  }) => {
+    test.skip(framework !== "web", "Plain markup, the same in every framework.")
+    await page.setContent(`
+      <div data-slot="menubar" data-orientation="vertical">
+        <button data-slot="menu-trigger">Inbox</button>
+        <button data-slot="menu-trigger">Drafts</button>
+      </div>
+    `)
+    await page.addStyleTag({ path: webCss })
+    const [inbox, drafts] = await page
+      .locator('[data-slot="menu-trigger"]')
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect()))
+    expect(drafts.top).toBeGreaterThanOrEqual(inbox.bottom)
+    expect(drafts.left).toBe(inbox.left)
+    expect(drafts.width).toBe(inbox.width)
   })
 })

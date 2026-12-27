@@ -227,15 +227,21 @@ const pausedBefore = (animation: Animation) =>
   animation.playState === "paused" ||
   (animation.pending && Number(animation.currentTime) > 0)
 
-// Only what an exit starts holds it. One it starts in script, like a sheet's
-// settle, starts no earlier than this frame; a progress bar inside started
-// before, or is paused. An enter reads a frame late, so keeps them all.
+// Started in script with a start time already past, like a sheet's settle timed
+// from a release a slow frame ago. An exit started with one holds for it.
+const backdated = new WeakSet<Animation>()
+
+// Only what an exit starts holds it: one started in script, like a sheet's
+// settle, starts this frame, though WebKit's clock can read just past it; a
+// progress bar inside started before, or is paused. An enter, a frame late, keeps all.
 const startsNow = (animation: Animation) =>
   onClock(animation) &&
   !pausedBefore(animation) &&
   (animation.pending ||
+    backdated.has(animation) ||
     typeof animation.startTime !== "number" ||
-    animation.startTime >= Number(animation.timeline?.currentTime ?? Infinity))
+    animation.startTime + 2 >=
+      Number(animation.timeline?.currentTime ?? Infinity))
 
 function whenFinished(
   el: HTMLElement,
@@ -352,7 +358,14 @@ function exit(
   const owner = Observer && new Observer(() => (written = true))
   owner?.observe(el, { attributeFilter: ["inert"] })
   let frame = 0
+  let isReset = false
+  // Stopped after it settled, as a reopen does, it leaves `inert` to the owner,
+  // whose writes since then nothing observed.
   const reset = () => {
+    if (isReset) {
+      return
+    }
+    isReset = true
     cancelAnimationFrame(frame)
     pendingResets.delete(el)
     el.removeAttribute("data-ending-style")
@@ -389,6 +402,7 @@ export {
   animateIn,
   animateOut,
   animateOutTogether,
+  backdated,
   exitAttrs,
   writeOpen,
 }

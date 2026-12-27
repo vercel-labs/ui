@@ -3,12 +3,10 @@ import { flagWhileBound } from "../../foundation/kernel/bound-keys"
 import {
   buttonElement,
   buttonElementAttrs,
-  buttonKeydown,
-  buttonKeyup,
   buttonRole,
   type ButtonElement,
 } from "../../foundation/platform/button"
-import { stepFor } from "../../foundation/focus/collection"
+import { moveIndex, stepFor } from "../../foundation/focus/collection"
 import { isRTL } from "../../foundation/platform/env"
 import {
   followStop,
@@ -235,6 +233,23 @@ function toolbarApiBody(
     loop: () => options().loop ?? true,
     disabled: memberDisabled,
     focusable: memberFocusable,
+    // Buttons the page hides, like one shown only in some states, are out of
+    // the arrows' reach.
+    move: (event, { from, items, rtl }) => {
+      const step = stepFor(event.key, orientation(), rtl)
+      if (step === undefined || event.ctrlKey || event.metaKey) {
+        return
+      }
+      const shown = items.filter((item) => item === from || rendered(item.el))
+      return shown[
+        moveIndex(
+          shown.indexOf(from),
+          step,
+          shown.length,
+          options().loop ?? true
+        )
+      ]?.key
+    },
   })
   // Text fields, which keep the arrows that move their caret.
   const fields = new Map<HTMLElement, (event: KeyboardEvent) => boolean>()
@@ -540,10 +555,6 @@ const toolbarPrimitive = /* @__PURE__ */ definePrimitive({
           ...item.data,
         }
       },
-      on: {
-        keydown: (event, { el }) => buttonKeydown(event, el!),
-        keyup: (event, { el }) => buttonKeyup(event, el!),
-      },
       bind(el, part) {
         part.api.internal.setElement(part.key, el)
         return part.api.internal.join(part, el)
@@ -650,6 +661,11 @@ interface ToolbarPrimitive extends Named<typeof toolbarPrimitive> {}
  * @stable
  */
 const toolbar: ToolbarPrimitive = toolbarPrimitive
+
+const rendered = (el: HTMLElement) =>
+  !el.closest("[inert]") &&
+  (el.checkVisibility?.({ visibilityProperty: true }) ??
+    !el.closest("[hidden]"))
 
 export {
   createToolbarController,

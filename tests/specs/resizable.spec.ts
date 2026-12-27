@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url"
 import { expect, test } from "../fixtures"
 import {
   center,
@@ -339,6 +340,36 @@ test.describe("pointer", () => {
     await expect(sidebarHandle(page)).toHaveAttribute("aria-valuenow", "25")
   })
 
+  test("a double-click on a handle with no collapsible panel beside it puts the handle back where it started", async ({
+    page,
+  }) => {
+    const start = await previewHandle(page).getAttribute("aria-valuenow")
+    await drag(page, await center(previewHandle(page)), { x: -60 })
+    await expect(previewHandle(page)).not.toHaveAttribute(
+      "aria-valuenow",
+      start!
+    )
+    const moved = await center(previewHandle(page))
+    await page.mouse.dblclick(moved.x, moved.y)
+    await expect(previewHandle(page)).toHaveAttribute("aria-valuenow", start!)
+    expect(await status(page, "Committed")).toContain(":handle-reset")
+  })
+
+  test("a double-click on a later handle puts it back where it sat, after an earlier handle moved", async ({
+    page,
+  }) => {
+    await drag(page, await center(previewHandle(page)), { x: -60 })
+    await drag(page, await center(sidebarHandle(page)), { x: 60 })
+    const sidebar = Number(
+      await sidebarHandle(page).getAttribute("aria-valuenow")
+    )
+    const moved = await center(previewHandle(page))
+    await page.mouse.dblclick(moved.x, moved.y)
+    await expect
+      .poll(() => status(page, "Committed"))
+      .toContain(`:${sidebar},${75 - sidebar},25:handle-reset`)
+  })
+
   test("a press just beside the thin handle drags it", async ({ page }) => {
     const box = (await sidebarHandle(page).boundingBox())!
     await drag(page, { x: box.x + box.width + 3, y: box.y + 100 }, { x: 40 })
@@ -635,5 +666,30 @@ test.describe("touch", () => {
     )
     expect(before - after).toBeGreaterThan(10)
     expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  })
+})
+
+test.describe("web.css", () => {
+  const webCss = fileURLToPath(
+    new URL("../../packages/core/src/web.css", import.meta.url)
+  )
+
+  test("a panel collapsed to nothing takes no room, and one collapsed to a strip keeps its padding", async ({
+    page,
+    framework,
+  }) => {
+    test.skip(framework !== "web", "Plain markup, the same in every framework.")
+    await page.setContent(`
+      <div data-slot="resizable" style="display: flex; width: 600px">
+        <div data-slot="resizable-panel" id="gone" data-collapsed inert style="flex: 0 1 0%">Files</div>
+        <div data-slot="resizable-panel" id="strip" data-collapsed style="flex: 0 1 48px">Icons</div>
+        <div data-slot="resizable-panel" style="flex: 1 1 0%">Editor</div>
+      </div>
+    `)
+    await page.addStyleTag({ path: webCss })
+    const width = (id: string) =>
+      page.locator(`#${id}`).evaluate((el) => el.getBoundingClientRect().width)
+    expect(await width("gone")).toBe(0)
+    await expect(page.locator("#strip")).toHaveCSS("padding-left", "16px")
   })
 })

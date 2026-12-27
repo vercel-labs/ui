@@ -5,7 +5,11 @@
 // on the listbox engine and the selection model Combobox shares.
 import type { ItemsOf } from "../../foundation/lists/listbox-value"
 import { type AsyncOptionsStatus } from "../../foundation/lists/async-options"
-import { type Modal, type PopupResult } from "../../foundation/popups/popup"
+import {
+  type Modal,
+  type PopupFocusTarget,
+  type PopupResult,
+} from "../../foundation/popups/popup"
 import { pointerModalAttribute } from "../../foundation/popups/modal-attribute"
 import {
   type PortalProps,
@@ -19,6 +23,7 @@ import {
   type ListFilter,
   type ListHighlightDetails,
   type ListStatusState,
+  type ReadonlyListData,
 } from "../../foundation/lists/listbox"
 import {
   type ItemIconProps,
@@ -289,9 +294,9 @@ type SelectSharedOptions<T = string> = PortalProps & {
   /** Runs once the list has finished opening or closing, after any animation. */
   onOpenChangeComplete?: (open: boolean) => void
   /** The items as data. Renders the list for you, and lets the trigger show labels and find items by typing before the list has ever opened. */
-  items?: ListData<T>
+  items?: ReadonlyListData<T>
   /** Items shown instead of `items` while the search field is empty, like recent choices. Groups work, like `{ type: "group", label: "Recent", items }`. Needs `items` and a `SelectInput`. */
-  emptyItems?: ListData<T>
+  emptyItems?: ReadonlyListData<T>
   /** The text in the search field, which filters the list. Pass it to control it. Closing the list empties it. */
   query?: string
   /** The search field's text at first, when uncontrolled. */
@@ -396,6 +401,29 @@ type SelectValueProps = {
 }
 
 /**
+ * Where focus goes when the list opens. `"auto"` picks the selected item, or
+ * the search field when there is one. `"content"` focuses the list itself and
+ * `"none"` leaves focus where it is. A CSS selector, an element or a function
+ * picks a specific element.
+ * @experimental
+ */
+type SelectInitialFocus =
+  | "auto"
+  | "content"
+  | "none"
+  | (string & {})
+  | HTMLElement
+  | (() => HTMLElement | null | undefined)
+
+/**
+ * Where focus goes when the list closes while focus was inside it.
+ * `"trigger"` returns it to the trigger and `"none"` leaves it. A CSS
+ * selector, an element or a function picks a specific element.
+ * @experimental
+ */
+type SelectFinalFocus = PopupFocusTarget
+
+/**
  * Props of the content, in every framework.
  * @stable
  */
@@ -426,6 +454,16 @@ type SelectContentProps = PositionProps &
      * @defaultValue false
      */
     alignItemWithTrigger?: boolean
+    /**
+     * Where focus goes when the list opens. Opening with touch focuses the list itself so no on-screen keyboard appears, unless this is set to something other than `"auto"`.
+     * @defaultValue "auto"
+     */
+    initialFocus?: SelectInitialFocus
+    /**
+     * Where focus goes when the list closes while focus is inside it.
+     * @defaultValue "trigger"
+     */
+    finalFocus?: SelectFinalFocus
     /**
      * Whether the list stays in the page, hidden, while closed. Its content keeps its state between opens.
      * @defaultValue false
@@ -707,6 +745,8 @@ export {
   type SelectController,
   type SelectDismissReason,
   type SelectEmptyState,
+  type SelectFinalFocus,
+  type SelectInitialFocus,
   type SelectInputState,
   type SelectItemIconProps,
   type SelectItemIconState,

@@ -507,6 +507,35 @@ describe("createStickToBottom", () => {
     expect(el.scrollTop).toBe(400)
   })
 
+  test("a scroll up nobody made, as when content shrinks and grows back in one frame, keeps following", () => {
+    const el = scroller(100, () => 500)
+    const log = createStickToBottom()
+    cleanups.push(log.connect(el))
+    el.scrollTop = 300
+    el.dispatchEvent(new Event("scroll"))
+    expect(log.get().following).toBe(true)
+    expect(el.scrollTop).toBe(400)
+    el.dispatchEvent(new PointerEvent("pointerdown"))
+    el.scrollTop = 300
+    el.dispatchEvent(new Event("scroll"))
+    expect(log.get().following).toBe(false)
+  })
+
+  test("a drag on a custom scrollbar beside the scroller lets go", () => {
+    const root = document.body.appendChild(document.createElement("div"))
+    const el = root.appendChild(scroller(100, () => 500))
+    const thumb = root
+      .appendChild(document.createElement("div"))
+      .appendChild(document.createElement("div"))
+    thumb.parentElement!.setAttribute("aria-hidden", "true")
+    const log = createStickToBottom()
+    cleanups.push(log.connect(el))
+    thumb.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))
+    el.scrollTop = 300
+    el.dispatchEvent(new Event("scroll"))
+    expect(log.get().following).toBe(false)
+  })
+
   test("a key a field or a widget inside uses keeps following, and one for the scroller lets go", () => {
     const el = scroller(100, () => 500)
     const field = el.appendChild(document.createElement("input"))
@@ -734,11 +763,17 @@ describe("createTransfer", () => {
   type BoardState = { lists: TransferLists; moving: TransferDraft | null }
   const board = definePrimitive({
     name: "kanban",
-    options: { lists: "value", limit: "number", step: "callback" },
+    options: {
+      lists: "value",
+      limit: "number",
+      step: "callback",
+      saving: "boolean",
+    },
     state: (options: {
       lists: TransferLists
       limit?: number
       step?: (commit: () => void) => void
+      saving?: boolean
     }): BoardState => ({
       lists: options.lists,
       moving: null,
@@ -746,7 +781,9 @@ describe("createTransfer", () => {
     sync: (options) => ({ lists: options.lists }),
     api: (context) => {
       const set = vi.fn((value: TransferLists, _details: object) => {
-        context.store.set({ lists: value })
+        if (!context.options().saving) {
+          context.store.set({ lists: value })
+        }
         return true
       })
       const transfer = createTransfer<BoardState>(context, {
@@ -890,6 +927,38 @@ describe("createTransfer", () => {
     })
     transfer.drop()
     expect(set.mock.calls[0][0]).toEqual({ todo: ["b", "z"], done: ["a", "c"] })
+  })
+
+  test("a card dropped while its lists are on the way isn't moving, and the next move starts from the lists on screen", () => {
+    vi.useFakeTimers()
+    try {
+      const instance = board({
+        id: "k",
+        lists: { todo: ["a", "b"], done: [] },
+        saving: true,
+      })
+      cleanups.push(() => instance.destroy())
+      const { transfer, set } = instance.api
+      transfer.keydown(key(" "), "a")
+      transfer.keydown(key("ArrowRight"), "a")
+      transfer.keydown(key(" "), "a")
+      expect(transfer.lists(instance.get())).toEqual({
+        todo: ["b"],
+        done: ["a"],
+      })
+      expect(transfer.moving(instance.get(), "a")).toBe(false)
+      expect(transfer.dragging(instance.get(), "a")).toBe(false)
+      vi.advanceTimersByTime(100)
+      transfer.grab("b")
+      expect(transfer.moving(instance.get(), "b")).toBe(true)
+      transfer.moveTo("done", 1)
+      transfer.drop()
+      expect(set.mock.calls.at(-1)![0]).toEqual({ todo: [], done: ["a", "b"] })
+      transfer.move("a", "todo", 0)
+      expect(set.mock.calls.at(-1)![0]).toEqual({ todo: ["a"], done: ["b"] })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   test("an item the owner deletes mid-move ends the move", () => {
@@ -1044,6 +1113,39 @@ describe("createTransfer", () => {
     expect(document.querySelector("[data-drag-preview]")).toBeNull()
     expect(set).toHaveBeenCalledTimes(1)
     expect(instance.get().lists).toEqual({ todo: ["b"], doing: ["c", "a"] })
+  })
+
+  test("a pointer drop lands where it points in a list that renders only the items in view", async () => {
+    const todo = Array.from({ length: 10 }, (_, index) => `t${index}`)
+    const instance = board({ id: "k", lists: { todo, doing: ["x"] } })
+    cleanups.push(() => instance.destroy())
+    const { transfer, set } = instance.api
+    const list = rectBox(0, 0, 100, 120)
+    const doing = rectBox(120, 0, 100, 200)
+    cleanups.push(
+      transfer.bindList(list, "todo"),
+      transfer.bindList(doing, "doing"),
+      transfer.bindItem(rectBox(120, 0, 100, 40, doing), "x")
+    )
+    for (const index of [4, 5, 6]) {
+      const top = (index - 4) * 40
+      cleanups.push(
+        transfer.bindItem(rectBox(0, top, 100, 40, list), todo[index])
+      )
+    }
+    document.elementsFromPoint = () => []
+    cleanups.push(
+      () => delete (document as Partial<Document>).elementsFromPoint
+    )
+
+    transfer.pointerdown(pointer("pointerdown", 170, 20), "x")
+    document.dispatchEvent(pointer("pointermove", 160, 20))
+    await frame()
+    document.dispatchEvent(pointer("pointermove", 50, 55))
+    await frame()
+    document.dispatchEvent(pointer("pointerup", 50, 55))
+    expect(set).toHaveBeenCalledTimes(1)
+    expect(instance.get().lists.todo.indexOf("x")).toBe(5)
   })
 })
 

@@ -1,7 +1,8 @@
 import { trusted } from "./trusted"
 
 let modality: "keyboard" | "pointer" = "pointer"
-let installed = false
+// Each document listens on its own, like an iframe a page renders into.
+const installed = new WeakSet<Document>()
 // Whether `trackInput` has an install waiting on a microtask.
 let scheduled = false
 let restoring = false
@@ -89,21 +90,22 @@ function focusedBefore(
   return from && !inside(from) ? from : undefined
 }
 
-function install() {
-  if (installed || typeof document === "undefined") {
+function install(doc = typeof document === "undefined" ? undefined : document) {
+  if (!doc || installed.has(doc)) {
     return
   }
-  installed = true
-  document.addEventListener("keydown", noteKeydown, true)
-  document.addEventListener("keyup", noteKey, true)
-  document.addEventListener("pointerdown", notePress, true)
-  document.addEventListener("focusin", noteFocus, true)
-  document.addEventListener("touchstart", notePress, {
+  installed.add(doc)
+  doc.addEventListener("keydown", noteKeydown, true)
+  doc.addEventListener("keyup", noteKey, true)
+  doc.addEventListener("pointerdown", notePress, true)
+  doc.addEventListener("focusin", noteFocus, true)
+  doc.addEventListener("touchstart", notePress, {
     capture: true,
     passive: true,
   })
-  window.addEventListener("blur", (event) => {
-    if (event.target === window) {
+  const view = doc.defaultView
+  view?.addEventListener("blur", (event) => {
+    if (event.target === view) {
       windowLeft = true
     }
   })
@@ -115,18 +117,21 @@ function install() {
  * that calls it as it's made reads no `document` then, as on a server. Safe
  * to call often.
  */
-function trackInput() {
-  if (installed || scheduled) {
+function trackInput(el?: Element) {
+  if (el) {
+    install(el.ownerDocument)
+    return
+  }
+  if (scheduled) {
     return
   }
   scheduled = true
-  queueMicrotask(install)
+  queueMicrotask(() => install())
 }
 
 // A pointer with no size and no pressure is one assistive technology made up,
-// like VoiceOver's double tap on iOS, rather than a finger or a mouse.
-// TalkBack's double tap on Android comes as a one-pixel mouse with no pressure
-// and no click count, which no real mouse sends: their pressure is 0.5.
+// like VoiceOver's double tap on iOS. TalkBack's on Android is a one-pixel mouse
+// with no pressure or click count, which some desktop clicks send too.
 function isSyntheticPointer(event: PointerEvent) {
   if (event.type === "pointermove") {
     return false
@@ -136,6 +141,8 @@ function isSyntheticPointer(event: PointerEvent) {
   }
   return (
     event.pointerType === "mouse" &&
+    typeof navigator !== "undefined" &&
+    navigator.maxTouchPoints > 0 &&
     event.width === 1 &&
     event.height === 1 &&
     event.pressure === 0 &&
@@ -223,7 +230,7 @@ function isFocusFromKeyboard() {
 
 // Moves focus back after a popup closed, marked as a restoration while it happens.
 function restoreFocus(el: HTMLElement) {
-  install()
+  install(el.ownerDocument)
   restoring = true
   try {
     el.focus({ preventScroll: true })
@@ -235,7 +242,7 @@ function restoreFocus(el: HTMLElement) {
 // Moves focus into a popup that's opening, marked so a tooltip on the element
 // it lands on stays closed: the user opened the popup, not the tooltip.
 function moveFocus(el: HTMLElement) {
-  install()
+  install(el.ownerDocument)
   moving = true
   try {
     el.focus({ preventScroll: true })
@@ -244,23 +251,21 @@ function moveFocus(el: HTMLElement) {
   }
 }
 
-// The modality a popup starts in, from how it opened. Anything but a pointer,
-// like a key or a screen reader's virtual click, counts as the keyboard.
+// The modality a popup starts in, from how it opened or an input source.
+// Anything but a pointer, like a key or a screen reader's virtual click,
+// counts as the keyboard.
 const modalityOf = (opener: string) =>
-  opener === "pointer" || opener === "touch"
+  /^(pointer|touch|hover|mouse|pen)$/.test(opener)
     ? ("pointer" as const)
     : ("keyboard" as const)
 
-// Writes data-modality, "keyboard" or "pointer", on a popup for how the user
-// works in it now, so highlighted items can be styled by it. Virtual focus
-// never matches :focus-visible, so this is the hook. It starts from how the
-// popup opened, then follows key presses on the popup or `keys` (like a
-// combobox input that keeps focus), and pointer presses or moves of more than
-// 2px on the popup. Returns a cleanup.
+// Virtual focus never matches :focus-visible, so data-modality is the hook.
+// `keys`, like a combobox's input, is read at each press, so a trigger that
+// took the popup over counts. A move counts past 2px.
 function trackModality(
   el: HTMLElement,
   initial: "keyboard" | "pointer",
-  keys: () => (HTMLElement | undefined)[] = () => []
+  keys?: () => (HTMLElement | undefined)[]
 ) {
   let current = initial
   let last: { x: number; y: number } | undefined
@@ -271,17 +276,25 @@ function trackModality(
     }
   }
   write(initial)
-  const onKey = (event: KeyboardEvent) => {
-    if (
-      event.metaKey ||
-      event.ctrlKey ||
-      /^(Meta|Control|Alt|Shift)$/.test(event.key)
-    ) {
+  const onKey = (event: Event) => {
+    const { metaKey, ctrlKey, key } = event as KeyboardEvent
+    if (metaKey || ctrlKey || /^(Meta|Control|Alt|Shift)$/.test(key)) {
       return
     }
-    write("keyboard")
+    const path = event.composedPath()
+    if (
+      path.includes(el) ||
+      keys?.().some((own) => own && path.includes(own))
+    ) {
+      write("keyboard")
+    }
   }
-  const onDown = () => write("pointer")
+  // A screen reader's press stays keyboard use, as it started.
+  const onDown = (event: PointerEvent) => {
+    if (sourceOf(event) !== "virtual") {
+      write("pointer")
+    }
+  }
   const onMove = (event: PointerEvent) => {
     const point = { x: event.clientX, y: event.clientY }
     const moved = last && Math.hypot(point.x - last.x, point.y - last.y) > 2
@@ -290,22 +303,54 @@ function trackModality(
       write("pointer")
     }
   }
-  const targets = [
-    el,
-    ...keys().filter((target): target is HTMLElement => !!target),
-  ]
-  for (const target of targets) {
-    target.addEventListener("keydown", onKey, true)
-  }
+  // A document listener sees a closed shadow root only as its host, so the
+  // root the popup is in listens too.
+  const roots = keys
+    ? new Set<Node>([el.getRootNode(), el.ownerDocument])
+    : [el]
+  roots.forEach((root) => root.addEventListener("keydown", onKey, true))
   el.addEventListener("pointerdown", onDown, true)
   el.addEventListener("pointermove", onMove, true)
   return () => {
-    for (const target of targets) {
-      target.removeEventListener("keydown", onKey, true)
-    }
+    roots.forEach((root) => root.removeEventListener("keydown", onKey, true))
     el.removeEventListener("pointerdown", onDown, true)
     el.removeEventListener("pointermove", onMove, true)
     el.removeAttribute("data-modality")
+  }
+}
+
+// For a list that stays in the page, like Command's: only while focus is in
+// it, starting from how the user works when focus comes in, like a Tab.
+function trackInlineModality(el: HTMLElement) {
+  install(el.ownerDocument)
+  let stop: (() => void) | undefined
+  const end = () => {
+    stop?.()
+    stop = undefined
+  }
+  const start = () => {
+    end()
+    stop = trackModality(el, modalityOf(currentSource()))
+  }
+  const onFocusIn = (event: FocusEvent) => {
+    if (!el.contains(event.relatedTarget as Node | null)) {
+      start()
+    }
+  }
+  const onFocusOut = (event: FocusEvent) => {
+    if (!el.contains(event.relatedTarget as Node | null)) {
+      end()
+    }
+  }
+  if (el.contains((el.getRootNode() as Document | ShadowRoot).activeElement)) {
+    start()
+  }
+  el.addEventListener("focusin", onFocusIn)
+  el.addEventListener("focusout", onFocusOut)
+  return () => {
+    el.removeEventListener("focusin", onFocusIn)
+    el.removeEventListener("focusout", onFocusOut)
+    end()
   }
 }
 
@@ -316,6 +361,7 @@ export {
   moveFocus,
   restoreFocus,
   sourceOf,
+  trackInlineModality,
   trackInput,
   trackModality,
 }

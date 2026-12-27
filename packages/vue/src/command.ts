@@ -9,12 +9,14 @@ import {
   type CommandActionDetails,
   type CommandController,
   type CommandData,
+  type CommandDataItem,
   type CommandPagesChangeReason,
   type CommandQueryChangeReason,
   type CommandValueChangeDetails,
   type ListAnnouncement,
   type SearchFilter,
 } from "@ui-sdk/core/command"
+import type { ReadonlyListData } from "@ui-sdk/core/renderer"
 import {
   defineComponent,
   Fragment,
@@ -26,6 +28,7 @@ import {
   type PropType,
   type VNode,
 } from "vue"
+import { useReported } from "./action-errors"
 import {
   hasChild,
   NotPlaced,
@@ -105,8 +108,8 @@ const Command = withElement(
       onAction: Function as PropType<
         (value: string, details: CommandActionDetails) => unknown
       >,
-      items: Array as PropType<CommandData>,
-      emptyItems: Array as PropType<CommandData>,
+      items: Array as PropType<ReadonlyListData<string, CommandDataItem>>,
+      emptyItems: Array as PropType<ReadonlyListData<string, CommandDataItem>>,
       filter: {
         type: [String, Boolean, Function] as PropType<SearchFilter<string>>,
         default: undefined,
@@ -135,9 +138,11 @@ const Command = withElement(
     },
     slots: Object as PartSlots<typeof commandPrimitive, "root">,
     setup(props, { slots, emit }) {
+      const reported = useReported()
       const command = usePrimitive(commandPrimitive, () => ({
         ...copyProps(props),
         value: orModel(props.value, props.modelValue),
+        onAction: reported(props.onAction),
         onValueChange: (
           value: string | null,
           details: CommandValueChangeDetails
@@ -251,6 +256,7 @@ const CommandItem = withElement(
         label: props.label ?? props.value,
         shortcut: props.shortcut,
       }))
+      const reported = useReported()
       const item = () => {
         const key = props.value ?? generated
         return {
@@ -262,7 +268,7 @@ const CommandItem = withElement(
           shortcut: props.shortcut,
           page: props.page,
           index: props.index,
-          onSelect: props.onSelect,
+          onSelect: reported(props.onSelect),
           group,
           inPage,
           data,

@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url"
 import type { Locator, Page } from "@playwright/test"
 import {
   entered,
@@ -109,12 +110,13 @@ test.describe("pointer", () => {
     await expect(link(page, "Blog")).toBeHidden()
   })
 
-  test("resting on another trigger on the way to the open panel switches to it", async ({
+  test("resting on another trigger on the way to the open panel switches to it after 100ms", async ({
     page,
     open,
   }) => {
     await page.clock.install()
     await open("navigation-menu")
+    await page.clock.pauseAt((await pageNow(page)) + 1000)
     const products = (await trigger(page, "Products").boundingBox())!
     await page.mouse.move(products.x + products.width - 6, products.y + 6)
     await page.clock.runFor(100)
@@ -125,8 +127,9 @@ test.describe("pointer", () => {
       resources.y + resources.height - 4,
       { steps: 4 }
     )
-    await expect(link(page, "Analytics")).toBeVisible()
-    await page.clock.runFor(300)
+    await page.clock.runFor(90)
+    await expect(link(page, "Blog")).toBeHidden()
+    await page.clock.runFor(60)
     await expect(link(page, "Blog")).toBeVisible()
   })
 
@@ -563,6 +566,30 @@ test.describe("viewport", () => {
     }).toPass()
   })
 
+  test("switching panels resizes the viewport without a ResizeObserver loop", async ({
+    page,
+  }) => {
+    const errors = await page.evaluateHandle(() => {
+      const messages: string[] = []
+      window.addEventListener("error", (event) => messages.push(event.message))
+      return messages
+    })
+    for (const [name, panelLink] of [
+      ["Products", "Analytics"],
+      ["Resources", "Blog"],
+      ["Products", "Analytics"],
+      ["Resources", "Blog"],
+    ]) {
+      await trigger(page, name).click()
+      await expect(link(page, panelLink)).toBeVisible()
+    }
+    await expect(async () => {
+      const box = (await viewport(page).boundingBox())!
+      expect(Math.round(box.width)).toBe(202)
+    }).toPass()
+    expect(await errors.jsonValue()).toEqual([])
+  })
+
   test("the viewport moves to the newly open trigger", async ({ page }) => {
     await trigger(page, "Products").hover()
     await expect(link(page, "Analytics")).toBeVisible()
@@ -753,5 +780,34 @@ test.describe("nested", () => {
     await expect(page).toHaveURL(/#courses$/)
     await expect(link(page, "Courses")).toBeHidden()
     await expect(link(page, "Blog")).toBeHidden()
+  })
+})
+
+test.describe("web.css", () => {
+  const webCss = fileURLToPath(
+    new URL("../../packages/core/src/web.css", import.meta.url)
+  )
+
+  test("a disabled trigger looks disabled and doesn't fill on hover", async ({
+    page,
+    framework,
+  }) => {
+    test.skip(framework !== "web", "Plain markup, the same in every framework.")
+    await page.setContent(`
+      <button data-slot="navigation-menu-trigger" id="off" disabled data-disabled>Orders</button>
+      <button data-slot="navigation-menu-trigger" id="on">Blog</button>
+    `)
+    await page.addStyleTag({ path: webCss })
+    const off = page.locator("#off")
+    const box = (await off.boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await expect(off).toHaveCSS("opacity", "0.5")
+    await expect(off).toHaveCSS("cursor", "not-allowed")
+    await expect(off).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
+    await page.locator("#on").hover()
+    await expect(page.locator("#on")).not.toHaveCSS(
+      "background-color",
+      "rgba(0, 0, 0, 0)"
+    )
   })
 })

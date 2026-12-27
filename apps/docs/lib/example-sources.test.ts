@@ -82,6 +82,13 @@ test("Markdown includes the complete named source and caption, even when the pre
   expect(markdown).not.toContain("<ComponentExample")
 })
 
+test("Markdown expands an example with an attribute that has no value", async () => {
+  writeFiles({ "basic.tsx": source })
+  const markdown = await pageMarkdown(writePage("inspect"), "react", () => null)
+  expect(markdown).toContain(`\`\`\`tsx title="basic.tsx"\n${source}`)
+  expect(markdown).not.toContain("<ComponentExample")
+})
+
 test("compact Markdown keeps the caption without expanding the example", async () => {
   writeFiles({ "basic.tsx": source })
   const markdown = await pageMarkdown(writePage(), "react", () => null, {
@@ -142,6 +149,15 @@ test("web.md loads web.js and leaves out the imports that define tags", async ()
   )
   expect(page).toContain("- [Button](/docs/web-components/components/button):")
   expect(page).not.toContain("Defined by")
+  const pinned = await frameworkLlms("web-components", link, {
+    site: "https://ui-sdk.dev",
+    release: "1.2.0",
+  })
+  expect(pinned).toContain(
+    '<script type="module" src="https://ui-sdk.dev/web@1.2.0.js"></script>'
+  )
+  expect(pinned).toContain('from "https://ui-sdk.dev/web@1.2.0/core.js"')
+  expect(pinned).not.toContain("https://ui-sdk.dev/web.js")
   expect(await frameworkLlms("web-components", link)).toContain(
     'Defined by `import "@ui-sdk/web/button"`.'
   )

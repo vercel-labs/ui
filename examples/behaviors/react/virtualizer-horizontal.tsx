@@ -28,7 +28,7 @@ const strip = definePrimitive({
     return { virtual }
   },
   slots: (slot) => ({
-    root: slot<{}, { items: VirtualItem[] }>({
+    root: slot<object, { items: VirtualItem[] }>({
       state: (state) => ({ items: state.items }),
       attrs: () => ({ tabindex: "0", style: css({ overflow: "auto" }) }),
       bind: (el, { api }) => api.virtual.connect(el),
@@ -51,9 +51,8 @@ const strip = definePrimitive({
           position: "absolute",
           top: "0",
           bottom: "0",
-          left: "0",
+          "inset-inline-start": `${props.start}px`,
           width: `${dayWidth}px`,
-          transform: `translateX(${props.start}px)`,
         }),
       }),
     }),

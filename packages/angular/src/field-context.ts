@@ -17,6 +17,17 @@ type FieldScope = {
 
 const FieldContext = new InjectionToken<FieldScope>("ui-sdk field")
 
+// The field its own label and error belong to. A popup's content closes
+// FieldContext to the controls inside it, and these still reach the field.
+const FieldParts = new InjectionToken<FieldScope>("ui-sdk field parts")
+
+// For a popup's content: a field around the popup doesn't reach the controls
+// inside it. A Field on the content's own element still does.
+const closedToField = {
+  provide: FieldContext,
+  useFactory: () => inject(FieldParts, { self: true, optional: true }),
+}
+
 // What a FieldDescription describes: the nearest Field, or a FieldSet when no
 // Field is closer.
 const FieldDescribed = new InjectionToken<
@@ -39,24 +50,28 @@ const merge = (own: Attrs, control: Attrs) => {
   return merged
 }
 
-// The author's own id and description on the control, which the field keeps.
+// The author's own id, description and label on the control, which the
+// field keeps.
 // Read from the template, since the element may hold what the server wrote.
 function controlProps() {
   const read = (name: string) =>
     inject(new HostAttributeToken(name), { optional: true }) ?? undefined
-  const props = { id: read("id"), describedBy: read("aria-describedby") }
+  const props = {
+    id: read("id"),
+    describedBy: read("aria-describedby"),
+    label: read("aria-label"),
+  }
   return () => props
 }
 
-/**
- * Controls inside a field take its name and disabled state, and its ids and
- * validity through `joined`, which goes to the `usePart` of the element the
- * label names. Undefined outside a field. Call it in a field initializer.
- * `props` replaces the id and description read from the element.
- * @experimental
- */
-function useFieldControl(
-  props: () => { id?: string; describedBy?: string } = controlProps()
+// `useFieldControl` for this package's controls, whose `props` also give the
+// control's own `aria-label`, which names it in place of the field's label.
+function useJoinField(
+  props: () => {
+    id?: string
+    describedBy?: string
+    label?: string
+  } = controlProps()
 ) {
   const context = inject(FieldContext, { optional: true })
   if (!context) {
@@ -77,11 +92,25 @@ function useFieldControl(
   }
 }
 
+/**
+ * Controls inside a field take its name and disabled state, and its ids and
+ * validity through `joined`, which goes to the `usePart` of the element the
+ * label names. Undefined outside a field. Call it in a field initializer.
+ * `props` replaces the id and description read from the element.
+ * @experimental
+ */
+function useFieldControl(props?: () => { id?: string; describedBy?: string }) {
+  return useJoinField(props)
+}
+
 export {
+  closedToField,
   controlProps,
   FieldContext,
   FieldDescribed,
+  FieldParts,
   type FieldScope,
   FieldSetContext,
   useFieldControl,
+  useJoinField,
 }

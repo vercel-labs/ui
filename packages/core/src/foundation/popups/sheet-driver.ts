@@ -3,6 +3,7 @@
 // everything else (geometry, effects, modality, focus) and hears back through
 // these callbacks. Swapping drivers changes how the sheet moves, nothing else.
 import type { SheetConfig, SheetSnapReason } from "../motion/machine"
+import { backdated } from "../motion/presence"
 import { setStyle } from "../platform/style"
 import type { PhysicalSide } from "../platform/sides"
 import type { SheetMotion } from "./sheet-effects"
@@ -82,6 +83,7 @@ function startAt(animation: Animation, startTime: number) {
     animation.pause()
   } else {
     animation.startTime = startTime
+    backdated.add(animation)
   }
 }
 
@@ -121,6 +123,26 @@ function sampleTranslate(
 const reducedSettle = 200
 const reducedFade = 150
 
+function reducedMotionSettle(from: number, to: number, isFade: boolean) {
+  const duration = isFade ? reducedFade : reducedSettle
+  const ease = (t: number) => 1 - (1 - t) ** 3
+  const at = (elapsed: number) => Math.min(1, Math.max(0, elapsed / duration))
+  // A fade keeps the sheet in place, so the effects it drives, like the
+  // backdrop's dim, follow its linear opacity down to the edge.
+  const shown = Math.max(from, to)
+  const fadeAt = (elapsed: number) => {
+    const t = at(elapsed)
+    return t === 1 ? to : shown * (from < to ? t : 1 - t)
+  }
+  return {
+    duration,
+    easing: "cubic-bezier(0.33, 1, 0.68, 1)",
+    extentAt: isFade
+      ? fadeAt
+      : (elapsed: number) => from + (to - from) * ease(at(elapsed)),
+  }
+}
+
 // Sets inline styles and returns a function that puts back what was there,
 // property by property, unless something else changed it since.
 function setStyles(el: HTMLElement, styles: Record<string, string>) {
@@ -134,8 +156,7 @@ export {
   afterFirstFrame,
   closedExtentFor,
   openHold,
-  reducedFade,
-  reducedSettle,
+  reducedMotionSettle,
   sampleTranslate,
   setStyles,
   startAt,

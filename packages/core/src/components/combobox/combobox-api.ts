@@ -11,13 +11,9 @@ import type {
   ComboboxValueChangeReason,
 } from "./combobox"
 import { createComboboxKeyboard } from "./combobox-keyboard"
-import {
-  modalityOf,
-  restoreFocus,
-  trackModality,
-} from "../../foundation/kernel/modality"
+import { restoreFocus } from "../../foundation/kernel/modality"
 import { type FieldName } from "../../foundation/lists/field-name"
-import { deriveOpen, type PopupOpener } from "../../foundation/popups/popup"
+import { deriveOpen } from "../../foundation/popups/popup"
 import {
   createPopup,
   type PopupState,
@@ -84,6 +80,9 @@ type ComboboxState = PopupState & {
   fieldName: FieldName
   // An input sits outside the content, so a trigger beside it can leave the tab order.
   inlineInput: boolean
+  // The input was authored outside the content, so it stays a field's control
+  // while a sheet holds it in the content's header.
+  inputBesideTrigger: boolean
   multiple: boolean
   maxSelected: number | undefined
   disabled: boolean
@@ -161,6 +160,7 @@ function initialComboboxState(
     labeled: false,
     fieldName: null,
     inlineInput: false,
+    inputBesideTrigger: false,
     maxSelected: options.maxSelected,
     pending: false,
     error: undefined,
@@ -233,7 +233,6 @@ function comboboxApiBody(
       return { query: label }
     }
   })
-  let openedBy: PopupOpener = "imperative"
   // A choice is setting the value, and sets the text itself with its own reason.
   let committing = false
   // The highlight to place once the list has mounted, after an arrow key opened it.
@@ -251,8 +250,25 @@ function comboboxApiBody(
   const inputElement = () => element("input")
   const anchorElement = () => element("chips") ?? element("input")
   const contentElement = () => popup.element() ?? element("content")
+  // An input in the popup searches instead of showing the value, unless a
+  // sheet moved it into its header.
+  const inPopup = (input: HTMLElement | undefined) =>
+    !!input &&
+    !!contentElement()?.contains(input) &&
+    !element("header")?.contains(input)
+  // Placed below an input of its own, the popup would move it and follow it.
+  const placedAgainst = () => {
+    const input = element("input")
+    return (
+      element("chips") ??
+      (inPopup(input) ? (element("trigger") ?? input) : input)
+    )
+  }
   const touchPress = createTouchPress()
   context.onDestroy(touchPress.cancel)
+  // Off by default with `allowCustomValue`, so Enter keeps typed text as blur does.
+  const autoHighlight = () =>
+    options().autoHighlight ?? !options().allowCustomValue
   const editable = () => {
     const state = store.get()
     return !isDisabled(state) && !state.readOnly
@@ -262,12 +278,29 @@ function comboboxApiBody(
   // over a value's label filters by nothing, but the list keeps its items.
   let emptyBeforeComposition = false
 
-  // The text the list filters by. A single combobox showing its value's label
-  // shows every item until the user types.
-  const filterQuery = () => {
+  // A single combobox showing its value's label shows every item until the user
+  // types, and `emptyItems` show while the input is empty, not while it shows the label.
+  const listView = () => {
     const { query, dirty, multiple, composingFrom } = store.get()
-    return composingFrom ?? (multiple || dirty ? query : "")
+    return {
+      query: composingFrom ?? (multiple || dirty ? query : ""),
+      empty: composingFrom === null ? !query.trim() : emptyBeforeComposition,
+    }
   }
+  // The input's text goes back as the list closes, but the list keeps what it
+  // showed until its exit animation ends. The listing first reads it as `open`
+  // turns false, before `onOpenChange` puts the text back.
+  let exitView: ReturnType<typeof listView> | null = null
+  let choiceView: ReturnType<typeof listView> | null = null
+  const shownView = () => {
+    const { open, mounted } = store.get()
+    if (open || !mounted) {
+      exitView = null
+      return listView()
+    }
+    return (exitView ??= choiceView ?? listView())
+  }
+  const filterQuery = () => shownView().query
 
   const listControl = createListControl<
     ComboboxOptions<any, any>,
@@ -275,11 +308,7 @@ function comboboxApiBody(
     ComboboxValueChangeReason
   >(context, {
     focus: () => (store.get().focusInList ? "real" : "virtual"),
-    // While the input is empty, not while it shows the value's label.
-    showEmpty: () =>
-      store.get().composingFrom === null
-        ? !store.get().query.trim()
-        : emptyBeforeComposition,
+    showEmpty: () => shownView().empty,
     filter: () => options().filter ?? "contains",
     query: filterQuery,
     contentElement,
@@ -296,14 +325,11 @@ function comboboxApiBody(
     skip: (key) => key.startsWith("\u0000"),
   })
   const { change, toKey, listbox, selection, setValue, needsList } = listControl
+  const held = () => selection.of(change.latest("value"))
 
-  const maxReached = () => {
+  const maxReached = (values: readonly unknown[] = selection.values()) => {
     const { multiple, maxSelected } = store.get()
-    return (
-      multiple &&
-      maxSelected !== undefined &&
-      selection.values().length >= maxSelected
-    )
+    return multiple && maxSelected !== undefined && values.length >= maxSelected
   }
   keepListing(store, listbox, {
     entry: (key, value) =>
@@ -351,19 +377,14 @@ function comboboxApiBody(
           revertQuery(closed.reason as ComboboxOpenChangeReason)
         }
       },
-      onShow() {
-        const el = element("content")
-        if (el) {
-          return trackModality(el, modalityOf(openedBy), () => [inputElement()])
-        }
-      },
+      modalityKeys: () => [inputElement()],
       open({ event, by }, open) {
         if (!editable()) {
           return
         }
         // A touch open never focuses the popup, so the on-screen keyboard stays,
         // unless it opens a sheet, which takes focus so the keyboard stays closed.
-        openedBy =
+        const openedBy =
           by === "touch" && presentation.resolve() !== "sheet"
             ? "pointer"
             : (by ?? "imperative")
@@ -391,6 +412,12 @@ function comboboxApiBody(
   const presentation = kit.internal.presentation
   const { show, hide } = control
 
+  // Text set from code, not typed, highlights nothing of its own, unless
+  // `autoHighlight` is "always". A controlled query counts as typed only
+  // while it's the text the user typed.
+  let typedQuery: string | null = null
+  const queryTyped = () =>
+    typedQuery !== null && store.get().query === typedQuery
   function setQuery(
     query: string,
     {
@@ -405,6 +432,7 @@ function comboboxApiBody(
       composing?: boolean
     } = {}
   ) {
+    typedQuery = reason === "input-change" ? query : null
     store.set({ dirty })
     return change("query", query, { reason, event, composing })
   }
@@ -437,7 +465,7 @@ function comboboxApiBody(
   }
 
   function selectedLabel() {
-    const value = selection.values()[0]
+    const value = held().values[0]
     return value === undefined ? "" : selection.labelOf(value)
   }
 
@@ -449,8 +477,9 @@ function comboboxApiBody(
     }
     listbox.remember(toKey(query), query, query)
     if (store.get().multiple) {
-      if (!selection.isSelected(toKey(query), query) && !maxReached()) {
-        setValue([...selection.values(), query], {
+      const { values, has } = held()
+      if (!has(toKey(query), query) && !maxReached(values)) {
+        setValue([...values, query], {
           reason: "input-change",
           event,
         })
@@ -491,23 +520,26 @@ function comboboxApiBody(
     if (!dirty) {
       return
     }
-    if (cleared && reason === "escape-key" && !selection.values().length) {
+    if (cleared && reason === "escape-key" && !held().values.length) {
       commit(cleared.value, "escape-key")
     }
     setQuery(selectedLabel(), { reason })
   }
 
-  // What `autoHighlight` highlights: the first match while there's text, an
+  // What `autoHighlight` highlights: the first match while there's typed text, an
   // item over a create option, and without text the selected item, or with
   // "always" the first. Undefined when it highlights nothing of its own.
   function autoTarget() {
-    const mode = options().autoHighlight
+    const mode = autoHighlight()
     const list = listbox
       .entries()
       .filter((entry) => !isSelectAll(entry.key) && !entry.disabled)
     const items = list.filter((entry) => !entry.pinned)
-    if (filterQuery()) {
-      return mode ? ((items[0] ?? list[0])?.key ?? null) : undefined
+    const text = filterQuery()
+    if (text) {
+      return mode === "always" || (mode && queryTyped())
+        ? ((itemLabelled(text, items) ?? items[0] ?? list[0])?.key ?? null)
+        : undefined
     }
     if (mode !== "always" && mode !== "selected") {
       return undefined
@@ -532,7 +564,10 @@ function comboboxApiBody(
     const target = autoTarget()
     const follows =
       target !== undefined && (fresh || !kept || current === placed)
-    const next = follows ? target : kept ? current : null
+    // Emptied text, or text set from code, drops the highlight typing placed,
+    // so Enter doesn't choose it.
+    const dropped = target === undefined && current === placed
+    const next = follows ? target : kept && !dropped ? current : null
     settling = true
     try {
       if (next !== current) {
@@ -563,9 +598,17 @@ function comboboxApiBody(
     }
     listbox.remember(key, entry.label, entry.value)
     if (state.multiple) {
+      const now = held()
+      if (
+        !entry.pinned &&
+        !now.has(key, entry.value) &&
+        maxReached(now.values)
+      ) {
+        return
+      }
       // A canceled choice leaves the text, which is what the user is filtering with.
       if (
-        !setValue(selection.toggled(key, entry.value), {
+        !setValue(selection.toggled(key, entry.value, change.latest("value")), {
           reason: "item-press",
           event,
         })
@@ -579,12 +622,18 @@ function comboboxApiBody(
       }
       return
     }
-    const chosen = commit(entry.value, "item-press", event)
-    setQuery(chosen ? entry.label : selectedLabel(), {
-      reason: "item-press",
-      event,
-    })
-    hide({ reason: "item-press", event })
+    // The label goes in while the list is still open, so it closes on the view from before.
+    choiceView = listView()
+    try {
+      const chosen = commit(entry.value, "item-press", event)
+      setQuery(chosen ? entry.label : selectedLabel(), {
+        reason: "item-press",
+        event,
+      })
+      hide({ reason: "item-press", event })
+    } finally {
+      choiceView = null
+    }
   }
 
   function remove(value: unknown, event?: Event) {
@@ -593,7 +642,7 @@ function comboboxApiBody(
     }
     // A chip leaves no trace on screen, so screen readers hear it went.
     if (
-      setValue(selection.without(toKey(value)), {
+      setValue(selection.without(toKey(value), change.latest("value")), {
         reason: "remove-press",
         event,
       })
@@ -622,7 +671,7 @@ function comboboxApiBody(
     if (store.get().composingFrom === null) {
       emptyBeforeComposition = !store.get().query.trim()
     }
-    const composing = composingInput(store, event, filterQuery)
+    const composing = composingInput(store, event, () => listView().query)
     if (
       !setQuery(text, {
         reason: "input-change",
@@ -636,13 +685,8 @@ function comboboxApiBody(
       // Canceled: the input shows the text it had.
       input.value = store.get().query
     }
-    const selected = selection.values()[0]
-    // An input in the popup searches instead of showing the value, unless a
-    // sheet moved it into its header.
-    const searches =
-      !!input &&
-      !!contentElement()?.contains(input) &&
-      !element("header")?.contains(input)
+    const selected = held().values[0]
+    const searches = inPopup(input)
     if (
       !state.multiple &&
       !searches &&
@@ -656,7 +700,7 @@ function comboboxApiBody(
       revertQuery("focus-out")
     } else if (!store.get().open) {
       // Items that mount with the list get the first highlight once they have.
-      if (options().autoHighlight && text) {
+      if (autoHighlight() && filterQuery()) {
         pendingHighlight = "first"
       }
       show({ event, by: "keyboard", reason: "input-change" })
@@ -667,7 +711,7 @@ function comboboxApiBody(
   const keyboard = createComboboxKeyboard({
     store,
     listbox,
-    selection,
+    selected: () => held().values,
     show,
     hide,
     choose,
@@ -697,6 +741,7 @@ function comboboxApiBody(
     silent: () => elements(context, "status").length > 0,
     empty: () => elements(context, "empty").length > 0,
     announcement: () => options().announcement,
+    onDestroy: context.onDestroy,
   })
 
   const api = {
@@ -714,7 +759,7 @@ function comboboxApiBody(
       if (!editable()) {
         return false
       }
-      const selected = listOf(store.get().value).length > 0
+      const selected = held().values.length > 0
       // A canceled change keeps the value, and the input keeps its label.
       if (selected && !setValue(selection.empty(), { reason, event })) {
         return false
@@ -750,6 +795,7 @@ function comboboxApiBody(
     // Internal. Used by slots and adapters.
     internal: {
       ...listControl.internal,
+      latestValue: () => change.latest("value"),
       context,
       // Read by the agent bridge, which takes text that isn't an item only with it.
       allowCustomValue: () => !!options().allowCustomValue,
@@ -817,7 +863,7 @@ function comboboxApiBody(
       ownsElement,
       inputElement,
       controlElement: inputElement,
-      anchorElement,
+      anchorElement: placedAgainst,
       filterQuery,
       labelOf: selection.labelOf,
       // Before the items mount, like on the server, the adapter finds the
@@ -833,17 +879,13 @@ function comboboxApiBody(
         const target = pendingHighlight
         pendingHighlight = null
         if (!store.get().focusInList) {
-          const mode = options().autoHighlight
+          const mode = autoHighlight()
           if (
             mode === "always" ||
             (mode === "selected" && autoTarget() !== undefined)
           ) {
             settleHighlight(false)
-          } else if (
-            target === "first" &&
-            options().autoHighlight &&
-            filterQuery()
-          ) {
+          } else if (target === "first" && mode && filterQuery()) {
             settleHighlight()
           } else if (target) {
             listbox.move(target)
@@ -920,12 +962,13 @@ function comboboxApiBody(
 
   // Turned on after typing, `autoHighlight` highlights the best match once
   // the options are handed over.
-  let autoMode = options().autoHighlight
+  let autoMode = autoHighlight()
   context.onOptions((next) => {
-    if (next.autoHighlight === autoMode) {
+    const mode = next.autoHighlight ?? !next.allowCustomValue
+    if (mode === autoMode) {
       return
     }
-    autoMode = next.autoHighlight
+    autoMode = mode
     queueMicrotask(() => {
       if (store.get().open) {
         settleHighlight(false)

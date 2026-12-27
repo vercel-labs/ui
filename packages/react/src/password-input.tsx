@@ -66,7 +66,6 @@ function PasswordInput({
  * @stable
  */
 function PasswordInputControl({
-  id,
   render,
   ...props
 }: Omit<
@@ -87,11 +86,11 @@ function PasswordInputControl({
   const element = {
     ...props,
     value,
-    defaultValue,
+    defaultValue: value === undefined ? defaultValue : undefined,
     onChange: props.onChange ?? (value === undefined ? undefined : ignore),
     render: controlRender(field, "input", render),
   }
-  return usePart(passwordInput, "control", { id }, element, "input")
+  return usePart(passwordInput, "control", { id: props.id }, element, "input")
 }
 
 /**

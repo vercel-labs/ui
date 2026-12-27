@@ -12,7 +12,6 @@ form attributes come from <PasswordInput>.
   import { usePasswordInput } from "./context"
 
   let {
-    id,
     render,
     children,
     ...rest
@@ -20,11 +19,12 @@ form attributes come from <PasswordInput>.
 
   const passwordInput = usePasswordInput("PasswordInputControl")
   const control = useHandlePart(passwordInput, "control", () => ({
-    id: id ?? undefined,
+    id: rest.id ?? undefined,
   }))
   const field = passwordInput.field?.control(
     () => control.attrs.id as string | undefined,
-    () => rest["aria-describedby"]
+    () => rest["aria-describedby"],
+    () => rest["aria-label"]
   )
   // A controlled value is the DOM property, which the spread writes on every
   // change. A default is the `value` attribute, which a form reset returns to,

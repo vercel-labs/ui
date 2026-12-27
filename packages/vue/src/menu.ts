@@ -38,6 +38,7 @@ import {
   type PropType,
   type VNode,
 } from "vue"
+import { useReported } from "./action-errors"
 import {
   hasChild,
   NotPlaced,
@@ -46,6 +47,7 @@ import {
 } from "./children"
 import { defineItemIcon } from "./item-icon"
 import { MenubarKey } from "./menubar-context"
+import { FieldKey } from "./field-context"
 import {
   containerProp,
   type PopupContainer,
@@ -171,10 +173,12 @@ const Menu = /* @__PURE__ */ renderless(
         onValueChange: (value: string, details: MenuValueChangeDetails) =>
           emit("valueChange", value, details),
       }
+      const reported = useReported()
       const menu = usePrimitive(menuPrimitive, () => ({
         ...copyProps(props, "container"),
         open: orModel(props.open, props.modelValue),
         menubar: menubar ? () => menubar.api : undefined,
+        onAction: reported(props.onAction),
         ...callbacks,
       }))
       useControllerEntry(() => props.controller, menu)
@@ -303,6 +307,8 @@ const MenuContent = withPayload(
       },
       slots: Object as PartSlots<typeof menuPrimitive, "content">,
       setup(props) {
+        // A field around the popup doesn't reach into it: a control inside is its own.
+        provide(FieldKey, null)
         usePlaceContent()
         const menu = useMenu()
         const fromRoot = inject(ContainerKey, () => undefined)
@@ -358,7 +364,12 @@ const MenuItem = withElement(
     setup(props, { slots }) {
       const menu = useMenu()
       const id = useId()
-      const item = () => ({ ...copyProps(props), id })
+      const reported = useReported()
+      const item = () => ({
+        ...copyProps(props),
+        id,
+        onSelect: reported(props.onSelect),
+      })
       return usePart(menu, "item", item, undefined, {
         tag: "div",
         children: (state) => [

@@ -1,11 +1,9 @@
 import {
   bindPanel,
-  bindTriggerElement,
   createPendingReason,
   focusPressedTrigger,
   hiddenAttrs,
   openAttrs,
-  triggerKeydown,
 } from "../../foundation/disclosure/disclosure"
 import { isDisabled, watchFormDisabled } from "../../foundation/forms/form"
 import { stateAndRenders } from "../../foundation/motion/panel"
@@ -25,6 +23,7 @@ import { direct } from "../../foundation/kernel/live"
 import { trackInput } from "../../foundation/kernel/modality"
 import { awake } from "../../foundation/kernel/part"
 import { createChange } from "../../foundation/kernel/input-source"
+import { bindButtonElement } from "../../foundation/platform/button"
 
 /**
  * Why a collapsible opened or closed: its trigger was pressed, find in page
@@ -214,7 +213,7 @@ const collapsiblePrimitive = /* @__PURE__ */ definePrimitive({
       open: boolean,
       { reason: why = "imperative", event }: Cause = {}
     ) {
-      if (store.get().open === open) {
+      if (change.latest("open") === open) {
         return false
       }
       reason.set(why)
@@ -232,7 +231,7 @@ const collapsiblePrimitive = /* @__PURE__ */ definePrimitive({
       setOpen,
       open: (cause?: Cause) => setOpen(true, cause),
       close: (cause?: Cause) => setOpen(false, cause),
-      toggle: (cause?: Cause) => setOpen(!store.get().open, cause),
+      toggle: (cause?: Cause) => setOpen(!change.latest("open"), cause),
       focus: () => element("trigger")?.focus(),
       internal: {
         triggerElement: () => element("trigger"),
@@ -263,7 +262,7 @@ const collapsiblePrimitive = /* @__PURE__ */ definePrimitive({
         "data-disabled": isDisabled(state) ? "" : undefined,
       }),
       asleep(el, { store }) {
-        trackInput()
+        trackInput(el)
         return watchFormDisabled(el, store)
       },
     }),
@@ -291,10 +290,9 @@ const collapsiblePrimitive = /* @__PURE__ */ definePrimitive({
         focusPressedTrigger(el)
         api.toggle({ reason: "trigger-press", event })
       },
-      on: { keydown: (event, { el }) => triggerKeydown(event, el) },
       asleep(el) {
-        trackInput()
-        return bindTriggerElement(el)
+        trackInput(el)
+        return bindButtonElement(el, { links: true })
       },
       bind(_el, { store }) {
         settleFlag(store, "panel")

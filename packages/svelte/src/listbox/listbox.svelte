@@ -7,14 +7,14 @@ An always-visible list to choose one option from, or several with `multiple`.
   import type { ChangeDetails } from "@ui-sdk/core"
   import {
     listbox as listboxPrimitive,
-    type ListData,
     type ListHighlightDetails,
     type ListboxController,
     type ListboxState,
     type ListboxValueChangeReason,
   } from "@ui-sdk/core/listbox"
+  import type { ReadonlyListData } from "@ui-sdk/core/renderer"
   import { sameShape } from "../bindable.svelte"
-  import { useFieldControl } from "../field/context"
+  import { useJoinField } from "../field/context"
   import Part from "../part.svelte"
   import { provideInstance } from "../instance"
   import { readOnlyOf } from "../text-control"
@@ -73,7 +73,7 @@ An always-visible list to choose one option from, or several with `multiple`.
     /** Whether the list scrolls the option keys move to into view, and the selected option when it first shows. */
     keepInView?: boolean
     /** The items as data. Renders them for you. */
-    items?: ListData<any>
+    items?: ReadonlyListData<any>
     /** The string an item's value submits as and is identified by, for object values. */
     itemToValue?: (value: any) => string
     /** Whether an item's value is the selected value, for object values that aren't the same object. */
@@ -99,7 +99,7 @@ An always-visible list to choose one option from, or several with `multiple`.
   } = $props()
 
   const id = $props.id()
-  const field = useFieldControl()
+  const field = useJoinField()
   const listbox = usePrimitive(listboxPrimitive, () => ({
     id,
     get value() {
@@ -137,7 +137,8 @@ An always-visible list to choose one option from, or several with `multiple`.
   const root = useHandlePart(listbox, "root")
   const control = field?.control(
     () => rest.id as string | undefined,
-    () => rest["aria-describedby"]
+    () => rest["aria-describedby"],
+    () => rest["aria-label"]
   )
   // The hidden inputs that take part in a form: one for the value, or one
   // more per value with `multiple`. The input's attributes change with the

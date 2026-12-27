@@ -22,7 +22,7 @@ import {
   type ChangeOptions,
   type CommitDetails,
 } from "../../foundation/kernel/details"
-import { isComposing, on } from "../../foundation/kernel/events"
+import { isComposing, on, onDocument } from "../../foundation/kernel/events"
 import type {
   PrimitiveContext,
   PrimitiveOptions,
@@ -264,7 +264,7 @@ function otpInputApiBody(
   ) {
     const { pattern, maxLength } = store.get()
     const code = cleanCode(value, pattern, maxLength)
-    const previous = store.get().value
+    const previous = change.latest("value")
     if (!change("value", code, { reason, event })) {
       return false
     }
@@ -352,7 +352,8 @@ function otpInputApiBody(
       return
     }
     afterDelete = !!(event as InputEvent).inputType?.startsWith("delete")
-    const { pattern, maxLength, value: previous } = store.get()
+    const { pattern, maxLength } = store.get()
+    const previous = change.latest("value")
     let next = el.value
     if (next !== previous && !isValidCode(next, pattern, maxLength)) {
       // An input method owns its text until it commits; it goes back then.
@@ -438,7 +439,8 @@ function otpInputApiBody(
     reason: OTPInputValueChangeReason,
     event: Event
   ) {
-    const { pattern, maxLength, value } = store.get()
+    const { pattern, maxLength } = store.get()
+    const value = change.latest("value")
     const code = pastedCode(text, pattern)
     if (!code) {
       return
@@ -605,8 +607,8 @@ function otpInputApiBody(
       on(el, "select", () => syncSelection(el)),
       // Selection changes fire on the input in newer engines, and on the document in all.
       on(el, "selectionchange", () => syncSelection(el)),
-      on(doc, "selectionchange", () => syncSelection(el)),
-      on(
+      onDocument(doc, "selectionchange", () => syncSelection(el)),
+      onDocument(
         doc,
         "reset",
         (event) => {
@@ -618,7 +620,7 @@ function otpInputApiBody(
           }
           afterReset(event, () => write(store.get().initial, "reset"))
         },
-        { capture: true }
+        true
       ),
       watchFieldsets(el, (disabled) => store.set({ formDisabled: disabled })),
     ]

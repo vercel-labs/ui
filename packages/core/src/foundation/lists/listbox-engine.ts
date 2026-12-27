@@ -7,6 +7,7 @@
 // a list nobody types into, like Listbox, doesn't ship it.
 import { dev, warn } from "#dev"
 import { moveIndex, scrollToShow } from "../focus/collection"
+import { watchMoveWait } from "../focus/move-wait"
 import { itemKey } from "../kernel/item-key"
 import { createOrder, isAfter } from "../kernel/order"
 import { createTypeahead, labelOf } from "../text/typeahead"
@@ -53,6 +54,16 @@ type ListData<T = string, Item extends ListItem<T> = ListItem<T>> = (
   Item | ListGroup<T, Item> | ListSeparator | (T & string)
 )[]
 
+type ReadonlyGroup<T, Item extends ListItem<T>> = Omit<ListGroup, "items"> & {
+  items: readonly (Item | (T & string))[]
+}
+
+// What an `items` option takes. A list is only read, so its arrays can be
+// readonly, and `ListData` fits as it is.
+type ReadonlyListData<T, Item extends ListItem<T> = ListItem<T>> = readonly (
+  Item | ReadonlyGroup<T, Item> | ListSeparator | (T & string)
+)[]
+
 /**
  * How typing narrows the list. `"contains"` keeps items whose label or keywords
  * contain the text, and `"startsWith"` those that start with it, ignoring case
@@ -92,8 +103,41 @@ const isGroup = <T>(entry: ListData<T>[number]): entry is ListGroup<T> =>
 const isSeparator = <T>(entry: ListData<T>[number]): entry is ListSeparator =>
   typeof entry === "object" && "type" in entry && entry.type === "separator"
 
+// The first `maxVisible` items of data, with the groups and separators between them.
+function capData<T>(data: ListData<T>, maxVisible: number) {
+  const result: ListData<T> = []
+  let left = maxVisible
+  let cut = false
+  for (const entry of data) {
+    if (left <= 0) {
+      cut = true
+      break
+    }
+    if (isGroup(entry)) {
+      const items = entry.items.slice(0, left)
+      left -= items.length
+      cut ||= items.length < entry.items.length
+      result.push(cut ? { ...entry, items } : entry)
+    } else {
+      result.push(entry)
+      left -= isSeparator(entry) ? 0 : 1
+    }
+  }
+  if (!cut) {
+    return data
+  }
+  while (result.length && isSeparator(result[result.length - 1])) {
+    result.pop()
+  }
+  return result
+}
+
 // Every item in data, in order, with the group it's in.
-function flattenData<T>(data: ListData<T>, toKey: (value: unknown) => string) {
+function flattenData<T>(
+  items: ReadonlyListData<T>,
+  toKey: (value: unknown) => string
+) {
+  const data = items as ListData<T>
   const entries: ListEntry[] = []
   for (let index = 0; index < data.length; index++) {
     const entry = data[index]
@@ -173,6 +217,27 @@ function revealInList(el: HTMLElement, stop: HTMLElement | undefined) {
   }
 }
 
+// A list on the page, like an inline command palette, can run past the
+// window's edge, so the page follows its item while focus is in the list or
+// on its field. A highlight it picks itself, like its first item, doesn't.
+function revealInWindow(el: HTMLElement, list: HTMLElement | undefined) {
+  const doc = el.ownerDocument
+  const focused = doc.activeElement
+  const controls = focused?.getAttribute("aria-controls")?.split(/\s+/)
+  const inUse =
+    !!list &&
+    !!focused &&
+    (list.contains(focused) || (!!list.id && !!controls?.includes(list.id)))
+  const view = doc.defaultView
+  if (!inUse || !view) {
+    return
+  }
+  const { top, bottom } = el.getBoundingClientRect()
+  if (top < 0 || bottom > view.innerHeight) {
+    el.scrollIntoView?.({ block: "nearest", inline: "nearest" })
+  }
+}
+
 // What a mounted item says about itself, read live, so a changed label or
 // disabled state applies at once. A pinned entry, like a combobox's create
 // option, is never filtered, and comes after data items.
@@ -201,7 +266,7 @@ type KnownItem = {
 type ListEmptyState = {
   /** Whether results are loading. */
   loading: boolean
-  /** Whether no item matches. */
+  /** Whether no item matches. False while results load and after a load fails. */
   empty: boolean
   /** The text the list is filtered by. */
   query: string
@@ -222,7 +287,7 @@ type ListStatusState = {
  * @stable
  */
 type ListHighlightDetails = {
-  /** The item's index among the visible items, for a virtualizer to scroll to. -1 when nothing is highlighted. */
+  /** The item's index among the visible items, for a virtualizer to scroll to. With `items`, options pinned around them, like select all or create, don't count. -1 when nothing is highlighted, or a pinned option is. */
   index: number
   /** The event behind it, if any. */
   event?: Event
@@ -264,6 +329,8 @@ function createListboxEngine(
     query: () => string
     // Whether data items are sorted by how well they match, best first.
     rank?: () => boolean
+    // How many data items show at most, after filtering.
+    maxVisible?: () => number | undefined
     loop: () => boolean
     // Whether keys pass over disabled items, like a native select.
     skipDisabled?: boolean
@@ -275,6 +342,8 @@ function createListboxEngine(
     onHighlight?: (key: string | null, index: number, event?: Event) => void
     // The list, which takes focus back when its focused item leaves.
     container?: () => HTMLElement | undefined
+    // Registers a cleanup for when the owner is destroyed.
+    onDestroy?: (cleanup: () => void) => void
     // The outermost element that may scroll to reveal an item, like the popup
     // content around the list, so the page never scrolls. Defaults to `container`.
     scrollRoot?: () => HTMLElement | undefined
@@ -314,6 +383,7 @@ function createListboxEngine(
         query: string
         filter: unknown
         rank: boolean
+        maxVisible: number | undefined
         list: ListData<unknown>
         flat: ListEntry[]
         keys?: Set<string>
@@ -439,18 +509,25 @@ function createListboxEngine(
     const query = config.query()
     const filter = config.filter()
     const rank = config.rank?.() ?? false
+    const maxVisible = config.maxVisible?.()
     if (
       visibleMemo?.data !== source.data ||
       visibleMemo.query !== query ||
       visibleMemo.filter !== filter ||
-      visibleMemo.rank !== rank
+      visibleMemo.rank !== rank ||
+      visibleMemo.maxVisible !== maxVisible
     ) {
-      const list = filtering.data(source.data, query, filter, { rank })
+      const filtered = filtering.data(source.data, query, filter, { rank })
+      const list =
+        maxVisible === undefined
+          ? filtered
+          : capData(filtered, Math.max(0, maxVisible))
       visibleMemo = {
         data: source.data,
         query,
         filter,
         rank,
+        maxVisible,
         list,
         flat: list === source.data ? source.flat : flatten(list),
       }
@@ -461,7 +538,10 @@ function createListboxEngine(
   // The data items that match a query, when there is one. Parts the app
   // renders for the others hide, like the ones a data list leaves out.
   function matchingKeys() {
-    const visible = config.query().trim() ? visibleData() : undefined
+    const visible =
+      config.query().trim() || config.maxVisible?.() !== undefined
+        ? visibleData()
+        : undefined
     return (
       visible && (visible.keys ??= new Set(visible.flat.map(({ key }) => key)))
     )
@@ -587,6 +667,22 @@ function createListboxEngine(
     return before.length || after.length ? [...before, ...flat, ...after] : flat
   }
 
+  // An entry's index among the data's rows, which is what a virtualizer
+  // renders. Pinned entries, like a select-all option, have no row.
+  function rowOf(list: ListEntry[], index: number) {
+    if (index === -1 || !pinned.size || !visibleData()) {
+      return index
+    }
+    if (list[index].pinned) {
+      return -1
+    }
+    let before = 0
+    while (list[before].pinned) {
+      before++
+    }
+    return index - before
+  }
+
   // Mounted items that match, cached until the items, the query or a label change.
   function composedEntries() {
     const list = registry.list()
@@ -641,6 +737,21 @@ function createListboxEngine(
   const disabled = (entry: ListEntry) =>
     entry.disabled || !!config.blocked?.(entry)
 
+  function showing() {
+    const box = config.container?.()
+    return !!box && rendered(box)
+  }
+  function hidden(entry: ListEntry) {
+    const el = registry.get(entry.key)?.el
+    return !!el?.isConnected && !rendered(el)
+  }
+  // Items the page hides, like one shown only in some states, are out of the
+  // keys' reach. A list that isn't showing, like a closed popup's, keeps them.
+  const reachable = (from: string | null) =>
+    showing()
+      ? entries().filter((entry) => entry.key === from || !hidden(entry))
+      : entries()
+
   // An item by key: from data, a mounted item, or one whose label was remembered,
   // like a chosen item that left the list.
   function find(key: string | null) {
@@ -666,20 +777,46 @@ function createListboxEngine(
     }
   }
 
+  let frame = 0
+
   // Focuses a mounted item, or only scrolls it into view with virtual focus.
-  function reveal(el: HTMLElement, focus: boolean) {
+  // A list that new text or data just changed renders after this pass, so its
+  // item scrolls a frame later, from where it sits in the new list.
+  function reveal(
+    el: HTMLElement,
+    focus: boolean,
+    rerendering = false,
+    scroll = true
+  ) {
     if (focusMode() === "real" && focus && config.active()) {
       el.focus({ preventScroll: true })
     }
-    if (config.keepInView?.() !== false) {
-      revealInList(el, (config.scrollRoot ?? config.container)?.())
+    if (!scroll || config.keepInView?.() === false) {
+      return
     }
+    if (rerendering && typeof requestAnimationFrame === "function") {
+      frame ||= requestAnimationFrame(() => {
+        frame = 0
+        const key = store.get().highlighted
+        const current = key === null ? undefined : registry.get(key)?.el
+        if (current?.isConnected) {
+          reveal(current, false)
+        }
+      })
+      return
+    }
+    revealInList(el, (config.scrollRoot ?? config.container)?.())
+    revealInWindow(el, config.container?.())
   }
 
   // The highlight last scrolled into view, so one that mounts highlighted, like
   // a default value's, scrolls into view once, and not again each time a
   // virtualized list mounts it.
   let shown: string | null = null
+  // The text and data the list held when its first item mounted, then at
+  // each highlight it scrolled to.
+  let listedQuery: string | undefined
+  let listedItems: unknown
 
   function highlight(
     key: string | null,
@@ -689,14 +826,17 @@ function createListboxEngine(
     if (config.onHighlight || config.onLastReached) {
       const list = entries()
       const index = key === null ? -1 : indexOf(list, key)
-      config.onHighlight?.(key, index, event)
+      config.onHighlight?.(key, rowOf(list, index), event)
       if (config.onLastReached && index !== -1) {
         // Skipped items at the end can't be reached, so the last one left counts.
+        const visible = showing()
         let last = list.length - 1
-        if (config.skipDisabled) {
-          while (last > 0 && list[last].disabled) {
-            last--
-          }
+        while (
+          last > 0 &&
+          ((config.skipDisabled && list[last].disabled) ||
+            (visible && hidden(list[last])))
+        ) {
+          last--
         }
         if (index === last) {
           config.onLastReached()
@@ -709,7 +849,14 @@ function createListboxEngine(
     const el = registry.get(key)?.el
     if (el?.isConnected) {
       shown = key
-      reveal(el, focus)
+      const query = config.query()
+      const items = config.items()
+      const rerendering = query !== listedQuery || items !== listedItems
+      listedQuery = query
+      listedItems = items
+      // The pointer is already on the item, and scrolling would slide the
+      // next one under it.
+      reveal(el, focus, rerendering, event?.type !== "pointermove")
     }
   }
 
@@ -721,12 +868,12 @@ function createListboxEngine(
     // A page stops at the ends, as the APG asks, though the arrows wrap.
     { loop = config.loop() && Math.abs(Number(step)) === 1 } = {}
   ) {
-    const all = entries()
+    const current = store.get().highlighted
+    const all = reachable(current)
     const count = all.length
     if (!count) {
       return undefined
     }
-    const current = store.get().highlighted
     if (!config.skipDisabled) {
       const index = current === null ? -1 : indexOf(all, current)
       if (index !== -1 || typeof step !== "number") {
@@ -852,7 +999,7 @@ function createListboxEngine(
 
   // The next enabled item whose label starts with what the user typed, after `from`.
   function search(char: string, from: string | null) {
-    const list = entries().filter((entry) => !entry.pinned)
+    const list = reachable(from).filter((entry) => !entry.pinned)
     const found = typeahead(
       char,
       list.map((entry) => (disabled(entry) ? "" : entry.label)),
@@ -935,6 +1082,13 @@ function createListboxEngine(
     }
   }
 
+  let unwatchReturn: (() => void) | undefined
+  let destroyed = false
+  config.onDestroy?.(() => {
+    destroyed = true
+    unwatchReturn?.()
+  })
+
   // A highlighted item that mounts late, like in a virtualized list, takes focus.
   function focusWhenMounted(key: string, el: HTMLElement) {
     const shouldFocus = () => store.get().highlighted === key && config.active()
@@ -947,6 +1101,7 @@ function createListboxEngine(
     }
     queueMicrotask(() => {
       if (shouldFocus() && el.isConnected) {
+        unwatchReturn?.()
         reveal(el, true)
       }
     })
@@ -956,6 +1111,10 @@ function createListboxEngine(
     mountsVersion++
     if (dev) {
       warnIfShared(key, el)
+    }
+    if (listedQuery === undefined) {
+      listedQuery = config.query()
+      listedItems = config.items()
     }
     const entry = { key, el, meta }
     const remove = registry.add(entry)
@@ -1014,18 +1173,34 @@ function createListboxEngine(
   // list, so the keys keep working and the list stays open. An item still in
   // the data only scrolled out of a virtualized list, and stays highlighted.
   function left(key: string, el: HTMLElement) {
-    if (
-      registry.get(key) ||
-      dataEntry(key) ||
-      store.get().highlighted !== key
-    ) {
+    if (destroyed || registry.get(key) || store.get().highlighted !== key) {
+      return
+    }
+    const lost = focusMode() === "real" && config.active() && focusLost(el)
+    if (dataEntry(key)) {
+      if (lost) {
+        awaitReturn(key, el)
+      }
       return
     }
     store.set({ highlighted: null })
     config.onHighlight?.(null, -1)
-    if (focusMode() === "real" && config.active() && focusLost(el)) {
+    if (lost) {
       config.container?.()?.focus({ preventScroll: true })
     }
+  }
+
+  // A row scrolled out with focus, which drops to the page, takes it back when
+  // it renders again only until the person presses, types or focuses elsewhere.
+  function awaitReturn(key: string, el: HTMLElement) {
+    unwatchReturn?.()
+    unwatchReturn = watchMoveWait(el, () => {
+      unwatchReturn = undefined
+      if (store.get().highlighted === key) {
+        store.set({ highlighted: null })
+        config.onHighlight?.(null, -1)
+      }
+    })
   }
 
   return {
@@ -1183,6 +1358,7 @@ function createListboxEngine(
       config.emptyItems?.(),
       config.showEmpty?.(),
       config.rank?.(),
+      config.maxVisible?.(),
     ],
     // The keys of the items that match and can be chosen, in one group or in
     // all, leaving out pinned entries. For selecting all of them at once.
@@ -1225,6 +1401,28 @@ function createListboxEngine(
             registered.meta().group === group &&
             composedMatches(registered.key, registered.meta())
         )
+    },
+    // Whether filtering hides a composed group, or an item outside any group.
+    // A pinned option, like select all, is never filtered.
+    hidesGroup() {
+      if (data() || !config.query().trim()) {
+        return false
+      }
+      const shown = new Map<string, boolean>()
+      for (const registered of registry.list()) {
+        const { group, pinned } = registered.meta()
+        if (pinned) {
+          continue
+        }
+        if (group === undefined) {
+          if (!composedMatches(registered.key, registered.meta())) {
+            return true
+          }
+        } else if (!shown.get(group)) {
+          shown.set(group, composedMatches(registered.key, registered.meta()))
+        }
+      }
+      return [...shown.values()].includes(false)
     },
     element: (key: string) => registry.get(key)?.el,
     // Counts every label change, so a part showing a label can re-render.
@@ -1289,6 +1487,11 @@ function highlightedValue(listbox: Listbox, key: string | null) {
   return entry && !entry.pinned ? (entry.value ?? null) : null
 }
 
+const rendered = (el: HTMLElement) =>
+  !el.closest("[inert]") &&
+  (el.checkVisibility?.({ visibilityProperty: true }) ??
+    !el.closest("[hidden]"))
+
 export {
   createListboxEngine,
   highlightable,
@@ -1309,6 +1512,8 @@ export {
   type ListItem,
   type ListSeparator,
   type ListStatusState,
+  type ReadonlyListData,
   revealInList,
+  revealInWindow,
   toListItem,
 }

@@ -16,6 +16,7 @@ export {
 export {
   activateControl,
   findControl,
+  ownLabel,
   pressesInside,
   unfocusableControl,
 } from "./control"
@@ -78,6 +79,7 @@ export {
   afterReset,
   keepsValueOnReset,
   type TextControl,
+  watchDocumentReset,
   watchValue,
   writeValue,
   writingFromScript,

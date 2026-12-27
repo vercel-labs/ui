@@ -2,6 +2,7 @@ import type {
   Attrs,
   OptionsOf,
   Part,
+  PartAttributes,
   Primitive,
   PrimitiveInstance,
   PropSpec,
@@ -34,6 +35,7 @@ import {
 } from "@ui-sdk/core/renderer"
 import * as React from "react"
 import {
+  mergeClassNames,
   mergeProps,
   mergeRefs,
   mergeStyles,
@@ -261,26 +263,7 @@ function usePrimitive<P extends Primitive>(
       own.destroyed = false
       setInstance(create(carried(primitive, instance, options)))
     }
-    return () => {
-      own.mounted--
-      queueMicrotask(() => {
-        if (own.mounted || own.destroyed) {
-          return
-        }
-        release(instance)
-        const leave = () => {
-          own.destroyed = true
-          instance.destroy()
-        }
-        if (!anchors.has(instance)) {
-          owners?.register(own, instance, own)
-        } else if (inPage(instance)) {
-          hide(instance, leave)
-        } else {
-          leave()
-        }
-      })
-    }
+    return unmounted(own, instance)
   }, [instance])
 
   // Once every part in the commit bound, StrictMode's rebinds too: their store
@@ -289,20 +272,21 @@ function usePrimitive<P extends Primitive>(
 
   // One object for the instance's life, so context consumers never re-render
   // because of it. Parts subscribe to what they render through usePart.
-  const stable = React.useMemo(() => {
-    const handle: PrimitiveHandle<P> = {
-      primitive,
-      instance,
-      get state() {
-        return stateIn(this)
-      },
-      // Read when used, since reading it wakes an asleep instance.
-      get api() {
-        return instance.api as TypesOf<P>["api"]
-      },
-    }
-    return handle
-  }, [instance])
+  const stable = React.useMemo(() => handleOf(primitive, instance), [instance])
+
+  // What a provider around the root gives its parts, kept for the root's own
+  // part and a part outside it, like a trigger connected by a controller,
+  // which render again once it changes.
+  const given = useGiven(primitive)
+  if (given) {
+    givenAround.set(instance, given)
+  } else {
+    givenAround.delete(instance)
+  }
+  React.useLayoutEffect(
+    () => outsiders.get(instance)?.forEach((rerender) => rerender()),
+    [instance, given]
+  )
 
   if (preview) {
     const previewing = extendHandle(stable, {})
@@ -316,6 +300,50 @@ function usePrimitive<P extends Primitive>(
     return showing
   }
   return stable
+}
+
+// Made outside usePrimitive, like the cleanup below: a closure made in a
+// render keeps all of that render's variables alive, its options included,
+// for as long as React keeps the closure.
+function handleOf<P extends Primitive>(primitive: P, instance: ReturnType<P>) {
+  const handle: PrimitiveHandle<P> = {
+    primitive,
+    instance,
+    get state() {
+      return stateIn(this)
+    },
+    // Read when used, since reading it wakes an asleep instance.
+    get api() {
+      return instance.api as TypesOf<P>["api"]
+    },
+  }
+  return handle
+}
+
+function unmounted(
+  own: { mounted: number; destroyed: boolean },
+  instance: PrimitiveInstance
+) {
+  return () => {
+    own.mounted--
+    queueMicrotask(() => {
+      if (own.mounted || own.destroyed) {
+        return
+      }
+      release(instance)
+      const leave = () => {
+        own.destroyed = true
+        instance.destroy()
+      }
+      if (!anchors.has(instance)) {
+        owners?.register(own, instance, own)
+      } else if (inPage(instance)) {
+        hide(instance, leave)
+      } else {
+        leave()
+      }
+    })
+  }
 }
 
 // A render's options the instance doesn't have yet, the handles of the
@@ -669,7 +697,8 @@ function elementPropsFromAttrs(
   }
   const own = yieldToAuthor(
     slotAttrs,
-    (name) => user[propNames[name] ?? name] != null
+    (name) => user[propNames[name] ?? name] != null,
+    (name) => user[propNames[name] ?? name]
   )
   for (const name in own) {
     const raw = own[name]
@@ -686,7 +715,7 @@ function elementPropsFromAttrs(
     if (earlier === undefined) {
       result[prop] = value
     } else if (prop === "className" && earlier) {
-      result.className = `${earlier} ${value}`
+      result.className = mergeClassNames(earlier, value)
     } else if (prop === "style" && earlier) {
       result.style = mergeStyles(earlier, value)
     } else {
@@ -1020,6 +1049,8 @@ type Scope = {
   handle: PrimitiveHandle<Primitive>
   around: Record<string, Record<string, unknown>>
   shown?: Record<string, object>
+  // Reached through a controller, so outside the root.
+  connected?: boolean
 }
 type Scopes = {
   context: React.Context<Scope | null>
@@ -1042,20 +1073,71 @@ function scopeOf(primitive: Primitive) {
   return scope
 }
 
+// How parts find and apply what a `PartAttributesProvider` gives, set by its
+// module, so a page that never renders one ships none of that code.
+type Giving = {
+  context: (primitive: Primitive) => React.Context<PartAttributes | null>
+  props: (
+    given: PartAttributes,
+    slot: string,
+    props: Record<string, any>
+  ) => Record<string, any>
+}
+let giving: Giving | undefined
+const startGiving = (next: Giving) => void (giving ??= next)
+// The function a provider around each root gave, for a part outside it, and
+// how to render those parts again.
+const givenAround = new WeakMap<object, PartAttributes>()
+const outsiders = new WeakMap<object, Set<() => void>>()
+
+// `use`, so it may start reading once the provider's module loads.
+function useGiven(primitive: Primitive, read = true) {
+  return giving && read ? React.use(giving.context(primitive)) : null
+}
+
+// A part's children, `ref` and `render` aren't the theme's to drop, so a
+// function that leaves them out keeps them.
+function keepOwn(props: Record<string, any>, given: Record<string, any>) {
+  const kept: Record<string, any> = {}
+  for (const key of ["children", "ref", "render"]) {
+    if (props[key] !== undefined) {
+      kept[key] = props[key]
+    }
+  }
+  return Object.assign(kept, given)
+}
+
+// `slotIn` for the elements the package writes inside a part that a theme
+// styles too, like a calendar's week row.
+function useGivenSlotIn<P extends Primitive>(handle: PrimitiveHandle<P>) {
+  const given = useGiven(handle.primitive)
+  return <S extends SlotName<P>>(
+    name: S,
+    props?: PropsOf<P, S>,
+    user: Record<string, any> = {}
+  ) =>
+    slotIn(handle, name, props, given ? keepOwn(user, given(name, user)) : user)
+}
+
 /**
  * Shares an instance with the parts inside, for a root that renders no
  * element of its own, like a popover's.
  */
 function HandleScope({
   handle,
+  connected,
   children,
 }: {
   handle: PrimitiveHandle<Primitive>
+  connected?: boolean
   children?: React.ReactNode
 }) {
   const { context } = scopeOf(handle.primitive)
   const owner = (stables.get(handle) ?? handle) as typeof handle
-  const scope = React.useMemo(() => ({ handle: owner, around: {} }), [owner])
+  const scope = React.useMemo(
+    () => ({ handle: owner, around: {}, connected }),
+    [owner, connected]
+  )
   return <context.Provider value={scope}>{children}</context.Provider>
 }
 
@@ -1099,6 +1181,13 @@ type PartState<P extends Primitive, S extends SlotName<P>> =
   unknown extends StateOf<P, S> ? {} : StateOf<P, S>
 
 const baseScopes = new WeakMap<PrimitiveHandle<Primitive>, Scope>()
+
+// The scope a part that shares its props gave the parts inside, kept while its
+// props stay the same, so they don't render again for its own state.
+const sharedScopes = new WeakMap<
+  Part,
+  { inside: Scope; props: Record<string, unknown>; scope: Scope }
+>()
 
 function baseScopeOf(handle: PrimitiveHandle<Primitive>) {
   const owner = (stables.get(handle) ?? handle) as typeof handle
@@ -1148,22 +1237,40 @@ function usePart<
       `The ${primitive.name} ${slot} part must be used inside its root.`
     )
   }
+  // Inside its root, a part takes the nearest provider above it, like one a
+  // toast's own component renders. The root's part and one connected through
+  // a controller, the root's.
+  const nested = scope?.handle === owner && !scope.connected
+  const given = useGiven(primitive, nested) ?? givenAround.get(owner.instance)
+  const [, rerender] = React.useReducer((count: number) => count + 1, 0)
+  React.useLayoutEffect(() => {
+    if (nested) {
+      return
+    }
+    // Only when it rendered with another function than the root's now.
+    const check = () => {
+      if (givenAround.get(owner.instance) !== given) {
+        rerender()
+      }
+    }
+    let all = outsiders.get(owner.instance)
+    if (!all) {
+      outsiders.set(owner.instance, (all = new Set()))
+    }
+    all.add(check)
+    check()
+    return () => void all.delete(check)
+  }, [nested, owner.instance, given])
+  if (given) {
+    props = giving!.props(given, slot, props) as typeof props
+  }
   const render = props.render
   // An instance a part renders with its handle, like a root's, reaches the parts inside it.
   const inside = scope?.handle === owner ? scope : baseScopeOf(owner)
-  // The parts inside a keyed item take its key as its value, as every adapter's do.
-  const provided: Scope = provides.has(slot)
-    ? {
-        handle: inside.handle,
-        around: {
-          ...inside.around,
-          [slot]: keyed.has(slot)
-            ? { ...slotProps, value: (slotProps as { id?: string }).id }
-            : slotProps,
-        },
-        shown: { ...inside.shown, [slot]: slotProps as object },
-      }
-    : inside
+  const providesProps = provides.has(slot)
+  const shown = providesProps
+    ? { ...inside.shown, [slot]: slotProps as object }
+    : inside.shown
   const needsState =
     typeof render === "function" ||
     typeof props.className === "function" ||
@@ -1173,11 +1280,32 @@ function usePart<
     owner,
     slot as never,
     slotProps as never,
-    provided.shown,
+    shown,
     needsState,
     render as RenderProp<any> | undefined,
     (props as { id?: string }).id
   )
+  let provided = inside
+  if (providesProps) {
+    const last = sharedScopes.get(part)
+    const sharedProps = slotProps as Record<string, unknown>
+    if (last?.inside === inside && sameAttrs(last.props, sharedProps)) {
+      provided = last.scope
+    } else {
+      // The parts inside a keyed item take its key as its value, as every adapter's do.
+      provided = {
+        handle: inside.handle,
+        around: {
+          ...inside.around,
+          [slot]: keyed.has(slot)
+            ? { ...sharedProps, value: sharedProps.id }
+            : sharedProps,
+        },
+        shown,
+      }
+      sharedScopes.set(part, { inside, props: sharedProps, scope: provided })
+    }
+  }
   // Removed with its component, a part lets go in this commit, not a microtask later.
   React.useLayoutEffect(
     () => () => {
@@ -1558,10 +1686,14 @@ function sharesProps(primitive: Primitive, slot: string) {
 export {
   createParts,
   extendHandle,
+  useGivenSlotIn,
   HandleScope,
   mergeProps,
   mergeRefs,
   type GenericPartComponent,
+  type PartAttributes,
+  keepOwn,
+  startGiving,
   type PartComponent,
   type PartProps,
   type Parts,

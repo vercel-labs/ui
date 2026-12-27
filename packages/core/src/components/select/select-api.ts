@@ -1,7 +1,6 @@
 // Select's state and API: opening and closing, choosing items, the value and
 // its labels, and what the form asks of it.
 import { type AsyncOptionsStatus } from "../../foundation/lists/async-options"
-import { modalityOf, trackModality } from "../../foundation/kernel/modality"
 import {
   deriveOpen,
   openerOf,
@@ -11,6 +10,7 @@ import {
   createPopup,
   type PopupState,
 } from "../../foundation/popups/create-popup"
+import { initialFocusTarget } from "../../foundation/popups/popup-features"
 import { selectPreset } from "../../foundation/popups/popup-presets"
 import { revealInList, type ListData } from "../../foundation/lists/listbox"
 import {
@@ -135,8 +135,6 @@ function selectApiBody(
   )
   let pendingFocus: InitialHighlight = "selected"
   let alignOffset: number | undefined
-  // How the list last opened, for data-modality.
-  let openedBy: PopupOpener = "imperative"
 
   const triggerElement = () => element("trigger")
   const focusTrigger = (options?: FocusOptions) =>
@@ -198,10 +196,12 @@ function selectApiBody(
         hide({ reason, event, focus })
       },
       onOpenChange(open) {
+        // Measured again on each open, and kept while the list animates out,
+        // so it doesn't jump to put a newly chosen item over the trigger.
         if (open) {
+          alignOffset = undefined
           return
         }
-        alignOffset = undefined
         listbox.resetTyping()
         store.set({ highlighted: null })
       },
@@ -222,13 +222,6 @@ function selectApiBody(
         if (store.get().presentation === "sheet") {
           queueMicrotask(revealSelected)
         }
-        const el = element("content")
-        if (el) {
-          // With `virtualFocus`, the list's keys reach the trigger.
-          return trackModality(el, modalityOf(openedBy), () =>
-            store.get().virtualFocus ? [triggerElement()] : []
-          )
-        }
       },
       open(request, open) {
         const { event, by } = request
@@ -241,8 +234,7 @@ function selectApiBody(
         // aria-activedescendant, as a key would, rather than the popup a tap focuses.
         const intoList = opensIntoList(event)
         store.set({ focusInList: intoList })
-        openedBy = intoList ? "keyboard" : (by ?? openerOf(event))
-        open(openedBy)
+        open(intoList ? "keyboard" : (by ?? openerOf(event)))
       },
     }),
   })
@@ -260,9 +252,12 @@ function selectApiBody(
     }
   }
 
+  const chosenFocus = () =>
+    (kit.internal.contentProps().initialFocus ?? "auto") !== "auto"
+
   // Where focus goes once the list opens: the selected item, or the first or
   // last that can be chosen. With a search field, focus goes there and the
-  // item is only highlighted.
+  // item is only highlighted. The content's `initialFocus` overrides both.
   function initialFocus() {
     const list = listbox
       .entries()
@@ -277,8 +272,23 @@ function selectApiBody(
           ? list[0]
           : (selected ?? list[0])
     pendingFocus = "selected"
-    if (target) {
-      listbox.highlight(target.key, { focus: false })
+    const setting = kit.internal.contentProps().initialFocus ?? "auto"
+    const content = contentElement()
+    const chosen =
+      setting === "auto" || !content
+        ? null
+        : initialFocusTarget(content, setting)
+    // Enter chooses the highlighted item, so the highlight follows an item
+    // `initialFocus` picks.
+    const focusedItem =
+      chosen &&
+      list.find((entry) => listbox.element(entry.key)?.contains(chosen))
+    const highlighted = focusedItem ?? target
+    if (highlighted) {
+      listbox.highlight(highlighted.key, { focus: false })
+    }
+    if (chosen !== null) {
+      return chosen
     }
     if (searching()) {
       return (
@@ -344,7 +354,7 @@ function selectApiBody(
     }
     listbox.remember(key, entry.label, entry.value)
     if (state.multiple) {
-      setValue(selection.toggled(key, entry.value), {
+      setValue(selection.toggled(key, entry.value, change.latest("value")), {
         reason: "item-press",
         event,
       })
@@ -372,6 +382,7 @@ function selectApiBody(
     prepare,
     searchElement,
     popupKeyDown: (event) => popup.keydown(event),
+    latestOpen: control.latest,
   })
 
   // The anchor that puts the selected item over the trigger, or null when it doesn't fit.
@@ -445,6 +456,7 @@ function selectApiBody(
     // Internal. Used by slots and adapters.
     internal: {
       ...listControl.internal,
+      latestValue: () => change.latest("value"),
       context,
       focusTrigger,
       hooks,
@@ -459,6 +471,7 @@ function selectApiBody(
       choose,
       prepare,
       initialFocus,
+      chosenFocus,
       searchElement,
       filterQuery,
       matchQuery: filterQuery,

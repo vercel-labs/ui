@@ -9,10 +9,11 @@ import {
   type PopoverTriggerState,
 } from "@ui-sdk/core/popover"
 import * as React from "react"
+import { FieldContext } from "./field-context"
 import {
   Connected,
   renderPopup,
-  sheetViewport,
+  useSheetViewport,
   useOwnContainer,
   usePopupContainer,
   useControllerEntry,
@@ -151,10 +152,17 @@ function PopoverContent<Payload = unknown>({
   // The payload's type is the app's, from `Payload`; the part hands its state on as it is.
   const partProps = {
     ...props,
-    render: sheetViewport(handle, render),
+    render: useSheetViewport(handle, render),
   } as PartProps<"div", PopoverContentState>
   const element = usePart(handle, "content", content, partProps)
-  return element && (inline ? element : renderPopup(element, target))
+  // A field around the popup doesn't reach into it: a control inside is its own.
+  return (
+    element && (
+      <FieldContext.Provider value={null}>
+        {inline ? element : renderPopup(element, target)}
+      </FieldContext.Provider>
+    )
+  )
 }
 
 /**

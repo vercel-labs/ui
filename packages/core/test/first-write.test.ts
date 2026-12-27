@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The first write to an element takes a shorter path. It keeps what the
 // element's author gave it, and remembers what it wrote for the writes after.
-import { expect, test } from "vitest"
+import { expect, test, vi } from "vitest"
 import { checkedAttrs, openAttrs } from "../src/foundation/kernel/attrs"
 import { applyAttrs, releaseAttrs } from "../src/foundation/kernel/live"
 import { applyRenderAttrs } from "../src/foundation/kernel/render-attrs"
@@ -11,7 +11,7 @@ const element = (html: string) => {
   return document.body.firstElementChild as HTMLElement
 }
 
-test("a first write keeps an author's name and replaces a made label", () => {
+test("a first write keeps an author's name over the part's and a made label", () => {
   const el = element(
     `<div aria-label="Close dialog" aria-labelledby="ui-sdk-old-label"></div>`
   )
@@ -21,8 +21,32 @@ test("a first write keeps an author's name and replaces a made label", () => {
     "aria-labelledby": "ui-sdk-new-label",
   })
   expect(el.getAttribute("aria-label")).toBe("Close dialog")
-  expect(el.getAttribute("aria-labelledby")).toBe("ui-sdk-new-label")
+  expect(el.hasAttribute("aria-labelledby")).toBe(false)
   expect(el.getAttribute("role")).toBe("button")
+})
+
+test("a first write replaces a made label when the author gives no name", () => {
+  const el = element(`<div aria-labelledby="ui-sdk-old-label"></div>`)
+  applyAttrs(el, { "aria-labelledby": "ui-sdk-new-label" })
+  expect(el.getAttribute("aria-labelledby")).toBe("ui-sdk-new-label")
+})
+
+test("a made label gives way to an aria-label the author adds later", () => {
+  const el = element(`<div></div>`)
+  applyAttrs(el, { "aria-labelledby": "ui-sdk-progress-label" })
+  expect(el.getAttribute("aria-labelledby")).toBe("ui-sdk-progress-label")
+  el.setAttribute("aria-label", "Uploading photos")
+  applyAttrs(el, { "aria-labelledby": "ui-sdk-progress-label" })
+  expect(el.hasAttribute("aria-labelledby")).toBe(false)
+  el.removeAttribute("aria-label")
+  applyAttrs(el, { "aria-labelledby": "ui-sdk-progress-label" })
+  expect(el.getAttribute("aria-labelledby")).toBe("ui-sdk-progress-label")
+})
+
+test("an author's own label reference stays beside their aria-label", () => {
+  const el = element(`<div aria-label="Storage"></div>`)
+  applyAttrs(el, { "aria-labelledby": "usage-heading" })
+  expect(el.getAttribute("aria-labelledby")).toBe("usage-heading")
 })
 
 test("a first write fills a text field's value, not only its attribute", () => {
@@ -111,4 +135,43 @@ test("live attributes never take off an author's attribute", () => {
   expect(root.hasAttribute("data-paused")).toBe(true)
   applyAttrs(root, {}, "live:1")
   expect(root.outerHTML).toBe(`<div data-closed="" data-paused=""></div>`)
+})
+
+test("a blank aria-label leaves a made label naming the element", () => {
+  const el = element(`<div aria-label=" "></div>`)
+  applyAttrs(el, { "aria-labelledby": "ui-sdk-progress-label" })
+  expect(el.getAttribute("aria-labelledby")).toBe("ui-sdk-progress-label")
+})
+
+test("a part's button type gives way to a submit or reset type it didn't write", () => {
+  const el = element(`<button type="submit"></button>`)
+  applyAttrs(el, { type: "button" }, "tooltip")
+  expect(el.getAttribute("type")).toBe("submit")
+  el.setAttribute("type", "reset")
+  applyAttrs(el, { type: "button" }, "tooltip")
+  expect(el.getAttribute("type")).toBe("reset")
+  el.removeAttribute("type")
+  applyAttrs(el, { type: "button" }, "tooltip")
+  expect(el.getAttribute("type")).toBe("button")
+})
+
+test("a part's button type gives way to another part's submit, and replaces its own", () => {
+  const el = element(`<button></button>`)
+  applyAttrs(el, { type: "submit" }, "button")
+  applyAttrs(el, { type: "button" }, "tooltip")
+  expect(el.getAttribute("type")).toBe("submit")
+  applyAttrs(el, { type: "button" }, "button")
+  expect(el.getAttribute("type")).toBe("button")
+})
+
+test("a part's next write reads its type once, and keeps a submit the author set since", () => {
+  const el = element(`<button></button>`)
+  applyAttrs(el, { type: "button" }, "trigger")
+  const read = vi.spyOn(el, "getAttribute")
+  applyAttrs(el, { type: "button", "aria-expanded": "true" }, "trigger")
+  expect(read.mock.calls.filter(([name]) => name === "type")).toHaveLength(1)
+  read.mockRestore()
+  el.setAttribute("type", "submit")
+  applyAttrs(el, { type: "button", "aria-expanded": "false" }, "trigger")
+  expect(el.getAttribute("type")).toBe("submit")
 })

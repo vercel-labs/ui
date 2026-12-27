@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url"
 import { carouselFixture } from "../fixtures/carousel"
 import { expect, lastAction, test } from "../fixtures"
 import {
@@ -306,6 +307,42 @@ test.describe("loop", () => {
     await expectShown(page, 4)
     expect(await lastAction(page)).toBe("5")
   })
+  test("a long mouse drag keeps slides coming before it lets go", async ({
+    page,
+    open,
+  }) => {
+    await open("carousel", { loop: "", align: "center", "per-view": "2.5" })
+    await settled(page)
+    const box = await slideLink(page, 0).locator("..").boundingBox()
+    if (!box) {
+      throw new Error("The slide isn't laid out.")
+    }
+    const y = box.y + box.height / 2
+    await page.mouse.move(box.x + box.width / 2, y)
+    await page.mouse.down()
+    const distance = box.width * 2.5
+    for (let step = 1; step <= 20; step++) {
+      await page.mouse.move(box.x + box.width / 2 - (distance * step) / 20, y)
+    }
+    // Slides peeking in at the edges are inert, so this reads their boxes
+    // rather than hit testing them.
+    const filled = () =>
+      page.evaluate(() => {
+        const bounds = document
+          .querySelector("[data-slot=carousel-viewport]")!
+          .getBoundingClientRect()
+        const boxes = [
+          ...document.querySelectorAll("[aria-roledescription='slide']"),
+        ].map((slide) => slide.getBoundingClientRect())
+        return (
+          Math.min(...boxes.map((slide) => slide.left)) <= bounds.left &&
+          Math.max(...boxes.map((slide) => slide.right)) >= bounds.right
+        )
+      })
+    await expect.poll(filled).toBe(true)
+    await page.mouse.up()
+  })
+
   test("with three slides to a view, the last slide shows before the first", async ({
     page,
     open,
@@ -427,6 +464,21 @@ test.describe("more", () => {
     })
     await expectShown(page, 2)
   })
+
+  test("slides moved to a new order are counted in it", async ({
+    page,
+    open,
+  }) => {
+    await open("carousel")
+    const slide = (index: number) =>
+      slideLink(page, index).locator("xpath=ancestor::*[@role='group'][1]")
+    await slide(3).evaluate((el) => el.parentElement?.prepend(el))
+    await expect(slide(3)).toHaveAttribute("aria-label", "1 of 5")
+    await expect(slide(0)).toHaveAttribute("aria-label", "2 of 5")
+    await expect(slide(3)).toHaveAttribute("data-active")
+    await expect(slide(3)).not.toHaveAttribute("inert")
+    await expectShown(page, 3)
+  })
 })
 
 test.describe("hidden slides", () => {
@@ -455,5 +507,55 @@ test.describe("hidden slides", () => {
     await expect(slide(1)).toHaveCSS("order", /[1-9]/)
     await slide(1).evaluate((el) => el.setAttribute("hidden", ""))
     await expect(slide(1)).toHaveCSS("order", "0")
+  })
+
+  test("a looping carousel hidden mid-move keeps its page, and shows it again", async ({
+    page,
+    open,
+  }) => {
+    await open("carousel", { loop: "" })
+    const errors: string[] = []
+    page.on("pageerror", (error) => errors.push(error.message))
+    const box = await page
+      .getByRole("region", { name: carouselFixture.label })
+      .evaluateHandle((el) => el.parentElement!)
+    await nextButton(page).click()
+    await nextButton(page).click()
+    await box.evaluate((el) => {
+      el.style.display = "none"
+    })
+    await page.waitForTimeout(1000)
+    await box.evaluate((el) => {
+      el.style.display = ""
+    })
+    await expectShown(page, 2)
+    expect(errors).toEqual([])
+  })
+})
+
+test.describe("web.css", () => {
+  const webCss = fileURLToPath(
+    new URL("../../packages/core/src/web.css", import.meta.url)
+  )
+
+  test("a focused slide's outline stays inside the viewport", async ({
+    page,
+    framework,
+  }) => {
+    test.skip(framework !== "web", "Plain markup, the same in every framework.")
+    await page.setContent(`
+      <div data-slot="carousel-viewport" style="width: 300px">
+        <div data-slot="carousel-content">
+          <div data-slot="carousel-item" tabindex="0">First slide</div>
+          <div data-slot="carousel-item" tabindex="-1">Second slide</div>
+        </div>
+      </div>
+    `)
+    await page.addStyleTag({ path: webCss })
+    const slide = page.locator('[data-slot="carousel-item"]').first()
+    await page.keyboard.press("Tab")
+    await expect(slide).toBeFocused()
+    await expect(slide).toHaveCSS("outline-style", "solid")
+    await expect(slide).toHaveCSS("outline-offset", "-4px")
   })
 })

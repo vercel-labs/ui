@@ -79,6 +79,31 @@ describe("bindHold", () => {
     expect(onClick).not.toHaveBeenCalled()
   })
 
+  test("a held touch press doesn't click when the click comes a task after the release, and a tap after it does", () => {
+    const { el, onClick } = setup()
+    el.dispatchEvent(pointer("pointerdown"))
+    vi.advanceTimersByTime(500)
+    el.dispatchEvent(pointer("pointerup"))
+    vi.advanceTimersByTime(40)
+    el.click()
+    expect(onClick).not.toHaveBeenCalled()
+    el.dispatchEvent(pointer("pointerdown"))
+    vi.advanceTimersByTime(100)
+    el.dispatchEvent(pointer("pointerup"))
+    el.click()
+    expect(onClick).toHaveBeenCalledOnce()
+  })
+
+  test("a held mouse press lets a click a task after its release through", () => {
+    const { el, onClick } = setup()
+    el.dispatchEvent(pointer("pointerdown", { pointerType: "mouse" }))
+    vi.advanceTimersByTime(500)
+    el.dispatchEvent(pointer("pointerup", { pointerType: "mouse" }))
+    vi.advanceTimersByTime(1)
+    el.click()
+    expect(onClick).toHaveBeenCalledOnce()
+  })
+
   test("repeats while held, and stops repeating when onHold returns false", () => {
     const { el, onHold } = setup({
       delay: 400,
@@ -264,6 +289,22 @@ describe("bindHold", () => {
     vi.advanceTimersByTime(500)
     expect(onHold).not.toHaveBeenCalled()
   })
+
+  test.each(["pointerup", "pointercancel"])(
+    "a %s that a handler in the page stops still ends the press",
+    (type) => {
+      const { el, onHold, onEnd } = setup({ delay: 300, repeat: 50 })
+      el.addEventListener(type, (event) => event.stopPropagation())
+      el.dispatchEvent(pointer("pointerdown"))
+      vi.advanceTimersByTime(400)
+      el.dispatchEvent(pointer(type))
+      const holds = onHold.mock.calls.length
+      vi.advanceTimersByTime(1000)
+      expect(onHold).toHaveBeenCalledTimes(holds)
+      expect(onEnd).toHaveBeenCalledTimes(1)
+      expect(el.hasAttribute("data-holding")).toBe(false)
+    }
+  )
 
   test("a mouse released outside the window ends the press", () => {
     const { el, onEnd } = setup()

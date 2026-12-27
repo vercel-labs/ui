@@ -101,6 +101,11 @@ type RatingOptions = {
    */
   loop?: boolean
   /**
+   * Whether a pointer over the stars previews the score it would pick.
+   * @defaultValue true
+   */
+  previewOnHover?: boolean
+  /**
    * Names a score, for each star's radio and for a read-only rating.
    * @defaultValue (value) => value === 1 ? "1 star" : `${value} stars`
    */
@@ -269,7 +274,9 @@ function ratingApiBody(
       ...radio.internal,
       check: (key: string, details?: RatingChangeOptions) =>
         radio.setValue(
-          key === store.get().value && options().deselectable ? null : key,
+          key === radio.internal.latest() && options().deselectable
+            ? null
+            : key,
           details
         ),
       highlight(key: string | null) {
@@ -278,6 +285,7 @@ function ratingApiBody(
         }
       },
       max: () => options().max ?? 5,
+      previewOnHover: () => options().previewOnHover ?? true,
       partsPerStar: () => partsPerStar(options().step ?? 1),
       values: (index: number) => ratingItemValues(index, options().step ?? 1),
     },
@@ -308,6 +316,7 @@ const ratingPrimitive = /* @__PURE__ */ definePrimitive({
     name: "string",
     form: "string",
     loop: "boolean",
+    previewOnHover: "boolean",
     getValueLabel: "value",
     controller: "value",
   },
@@ -362,7 +371,11 @@ const ratingPrimitive = /* @__PURE__ */ definePrimitive({
             : radioGroupAttrs(state),
         on: {
           pointermove: (event, { api, store }) => {
-            if (event.pointerType === "touch" || !interactive(store.get())) {
+            if (
+              event.pointerType === "touch" ||
+              !interactive(store.get()) ||
+              !api.internal.previewOnHover()
+            ) {
               return
             }
             const radio = (event.target as Element).closest?.('[role="radio"]')

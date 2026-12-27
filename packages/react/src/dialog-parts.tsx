@@ -15,7 +15,9 @@ import type {
   DialogViewportProps,
   DialogViewportState,
 } from "@ui-sdk/core/dialog"
+import type { Primitive } from "@ui-sdk/core"
 import * as React from "react"
+import { FieldContext } from "./field-context"
 import {
   Connected,
   renderPopup,
@@ -23,7 +25,6 @@ import {
   usePopupContainer,
   useControllerEntry,
   type PopupContainer,
-  type sheetViewport,
 } from "./popup"
 import {
   createParts,
@@ -34,6 +35,8 @@ import {
   usePart,
   usePrimitive,
   type PartProps,
+  type PrimitiveHandle,
+  type RenderProp,
 } from "./use-primitive"
 
 type TriggerPartProps = Omit<
@@ -59,12 +62,17 @@ const TriggerContext = React.createContext<{ shortcut?: string } | null>(null)
 
 const text = (state: DialogShortcutState) => state.text
 
+type UseViewport = <State>(
+  popup: PrimitiveHandle<Primitive>,
+  render?: RenderProp<State>
+) => RenderProp<State> | undefined
+
 // Dialog and AlertDialog render the same parts over their own primitive.
-// `viewport` renders the viewport around the content, for a dialog that can present as a sheet.
+// `useViewport` renders the viewport around the content, for a dialog that can present as a sheet.
 function dialogParts(
   primitive: typeof dialogPrimitive,
   name: string,
-  viewport?: typeof sheetViewport
+  useViewport: UseViewport = (_, render) => render
 ) {
   const parts = createParts(primitive, {
     title: "h2",
@@ -176,11 +184,12 @@ function dialogParts(
     const target = usePopupContainer(
       useOwnContainer(container, ContainerContext)
     )
+    const withViewport = useViewport(handle, render)
     const placed = React.useContext(ViewportContext) === handle
     // The payload's type is the app's, from `Payload`; the part hands its state on as it is.
     const partProps = {
       ...props,
-      render: viewport && !placed ? viewport(handle, render) : render,
+      render: placed ? render : withViewport,
     } as ContentPartProps
     const element = usePart(
       handle,
@@ -195,8 +204,13 @@ function dialogParts(
       },
       partProps
     )
+    // A field around the dialog doesn't reach into it: a control inside is its own.
     return (
-      element && (inline || placed ? element : renderPopup(element, target))
+      element && (
+        <FieldContext.Provider value={null}>
+          {inline || placed ? element : renderPopup(element, target)}
+        </FieldContext.Provider>
+      )
     )
   }
 

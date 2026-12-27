@@ -212,7 +212,7 @@ The indicator has `data-starting-style` as it appears and `data-ending-style` wh
 
 ## Custom Rendering
 
-The checkbox, indicator, and group go on elements you write. Put `uiCheckbox` on the interactive element so its role, label, and keyboard behavior stay connected, and read its state from a template reference: with `#checkbox="uiCheckbox"`, `checkbox.state().checked` says whether it's checked.
+The checkbox, indicator, and group go on elements you write. Put `uiCheckbox` on the interactive element so its role, label, and keyboard behavior stay connected, and read its state from a template reference: with `#checkbox="uiCheckbox"`, `checkbox.state().checked` says whether it's checked. Use a button, or another element that isn't an `<input>`, since the checkbox renders its own hidden native checkbox for forms.
 
 <ComponentExample
   name="checkbox/render"

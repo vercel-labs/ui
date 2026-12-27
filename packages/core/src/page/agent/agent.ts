@@ -22,7 +22,7 @@ import {
   nameOf,
   textOf,
 } from "../observe/marks"
-import { guardedActions } from "./guard"
+import { guardedActions, withLook } from "./guard"
 import {
   bound,
   canceled,
@@ -147,6 +147,9 @@ const openAfter: Record<string, boolean> = {
   close: false,
   hide: false,
 }
+// What a range of dates, like a range date picker's, takes as its value.
+const rangeValue = 'takes [start, end], like ["2030-03-12", "2030-03-14"]'
+
 // State worth showing beside the controlled keys.
 const shown = [
   "min",
@@ -461,6 +464,17 @@ const isItem = (part: Bound) =>
     part.slot === "tab" ||
     (part.slot === "root" && part.el.getAttribute("role") === "radio"))
 
+// An item's value as an agent reads it. A part keyed by an id its framework
+// made, like a menu item's `v-3` in Vue, reads its own value, or its text.
+function itemValue(part: Bound, label: string) {
+  const props = part.props as { id?: unknown; value?: unknown } | undefined
+  const value = props?.value
+  const made =
+    props?.id === part.key &&
+    (value == null || (typeof value !== "object" && String(value) !== part.key))
+  return made ? (value == null ? label : String(value)) : part.key
+}
+
 // The items on the page, named by their trigger when they have one, like an
 // accordion's sections, else by their text.
 function renderedItems(parts: Bound[]) {
@@ -484,8 +498,28 @@ function renderedItems(parts: Bound[]) {
   const nested = items.map((part) => part.el)
   return items.map((part) => {
     const el = triggers.get(part.key) ?? part.el
-    return { value: part.key, label: textOf(el, nested) || nameOf(el) }
+    const label = textOf(el, nested) || nameOf(el)
+    return { value: itemValue(part, label), label }
   })
+}
+
+// Data of bare values, like an accordion's, names nothing the page doesn't,
+// so its items take the labels the page shows, as the snapshot lists them.
+function withPageLabels(
+  entry: Entry,
+  data: { value: string; label: string }[],
+  parts: Bound[]
+) {
+  if (data.some((item) => item.label !== item.value)) {
+    return data
+  }
+  const shown = new Map(
+    unnamed(entry, renderedItems(parts)).map((item) => [item.value, item.label])
+  )
+  return data.map((item) => ({
+    ...item,
+    label: shown.get(item.value) || item.label,
+  }))
 }
 
 // Nodes in separate shadow roots don't compare, so each one is placed by
@@ -551,11 +585,14 @@ const isInertBox = (el: Element) => !!el.closest("[inert]")
 const onPage = (el: Element) =>
   boxesOf(el).some((box) => !isInertBox(box)) && !isOffLimits([el])
 
-// Inert content takes nothing from a person, like the page behind a modal
-// dialog or a carousel's slide out of view, so it takes nothing from an agent.
+// Inert content takes nothing from a person, like the page behind a modal dialog.
+// Parts with a box of their own say, since a child that isn't a part, like a
+// label beside inert controls, changes nothing. Children say only when none has.
 function isInert(parts: Bound[]) {
-  const boxes = parts.flatMap((part) => boxesOf(part.el))
-  return boxes.length > 0 && boxes.every(isInertBox)
+  const boxes = parts.map((part) => boxesOf(part.el))
+  const own = boxes.flatMap((box, at) => (box[0] === parts[at].el ? box : []))
+  const shown = own.length > 0 ? own : boxes.flat()
+  return shown.length > 0 && shown.every(isInertBox)
 }
 
 // A toast's action and close, which are on the page whenever the toast is,
@@ -1314,9 +1351,13 @@ function createAgent(
       // what is in reach when anything is, like Delete in a confirm dialog.
       const reached = matched.filter(({ parts }) => !isInert(parts))
       const fits = reached.length ? reached : matched
-      // A tooltip, open or closed, doesn't make its trigger's label ambiguous.
+      // A tooltip, open or closed, doesn't make its trigger's label ambiguous,
+      // unless it's the only one there that takes the action, like setOpen.
       const kept = fits.filter((found) => !tooltipOnTrigger(found, fits))
-      const near = kept.length ? kept : fits
+      const takes = (list: typeof fits) =>
+        !action ||
+        list.some(({ entry, instance }) => can(entry, instance, action))
+      const near = kept.length && (takes(kept) || !takes(fits)) ? kept : fits
       if (near.length === 1) {
         return near[0]
       }
@@ -1890,6 +1931,7 @@ function createAgent(
       if (
         !entry.agent?.reveals ||
         known?.has(entry.ref) ||
+        isInert(parts) ||
         isComponentDisabled(
           instance.get() as Record<string, unknown>,
           parts,
@@ -1936,7 +1978,7 @@ function createAgent(
 
   // Opens a place once `allow` lets it, and returns how it goes back. Its
   // holder is read from the page now: opening another place can make it again.
-  async function enter({ ref, item, swaps }: Place) {
+  async function enter({ ref, item, swaps }: Place, look = false) {
     const holder = live().find(({ entry }) => entry.ref === ref)
     if (!holder) {
       return
@@ -2031,7 +2073,11 @@ function createAgent(
           ? now.open === false
           : "value" in now && !differs(value, now.value)
     }
-    asAgent(go)
+    if (look) {
+      withLook(ref, () => asAgent(go))
+    } else {
+      asAgent(go)
+    }
     await frames()
     // A parent that holds the change, like a transition, gets about a second to open it.
     for (
@@ -2045,7 +2091,7 @@ function createAgent(
       return
     }
     return async () => {
-      asAgent(back)
+      withLook(ref, () => asAgent(back))
       await frames()
       // The same wait going back, or the next place would go back to this one.
       for (
@@ -2067,19 +2113,28 @@ function createAgent(
   async function behind(
     look: () => boolean,
     known?: Set<string>,
-    left = { tries: reach },
+    left = { tries: reach, pages: Infinity },
     trail: string[] = []
   ) {
     const ways: Place[][] = []
     const before = new Set(live().map(({ entry }) => entry.ref))
     const closed = places(known)
+    const paging = new Map<string, number>()
     for (const swaps of [false, true]) {
       for (const place of closed.filter((place) => place.swaps === swaps)) {
+        if (place.paged) {
+          const read = paging.get(place.ref) ?? 0
+          if (read >= left.pages) {
+            unread++
+            continue
+          }
+          paging.set(place.ref, read + 1)
+        }
         if (left.tries-- <= 0 || callerSignal?.aborted) {
           partial = true
           break
         }
-        const back = await enter(place)
+        const back = await enter(place, true)
         if (!back) {
           partial = true
           continue
@@ -2154,6 +2209,7 @@ function createAgent(
   >()
   let surveyed = false
   let partial = false
+  let unread = 0
   // The component the step running now is on, and whether it's private.
   let stepped: { entry: Entry; secret: boolean } | undefined
   // Text that is one item's value and another item's label takes the value,
@@ -2167,8 +2223,11 @@ function createAgent(
   // steps after it guessed too, and this is what they can name instead.
   async function outline() {
     if (!surveyed) {
-      // A look nobody answers leaves the outline at what it had read.
-      await behind(() => false).catch(() => {})
+      // A look nobody answers leaves the outline at what it had read. It lists
+      // two pages of a list, so it reads no more of them, like from a server.
+      await behind(() => false, undefined, { tries: reach, pages: 2 }).catch(
+        () => {}
+      )
     }
     // A list's later pages hold more of what its first ones show.
     const pages = [...held.keys()].filter((place) => paged.has(place))
@@ -2178,7 +2237,7 @@ function createAgent(
         ([place, labels]) =>
           `${place}: ${labels.slice(0, 8).join(", ")}${labels.length > 8 ? ` and ${labels.length - 8} more` : ""}`
       )
-    const more = pages.length - 2
+    const more = pages.length + unread - 2
     return lines.length
       ? ` Behind what is closed: ${lines.join(". ")}.${more > 0 ? ` ${more} more pages hold more of the same.` : ""}`
       : ""
@@ -2632,6 +2691,9 @@ function createAgent(
       }
       // Command's `run` takes one of its commands. Another component's own `run` takes what it says.
       const runsCommand = action === "run" && entry.component === "command"
+      // A trigger menu's `choose` takes one suggestion, which is read like a command.
+      const choosesSuggestion =
+        action === "choose" && entry.component === "trigger-menu"
       // A run with no command runs the highlighted one, so it's named here, where its marks are read
       // and the approved one is the one that runs.
       if (runsCommand && args[0] == null) {
@@ -2649,6 +2711,11 @@ function createAgent(
       if (runsCommand && typeof args[0] !== "string") {
         throw new Error(
           `Name one command to run in ${entry.label ?? entry.component} (${entry.ref}), by its value or label.`
+        )
+      }
+      if (choosesSuggestion && typeof args[0] !== "string") {
+        throw new Error(
+          `Name one suggestion to choose in ${entry.label ?? entry.component} (${entry.ref}), by its value.`
         )
       }
       // A combobox with `allowCustomValue` takes text that isn't an item.
@@ -2756,6 +2823,16 @@ function createAgent(
             `setValue on ${entry.label ?? entry.component} (${entry.ref}) takes ${count === 1 ? "a number" : `a list of ${count} numbers, one for each thumb`}.`
           )
         }
+      }
+      if (
+        action === "setValue" &&
+        state.mode === "range" &&
+        args[0] !== null &&
+        !(Array.isArray(args[0]) && args[0].length === 2)
+      ) {
+        throw new Error(
+          `setValue on ${entry.label ?? entry.component} (${entry.ref}) ${rangeValue}.`
+        )
       }
       // One number, like a single slider's, takes no object, flag or list.
       if (
@@ -2871,7 +2948,7 @@ function createAgent(
           action === "setValue"
             ? await listItems(entry, instance, askToOpen, seeOpen)
             : data?.length
-              ? data
+              ? withPageLabels(entry, data, bound(instance))
               : unnamed(entry, renderedItems(bound(instance)))
         const keyed = items.find((item) => item.value === args[0])
         if (keyed && !isItemValue && action !== "setQuery") {
@@ -3026,7 +3103,8 @@ function createAgent(
         (["setValue", "setChecked", "select", "open", "toggle"].includes(
           action
         ) ||
-          runsCommand)
+          runsCommand ||
+          choosesSuggestion)
       ) {
         const value = (instance.get() as Record<string, unknown>)[
           action === "setChecked" ? "checked" : "value"
@@ -3147,20 +3225,24 @@ function createAgent(
         }
         refuseBlocked()
         // A command the query or page hides has no element, so none of its marks.
-        const hidden = runsCommand
-          ? chosen.find(
-              (item) =>
-                !elementOf?.(item) &&
-                !bound(instance).some((part) => part.key === item)
-            )
-          : undefined
+        const hidden =
+          runsCommand || choosesSuggestion
+            ? chosen.find(
+                (item) =>
+                  !elementOf?.(item) &&
+                  !bound(instance).some(
+                    (part) =>
+                      part.key === item && (runsCommand || isShown(part.el))
+                  )
+              )
+            : undefined
         if (hidden !== undefined) {
           const label =
             (dataOf(entry, instance) ?? []).find(
               (item) => item.value === hidden
             )?.label || hidden
           throw new Error(
-            `"${label}" isn't shown in ${entry.label ?? entry.component} (${entry.ref}) now. Set the query or page that shows it, then run it.`
+            `"${label}" isn't shown in ${entry.label ?? entry.component} (${entry.ref}) now. ${choosesSuggestion ? "Set the query that shows it, then choose it." : "Set the query or page that shows it, then run it."}`
           )
         }
       }
@@ -3169,11 +3251,13 @@ function createAgent(
     // Replacing or clearing a value also asks the items it takes out, so
     // dropping a marked selection needs a person just as adding it does.
     const changed = () => {
-      if (action !== "setValue" && !/^clear/.test(action)) {
+      const state = instance.get() as { value?: unknown; multiple?: boolean }
+      // A group that holds one, like a toggle group, lets go of it as it takes another.
+      const lets = action === "toggle" && state.multiple === false
+      if (action !== "setValue" && !/^clear/.test(action) && !lets) {
         return args[0]
       }
-      const current = (instance.get() as { value?: unknown }).value
-      return [args[0], current]
+      return [args[0], state.value, entry.agent?.current?.(instance.api)]
         .flat()
         .filter((value) => value !== undefined && value !== null)
     }
@@ -3403,6 +3487,33 @@ function createAgent(
                 : null
               : undefined
       const stuck = expanded !== undefined && expanded !== (action === "expand")
+      // A list of open or chosen items, like an accordion's, says whether a
+      // false from a close, an open or an `All` was already there or refused,
+      // like a close of the one section that must stay open.
+      const { value: list, multiple } = instance.get() as {
+        value?: unknown
+        multiple?: unknown
+      }
+      const listed = (item: unknown) =>
+        Array.isArray(list) && list.some((value) => sameValue(value, item))
+      const placed =
+        result !== false
+          ? undefined
+          : multiple === false && /^(open|show|select)All$/.test(action)
+            ? false
+            : !Array.isArray(list)
+              ? undefined
+              : /^(close|hide)All$/.test(action)
+                ? list.length === 0
+                : /^(open|show|select)All$/.test(action)
+                  ? multiple === true
+                  : !args.length
+                    ? undefined
+                    : /^(close|hide)$/.test(action)
+                      ? !listed(args[0])
+                      : /^(open|show|select)$/.test(action)
+                        ? listed(args[0])
+                        : undefined
       // A set already at its goal, like a clear of an empty field, did as asked.
       // Any other method that answers false, like an increment at the max or
       // an app's own action, moved nothing.
@@ -3417,7 +3528,7 @@ function createAgent(
         result === false &&
         !already &&
         !(setKey && setKey in before) &&
-        !reaches.test(action) &&
+        (!reaches.test(action) || placed === false) &&
         expanded === undefined
       // A private component says nothing of what it holds, not even that it stayed.
       if (!secret && (turnedDown !== undefined || unmoved || stuck)) {
@@ -3519,7 +3630,9 @@ function createAgent(
     const api = instance.api as { setOpen?: (open: boolean) => void }
     const known = new Set<string>()
     const data = dataOf(entry, instance, undefined, known)
-    let items = data ?? unnamed(entry, renderedItems(bound(instance)))
+    let items = data
+      ? withPageLabels(entry, data, bound(instance))
+      : unnamed(entry, renderedItems(bound(instance)))
     // Data says what the items are, not what the page marked on them: a mark,
     // like `data-agent-confirm`, is on an item's element. So a chosen item
     // with no element in the page is looked for by opening the list too.
@@ -3607,6 +3720,7 @@ function createAgent(
       warnings.length = 0
       surveyed = false
       partial = false
+      unread = 0
       stepped = undefined
       try {
         const prior = capture()
@@ -3758,8 +3872,12 @@ function createAgent(
         const api = instance.api as { setOpen?: unknown; setValue?: unknown }
         const closed =
           !items.length && !(instance.get() as { open?: boolean }).open
-        if (
+        // A date picker's value is a date, not one of its items.
+        if ((instance.get() as { mode?: unknown }).mode === "range") {
+          component.note = `act's setValue ${rangeValue}.`
+        } else if (
           closed &&
+          !entry.agent?.items &&
           typeof api.setOpen === "function" &&
           typeof api.setValue === "function"
         ) {
@@ -3963,7 +4081,8 @@ function createAgent(
      * together. A step names its component by ref, or by its label or row
      * text, whole words regardless of case and accents, so it can reach one
      * an earlier step brought onto the page. Stops at the first step that
-     * fails, and says which. A call or a step with the wrong shape, like a
+     * fails, and says which. The steps before it stay applied, with no
+     * rollback. A call or a step with the wrong shape, like a
      * value outside `args`, fails before any step runs. When `signal` aborts,
      * a step waiting on `allow` fails as cancelled and later steps don't run.
      */

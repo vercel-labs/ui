@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url"
 import {
   coversTab,
   expect,
@@ -686,6 +687,31 @@ test.describe("animation", () => {
   })
 })
 
+test("a tab selected as the page loads scrolls into view in a list that scrolls", async ({
+  page,
+  open,
+}) => {
+  // In place before any script runs, so the list scrolls as the tabs bind.
+  await page.addInitScript(() => {
+    const style = document.createElement("style")
+    style.textContent =
+      "[role=tablist]{display:flex;width:180px;overflow-x:auto}[role=tab]{flex:none;width:120px;box-sizing:border-box}"
+    document.documentElement.append(style)
+  })
+  await open("tabs", { default: "notifications" })
+  await expect
+    .poll(() =>
+      tabNamed(page, "Notifications").evaluate((tab) => {
+        const list = tab
+          .closest<HTMLElement>("[role=tablist]")!
+          .getBoundingClientRect()
+        const box = tab.getBoundingClientRect()
+        return box.left >= list.left - 1 && box.right <= list.right + 1
+      })
+    )
+    .toBe(true)
+})
+
 test.describe("a list that scrolls", () => {
   test.beforeEach(async ({ open, page }) => {
     await open("tabs")
@@ -718,6 +744,25 @@ test.describe("a list that scrolls", () => {
     await expect.poll(() => shown(page, "Password")).toBe(true)
   })
 
+  test("a tab selected out of view keeps clear of the list's scroll padding", async ({
+    page,
+  }) => {
+    await page
+      .getByRole("tablist")
+      .evaluate((list) => (list.style.scrollPaddingInline = "40px"))
+    await tabNamed(page, "Password").click({ position: { x: 10, y: 10 } })
+    await expect
+      .poll(() =>
+        tabNamed(page, "Password").evaluate((tab) => {
+          const list = tab
+            .closest<HTMLElement>("[role=tablist]")!
+            .getBoundingClientRect()
+          return list.right - tab.getBoundingClientRect().right
+        })
+      )
+      .toBeGreaterThanOrEqual(39)
+  })
+
   test("an arrow key to a half-hidden tab scrolls all of it into view", async ({
     page,
   }) => {
@@ -729,4 +774,33 @@ test.describe("a list that scrolls", () => {
     )
     await expect.poll(() => shown(page, "Password")).toBe(true)
   })
+})
+
+test("on a touch screen the end of a vertical tab selects that tab", async ({
+  browser,
+  framework,
+}) => {
+  test.skip(framework !== "web", "Plain markup, the same in every framework.")
+  const context = await browser.newContext({ hasTouch: true, isMobile: true })
+  const page = await context.newPage()
+  await page.setContent(`
+    <div data-slot="tabs-list" data-orientation="vertical">
+      <button data-slot="tabs-tab" data-orientation="vertical" id="account">Account</button>
+      <button data-slot="tabs-tab" data-orientation="vertical" id="billing">Billing</button>
+    </div>
+  `)
+  await page.addStyleTag({
+    path: fileURLToPath(
+      new URL("../../packages/core/src/web.css", import.meta.url)
+    ),
+  })
+  const hit = async (id: string) => {
+    const box = (await page.locator(`#${id}`).boundingBox())!
+    return page.evaluate(
+      ([x, y]) => document.elementFromPoint(x, y)?.closest("[id]")?.id ?? "",
+      [box.x + box.width / 2, box.y + box.height - 3]
+    )
+  }
+  expect(await hit("account")).toBe("account")
+  await context.close()
 })

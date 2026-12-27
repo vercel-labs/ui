@@ -13,12 +13,8 @@ import {
   type HighlightCause,
   type SearchFilter,
 } from "../../foundation/lists/autocomplete-core"
-import {
-  modalityOf,
-  restoreFocus,
-  trackModality,
-} from "../../foundation/kernel/modality"
-import { deriveOpen, type PopupOpener } from "../../foundation/popups/popup"
+import { restoreFocus } from "../../foundation/kernel/modality"
+import { deriveOpen } from "../../foundation/popups/popup"
 import {
   createPopup,
   popupState,
@@ -32,13 +28,14 @@ import {
   highlightedValue,
   highlightFromCode,
   type Listbox,
+  type ListData,
 } from "../../foundation/lists/listbox"
 import { noListing } from "../../foundation/lists/listbox-listing"
 import { isDisabled } from "../../foundation/lists/listbox-parts"
 import { listKeyDown } from "../../foundation/lists/listbox-keyboard"
 import { opensIntoList } from "../../foundation/lists/listbox-search"
 import { deriveFromOptions } from "../../foundation/kernel/derive"
-import { on } from "../../foundation/kernel/events"
+import { onDocument } from "../../foundation/kernel/events"
 import { createTouchPress } from "../../foundation/focus/press-keeps-focus"
 import {
   composingInput,
@@ -86,7 +83,7 @@ function initialAutocompleteState(
     composingFrom: null,
     initial: options.defaultValue ?? "",
     highlighted: null,
-    items: options.items,
+    items: options.items as ListData<string> | undefined,
     status: options.status ?? "idle",
     listed: false,
     labeled: false,
@@ -109,7 +106,7 @@ function initialAutocompleteState(
 
 function syncAutocompleteState(options: AutocompleteOptions) {
   return {
-    items: options.items,
+    items: options.items as ListData<string> | undefined,
     status: options.status ?? "idle",
     inline: !!options.inlineComplete,
     disabled: !!options.disabled,
@@ -137,7 +134,6 @@ function autocompleteApiBody(
   // The text this autocomplete asked for last. Any other that arrives, like
   // from a controlled prop, also becomes what filters.
   let requested = store.get().value
-  let openedBy: PopupOpener = "imperative"
   // The highlight to place once the list has mounted, after an arrow key opened it.
   let pendingHighlight: "first" | "last" | null = null
 
@@ -165,16 +161,28 @@ function autocompleteApiBody(
       )
   }
 
+  // The suggestion whose label is the text, which typing prefers over an earlier partial match.
+  function labelled(text: string, listbox: Listbox) {
+    const needle = normalize(text)
+    return listbox
+      .entries()
+      .find(
+        (entry) => !listbox.disabled(entry) && normalize(entry.label) === needle
+      )
+  }
+
   const core = createAutocompleteCore(context, {
     query: () => store.get().composingFrom ?? store.get().query,
     items: () => store.get().items,
-    emptyItems: () => options().emptyItems,
+    emptyItems: () => options().emptyItems as ListData<string> | undefined,
     // Suggestions are strings, so a filter for them reads every item the engine passes.
     filter: () => (options().filter ?? "contains") as SearchFilter<unknown>,
     autoHighlight: () =>
-      options().autoHighlight || completes() ? "typing" : false,
+      (options().autoHighlight ?? true) || completes() ? "typing" : false,
     preferred: (listbox) =>
-      completes() ? completionFor(store.get().query, listbox)?.key : undefined,
+      completes()
+        ? completionFor(store.get().query, listbox)?.key
+        : labelled(store.get().query, listbox)?.key,
     highlight(key: string | null, why: HighlightCause | null) {
       core.listbox.highlight(key, { event: why?.event })
       // Arrow keys fill in what they highlight, with inline completion.
@@ -226,19 +234,13 @@ function autocompleteApiBody(
         pendingHighlight = null
         store.set({ highlighted: null, focusInList: false })
       },
-      onShow() {
-        const el = element("content")
-        if (el) {
-          return trackModality(el, modalityOf(openedBy), () => [inputElement()])
-        }
-      },
       open({ event, by }, open) {
         if (!editable()) {
           return
         }
         // A touch open never focuses the popup, so the on-screen keyboard stays,
         // unless it opens a sheet, which takes focus so the keyboard stays closed.
-        openedBy =
+        const openedBy =
           by === "touch" && presentation.resolve() !== "sheet"
             ? "pointer"
             : (by ?? "imperative")
@@ -370,35 +372,39 @@ function autocompleteApiBody(
     input.setSelectionRange(start, label.length)
   }
 
-  function submit(event?: Event) {
-    options().onSubmit?.(store.get().value, { event })
+  function submit(event?: Event, value = store.get().value) {
+    options().onSubmit?.(value, { event })
     return !event?.defaultPrevented
   }
 
   // Choosing fills the field with the suggestion's label and closes the list.
+  // A controlled value arrives after the event, so this returns the chosen text.
   function choose(key: string, event?: Event) {
     const entry = core.listbox.find(key)
     if (!entry || core.listbox.disabled(entry) || !editable()) {
       return false
     }
-    setValue(entry.label, "item-press", {
+    const chosen = setValue(entry.label, "item-press", {
       event,
       item: { value: entry.key, label: entry.label },
     })
+      ? requested
+      : store.get().value
     const input = inputElement()
-    if (input && input.value !== store.get().value) {
-      input.value = store.get().value
+    if (input && input.value !== chosen) {
+      input.value = chosen
     }
     hide({ reason: "item-press", event })
-    return true
+    return chosen
   }
 
   // A press on a suggestion. With `submitOnSelect`, the form submits, as Enter would.
   function press(key: string, event?: Event) {
-    if (!choose(key, event) || !options().submitOnSelect) {
+    const chosen = choose(key, event)
+    if (chosen === false || !options().submitOnSelect) {
       return
     }
-    if (submit(event)) {
+    if (submit(event, chosen)) {
       submitImplicitly(inputElement()?.form)
     }
   }
@@ -412,11 +418,12 @@ function autocompleteApiBody(
         event.preventDefault()
         return el.click()
       }
-      if (!choose(highlighted, event)) {
+      const chosen = choose(highlighted, event)
+      if (chosen === false) {
         return event.preventDefault()
       }
       // A chosen suggestion submits only with `submitOnSelect`. Otherwise Enter only fills it in.
-      if (!options().submitOnSelect || !submit(event)) {
+      if (!options().submitOnSelect || !submit(event, chosen)) {
         event.preventDefault()
       }
       return
@@ -483,7 +490,7 @@ function autocompleteApiBody(
 
   // A form reset puts the default text back.
   function bindReset(el: HTMLInputElement) {
-    return on(
+    return onDocument(
       el.ownerDocument,
       "reset",
       (event) => {
@@ -501,7 +508,7 @@ function autocompleteApiBody(
           }
         })
       },
-      { capture: true }
+      true
     )
   }
 

@@ -2,12 +2,10 @@ import { isDisabled, watchFormDisabled } from "../../foundation/forms/form"
 import { warn } from "#dev"
 import {
   bindPanel,
-  bindTriggerElement,
   createPendingReason,
   focusPressedTrigger,
   hiddenAttrs,
   openAttrs,
-  triggerKeydown,
 } from "../../foundation/disclosure/disclosure"
 import { stateAndRenders } from "../../foundation/motion/panel"
 import type { AccordionGeneric } from "./accordion-generic"
@@ -32,6 +30,7 @@ import {
   createChange,
 } from "../../foundation/kernel/input-source"
 import { elements } from "../../foundation/kernel/elements"
+import { bindButtonElement } from "../../foundation/platform/button"
 
 /**
  * Why items opened or closed: a trigger was pressed, find in page matched
@@ -307,6 +306,8 @@ function accordionApiBody(
   const reason = createPendingReason<AccordionValueChangeReason>("imperative")
 
   const isOpen = (key: string) => store.get().value.includes(key)
+  const latest = () => change.latest("value")
+  const openNow = (key: string) => latest().includes(key)
   const itemProps = (key: string) => props("item", key) as ItemProps | undefined
   const itemDisabled = (key: string) =>
     isDisabled(store.get()) || !!itemProps(key)?.disabled
@@ -316,11 +317,11 @@ function accordionApiBody(
     value: string[],
     { reason: why = "imperative", event }: Cause = {}
   ) {
-    const state = store.get()
-    const next = state.multiple ? value : value.slice(0, 1)
-    for (const key of new Set([...state.value, ...next])) {
+    const current = latest()
+    const next = store.get().multiple ? value : value.slice(0, 1)
+    for (const key of new Set([...current, ...next])) {
       const open = next.includes(key)
-      if (open === state.value.includes(key)) {
+      if (open === current.includes(key)) {
         continue
       }
       const onOpenChange = itemProps(key)?.onOpenChange
@@ -345,8 +346,8 @@ function accordionApiBody(
   }
 
   function setOpen(key: string, open: boolean, cause: Cause = {}) {
-    const state = store.get()
-    if (isOpen(key) === open) {
+    const state = { ...store.get(), value: latest() }
+    if (openNow(key) === open) {
       return false
     }
     if (!open && locked(state, key)) {
@@ -442,7 +443,7 @@ function accordionApiBody(
     open: (value: string, cause?: Cause) => setOpen(value, true, cause),
     close: (value: string, cause?: Cause) => setOpen(value, false, cause),
     toggle: (value: string, cause?: Cause) =>
-      setOpen(value, !isOpen(value), cause),
+      setOpen(value, !openNow(value), cause),
     openAll(cause?: Cause) {
       if (!store.get().multiple) {
         warn("openAll() needs an accordion with `multiple`.", {
@@ -455,10 +456,10 @@ function accordionApiBody(
         syncItems()
       }
       const enabled = store.get().items.filter((key) => !itemDisabled(key))
-      return setValue([...new Set([...store.get().value, ...enabled])], cause)
+      return setValue([...new Set([...latest(), ...enabled])], cause)
     },
     closeAll(cause?: Cause) {
-      const state = store.get()
+      const state = { ...store.get(), value: latest() }
       return setValue(
         state.value.filter((key) => locked(state, key) || itemDisabled(key)),
         cause
@@ -701,8 +702,7 @@ const accordionPrimitive = /* @__PURE__ */ definePrimitive({
         focusPressedTrigger(el)
         api.toggle(key, { reason: "trigger-press", event })
       },
-      on: { keydown: (event, { el }) => triggerKeydown(event, el) },
-      bind: (el) => bindTriggerElement(el),
+      bind: (el) => bindButtonElement(el, { links: true }),
     }),
 
     panel: slot<PanelProps, AccordionPanelState>({

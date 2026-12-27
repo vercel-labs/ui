@@ -27,7 +27,7 @@ type TransferLists = Record<string, string[]>
 type TransferDraft = {
   /** The key of the item picked up. */
   key: string
-  /** Every key moving together, in the order they show, the picked-up item included. */
+  /** Every key moving together, in the order they show, the picked-up item included. Empty once dropped, while the draft waits for the owner's value. */
   keys: string[]
   /** The list the picked-up item started in. */
   from: string
@@ -230,7 +230,7 @@ function createTransfer<State extends object>(
     keys.every((key) => current[list]?.includes(key) || accepts(key, list))
   const {
     draft,
-    value,
+    latest,
     setDraft,
     focusLater,
     cancelWhenFocusLeaves,
@@ -242,6 +242,7 @@ function createTransfer<State extends object>(
     value: options.key,
     shown: (current: TransferDraft) => current.lists,
     same: sameLists,
+    putDown: (current) => ({ ...current, keys: [] }),
     rebase(current, now, moved) {
       const from = listWith(now, current.key)
       if (from === undefined) {
@@ -298,7 +299,7 @@ function createTransfer<State extends object>(
     step: options.step,
     onDestroy: context.onDestroy,
   })
-  const order = () => options.order?.() ?? Object.keys(value())
+  const order = () => options.order?.() ?? Object.keys(latest())
 
   function say(
     type: TransferMessage["type"],
@@ -325,7 +326,7 @@ function createTransfer<State extends object>(
   // Picks up an item and its group, gathered into one block where the item
   // is. Keys that are disabled or that its list doesn't take stay behind.
   function grab(key: string, pointer: boolean) {
-    const current = value()
+    const current = latest()
     const from = listWith(current, key)
     if (draft() || from === undefined || options.disabled?.(key)) {
       return false
@@ -406,10 +407,19 @@ function createTransfer<State extends object>(
       const others = (current.lists[list] ?? []).filter(
         (k) => !current.keys.includes(k)
       )
-      const middles = others.map((k) => {
-        const rect = items.get(k)?.getBoundingClientRect()
-        return rect ? rect.top + rect.height / 2 : 0
-      })
+      // In a list that renders only the items in view, an item it leaves out
+      // stands with the next one it renders. Those before the first are passed.
+      const middles = new Array<number>(others.length)
+      let next = Infinity
+      for (let index = others.length - 1; index >= 0; index--) {
+        const rect = items.get(others[index])?.getBoundingClientRect()
+        if (rect) {
+          next = rect.top + rect.height / 2
+        }
+        middles[index] = next
+      }
+      const first = others.findIndex((k) => items.has(k))
+      middles.fill(-Infinity, 0, Math.max(0, first))
       moveTo(list, dropIndex(middles, pointer.y))
     }
     const scroller =
@@ -598,12 +608,13 @@ function createTransfer<State extends object>(
     cancel: () => cancel(),
     /** Moves an item to `index` in `list` at once, like a "Move to Done" menu item. Returns whether it went through. */
     move(key: string, list: string, index: number) {
-      const from = listWith(value(), key)
-      if (from === undefined || !takes(value(), list, [key])) {
+      const lists = latest()
+      const from = listWith(lists, key)
+      if (from === undefined || !takes(lists, list, [key])) {
         return false
       }
-      const next = transferred(value(), [key], list, index)
-      if (sameLists(next, value())) {
+      const next = transferred(lists, [key], list, index)
+      if (sameLists(next, lists)) {
         return false
       }
       const details = {

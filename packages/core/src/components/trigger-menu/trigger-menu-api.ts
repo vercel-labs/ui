@@ -188,18 +188,47 @@ function triggerMenuApiBody(
     return !!level?.item && !argumentOf(level)?.items
   }
 
+  const levelFilter = () => {
+    const level = levels.current()
+    return isLoader(levelItems())
+      ? false
+      : ((level && rules()[level.rule]?.filter) ?? "contains")
+  }
+  const levelMaxVisible = () => {
+    const level = levels.current()
+    return level ? rules()[level.rule]?.maxVisible : undefined
+  }
+  // The level ends as the menu closes, but the list keeps what it showed
+  // until its exit animation ends, or another level starts.
+  let exit: {
+    query: string
+    filter: ReturnType<typeof levelFilter>
+    maxVisible: ReturnType<typeof levelMaxVisible>
+  } | null = null
+  const exiting = () => {
+    const { open, mounted } = store.get()
+    if (open || !mounted || shown) {
+      exit = null
+    }
+    return exit
+  }
+  const listQuery = () => exiting()?.query ?? store.get().query
+
   const listbox = createFilteredListbox({
     store,
+    onDestroy: context.onDestroy,
     focus: "virtual",
     items: () => store.get().items,
     toKey,
     filter: () => {
-      const level = levels.current()
-      return isLoader(levelItems())
-        ? false
-        : ((level && rules()[level.rule]?.filter) ?? "contains")
+      const view = exiting()
+      return view ? view.filter : levelFilter()
     },
-    query: () => store.get().query,
+    query: listQuery,
+    maxVisible: () => {
+      const view = exiting()
+      return view ? view.maxVisible : levelMaxVisible()
+    },
     loop: () => options().loop ?? true,
     active: () => store.get().open,
     onHighlight: (key, index, event) =>
@@ -367,6 +396,13 @@ function triggerMenuApiBody(
       settle(open, event)
     },
     close(reason, event) {
+      if (store.get().open) {
+        exit = {
+          query: store.get().query,
+          filter: levelFilter(),
+          maxVisible: levelMaxVisible(),
+        }
+      }
       shown = null
       requested = null
       loader.cancel()
@@ -725,10 +761,11 @@ function triggerMenuApiBody(
       // Types the trigger at the caret, unless a match for it is there already.
       if (levels.matchAtCaret()?.match.trigger !== char) {
         const at = levels.caret()
-        if (at === null) {
+        const insertion = levels.insertionAtCaret(char)
+        if (at === null || insertion === null) {
           return unopened<TriggerMenuOpenChangeReason, never>(reason, event)
         }
-        select.write({ start: at, end: at }, char)
+        select.write({ start: at, end: at }, insertion)
       }
       if (!levels.reopen(reason, event)) {
         return unopened<TriggerMenuOpenChangeReason, never>(reason, event)
@@ -754,21 +791,37 @@ function triggerMenuApiBody(
         : null
     },
     insert(content: string | TokenInsert) {
+      if (levels.caret() === null) {
+        editor()?.element?.focus()
+      }
       const at = levels.caret()
       if (at === null) {
-        return
+        return false
       }
       const level = levels.current()
       select.write({ start: level ? level.match.start : at, end: at }, content)
       if (level) {
         levels.end("item-press")
       }
+      return true
+    },
+    choose(value: string) {
+      const entry =
+        store.get().open && levels.current()
+          ? listbox.entries().find((entry) => entry.key === value)
+          : undefined
+      if (!entry || listbox.disabled(entry)) {
+        return false
+      }
+      select.choose(value)
+      return true
     },
     focus: () => editor()?.element?.focus(),
     // Internal. Used by slots and adapters.
     internal: {
       options,
       listbox,
+      listQuery,
       popup,
       editor,
       choose: select.choose,
@@ -850,7 +903,7 @@ function triggerMenuApiBody(
         })
       },
       isEmpty: (state: TriggerMenuState) =>
-        (state.status ?? state.loading) !== "loading" &&
+        (state.status ?? state.loading) === "idle" &&
         (!!state.items || state.settled) &&
         !listbox.entries().length,
       itemProps: (key: string) => context.props<ItemMeta>("item", key),

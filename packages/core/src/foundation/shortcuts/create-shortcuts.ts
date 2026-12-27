@@ -2,6 +2,7 @@
 import { dev, warn } from "#dev"
 import {
   activeLayers,
+  escapeOwnedAt,
   escapesLayerAbove,
   findLayer,
   inPersistentLayer,
@@ -17,7 +18,12 @@ import {
 } from "../platform/platform"
 import { inPopupElement } from "../popups/popup-elements"
 import { isComposing, on } from "../kernel/events"
-import { isShortcutAllowed, isTypingIn, shortcutOrder } from "./shortcut-order"
+import {
+  activatesControl,
+  isShortcutAllowed,
+  isTypingIn,
+  shortcutOrder,
+} from "./shortcut-order"
 
 /**
  * Runs when a shortcut's keys are pressed. The key press is already marked handled.
@@ -155,7 +161,9 @@ function createShortcuts() {
       return undefined
     }
     // Read only once some keys match, so typing that matches nothing allocates nothing.
-    let context: { typing: boolean; blocking: number | undefined } | undefined
+    let context:
+      | { typing: boolean; activates: boolean; blocking: number | undefined }
+      | undefined
     let best: { entry: Entry; order: number } | undefined
     const apple = isApple()
     const target = event.target as Node | null
@@ -171,6 +179,7 @@ function createShortcuts() {
       }
       context ??= {
         typing: isTypingIn(event.composedPath()[0]),
+        activates: activatesControl(event.composedPath()[0], event.key),
         blocking: topBlocking(),
       }
       const allow = entry.options.allowInInput ?? "modifier"
@@ -178,6 +187,9 @@ function createShortcuts() {
         context.typing &&
         !(allow === "modifier" ? hasCommandModifier(matched) : allow)
       ) {
+        continue
+      }
+      if (context.activates && !hasCommandModifier(matched)) {
         continue
       }
       const order = runnable(entry, context.blocking)
@@ -198,7 +210,9 @@ function createShortcuts() {
     if (
       !best ||
       (event.repeat && !best.entry.options.repeat) ||
-      (event.key === "Escape" && escapesLayerAbove(best.order, best.entry.doc))
+      (event.key === "Escape" &&
+        (escapesLayerAbove(best.order, best.entry.doc) ||
+          escapeOwnedAt(event.composedPath()[0] as Node)))
     ) {
       return undefined
     }

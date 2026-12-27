@@ -280,6 +280,20 @@ describe("image cropper", () => {
     expect(cropper.api.getCrop()).toMatchObject({ x: 0 })
   })
 
+  test("a controlled flip right after setCrop builds on the crop it asked for", () => {
+    const onCropCommit = vi.fn()
+    const crop = { x: 100, y: 60, width: 200, height: 120 }
+    const cropper = make({ crop, onCropCommit })
+    load(cropper)
+    expect(cropper.api.setCrop({ ...crop, y: 43 })).toBe(true)
+    expect(cropper.api.flip()).toBe(true)
+    expect(onCropCommit.mock.calls.map(([next]) => next)).toMatchObject([
+      { y: 43, flipX: false },
+      { y: 43, flipX: true },
+    ])
+    expect(cropper.api.getCrop()).toMatchObject({ y: 60, flipX: false })
+  })
+
   test("a controlled crop changed in place moves the cropper", () => {
     const crop = { x: 0, y: 0, width: 100, height: 100 }
     const cropper = make({ crop })
@@ -338,6 +352,25 @@ describe("image cropper", () => {
     expect(attrs(cropper.part("rotate", {}))).toMatchObject({ disabled: "" })
     expect(attrs(cropper.part("selection", {})).tabindex).toBeUndefined()
   })
+
+  test.each(["box", "frame"] as const)(
+    "a %s takes touches only while there's something to drag",
+    (mode) => {
+      const takes = (cropper: ReturnType<typeof make>) =>
+        [
+          cropper.part("viewport", {}),
+          cropper.part("selection", {}),
+          cropper.part("handle", { position: "se" }),
+        ].map((part) => /touch-action:none/.test(String(attrs(part).style)))
+      const ready = make({ mode })
+      load(ready)
+      expect(takes(ready)).toEqual([mode === "frame", mode === "box", true])
+      const disabled = make({ mode, disabled: true })
+      load(disabled)
+      expect(takes(disabled)).toEqual([false, false, false])
+      expect(takes(make({ mode }))).toEqual([false, false, false])
+    }
+  )
 
   test("a drag or a pan stops where it is once the cropper is disabled", async () => {
     const pointer = (type: string, clientX: number) =>
@@ -401,7 +434,7 @@ describe("image cropper", () => {
     }
   })
 
-  test("Escape during a drag or a pan puts the crop back, and reports the last pointer event", async () => {
+  test("Escape during a drag or a pan puts the crop back, reports the last pointer event and goes no further", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
     const pointer = (type: string, clientX: number) =>
       new PointerEvent(type, {
@@ -443,9 +476,13 @@ describe("image cropper", () => {
       viewport.dispatchEvent(pointer("pointermove", 170))
       await frame()
       expect(cropper.api.getCrop()).not.toEqual(before)
-      document.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
-      )
+      const escape = new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        cancelable: true,
+      })
+      document.body.dispatchEvent(escape)
+      expect(escape.defaultPrevented).toBe(true)
       expect(cropper.api.getCrop()).toEqual(before)
       const [, details] = onCropChange.mock.lastCall!
       expect(details.reason).toBe("drag")

@@ -2,6 +2,7 @@ import type {
   Attrs,
   OptionsOf,
   Part,
+  PartAttributes,
   Primitive,
   PropSpec,
   PropsOf,
@@ -51,6 +52,7 @@ import {
   omit,
   isHydrating,
   isStatic,
+  NotReadyError,
   onCleanup,
   onSettled,
   runWithOwner,
@@ -188,6 +190,7 @@ type Tracked = {
   present: (part: Part, from: () => unknown) => boolean
   state: (key: string) => unknown
   follow: (part: Part, from: () => unknown) => void
+  forget: (from: () => unknown) => void
   onRebind: (rebind: (part: Part) => void) => () => void
   dispose: () => void
 }
@@ -355,7 +358,13 @@ function createTracker(instance: ReturnType<Primitive>, owner: Owner | null) {
     const release = claim(current, props)
     if (getOwner()) {
       onCleanup(() => {
-        if (!release() || entries.get(part) !== current) {
+        const last = release()
+        // A scope that hands the part to another, like a row a list moves,
+        // takes its answer with it, or the answer keeps the scope alive.
+        if (current.props !== props && !current.others?.includes(props)) {
+          current.forget(props)
+        }
+        if (!last || entries.get(part) !== current) {
           return
         }
         current.dispose()
@@ -523,6 +532,9 @@ function createTracked(
       return stateReader(key)
     },
     follow,
+    forget(from) {
+      answers?.delete(from)
+    },
     onRebind(rebind) {
       ;(rebinds ??= new Set()).add(rebind)
       return () => rebinds?.delete(rebind)
@@ -785,7 +797,13 @@ function slotParts(
     const own = readPart(instance, part, "attrs", () =>
       partAttrs(part, part.props)
     )
-    return toSolidProps(yieldToAuthor(own, (name) => user[name] != null))
+    return toSolidProps(
+      yieldToAuthor(
+        own,
+        (name) => user[name] != null,
+        (name) => user[name]
+      )
+    )
   }
   // Computed when the element renders, not when the part's body runs: the
   // server computes memos as they're made, and a part behind a context
@@ -988,6 +1006,12 @@ function usePrimitive<P extends Primitive>(
   )
   const track = createTracker(instance, partsOwner)
   trackers.set(instance, track)
+  // Kept for a part outside the provider, like a trigger connected by a
+  // controller, with no provider of its own.
+  const given = useGiven(primitive)
+  if (given) {
+    givenAround.set(instance, given)
+  }
 
   const handle: PrimitiveHandle<P> = {
     primitive,
@@ -1008,6 +1032,14 @@ function usePrimitive<P extends Primitive>(
       )
     },
     slot(name, props = noProps as never, user = {}) {
+      // The elements the package writes inside a part are given theirs too,
+      // by the nearest provider, which may sit inside the root.
+      if (giving) {
+        const near = useGiven(primitive) ?? given
+        if (near) {
+          user = giving.props(near, name, user)
+        }
+      }
       const [own, attrs] = slotParts(
         instance,
         track(name, props),
@@ -1028,7 +1060,9 @@ function rootScope<Root extends (props: never) => JSX.Element>(root: Root) {
   const render = root as unknown as (props: unknown) => JSX.Element
   const label = `<${root.name || "Root"}>`
   const scoped = (props: unknown) =>
-    createMemo(() => untrack(() => render(props), label), { name: root.name })
+    createMemo(() => untrack(() => provided(render(props)), label), {
+      name: root.name,
+    })
   Object.defineProperty(scoped, "name", { value: root.name })
   return scoped as unknown as Root
 }
@@ -1206,13 +1240,11 @@ function renderElement(
   state: unknown
 ) {
   const make = (render: unknown) => {
-    // Lazy on the server for the same reason as a part's attributes: the
-    // render function reads them.
+    // Run right away on the server too, like the default tag, so the part
+    // claims what it claims, like a toolbar's tab stop, in document order.
     if (typeof render === "function") {
       const props = slotProps(user, own, attrs, state, true)
-      return createMemo(() => render(props, state), {
-        lazy: isServer,
-      }) as unknown as JSX.Element
+      return createMemo(() => render(props, state)) as unknown as JSX.Element
     }
     if (
       isServer ||
@@ -1277,10 +1309,18 @@ function renderStatic<State extends object>(
  * whose parts claim something, like a roving tab stop.
  */
 function provided(element: JSX.Element) {
-  if (isServer && typeof element === "function") {
-    ;(element as () => unknown)()
+  if (!isServer || typeof element !== "function") {
+    return element
   }
-  return element
+  // A pending read keeps the element, so the server reads it once it's ready.
+  try {
+    return (element as () => unknown)() as JSX.Element
+  } catch (error) {
+    if (error instanceof NotReadyError) {
+      return element
+    }
+    throw error
+  }
 }
 
 // Each primitive's parts share one context: the handle, and getters of the
@@ -1298,6 +1338,23 @@ function scopeOf(primitive: Primitive) {
   }
   return context
 }
+
+// How parts find and apply what a `PartAttributesProvider` gives, set by its
+// module, so a page that never renders one ships none of that code.
+type Giving = {
+  context: (primitive: Primitive) => Context<PartAttributes | null>
+  props: (
+    given: PartAttributes,
+    slot: string,
+    props: Record<string, any>
+  ) => Record<string, any>
+}
+let giving: Giving | undefined
+const startGiving = (next: Giving) => void (giving ??= next)
+// The function a provider around each root gave, for a part outside it.
+const givenAround = new WeakMap<object, PartAttributes>()
+const useGiven = (primitive: Primitive) =>
+  giving ? useContext(giving.context(primitive)) : null
 
 // A parser function reads an attribute, which only custom elements have.
 const kindOf = (spec: PropSpec) =>
@@ -1475,6 +1532,17 @@ function usePart<
     throw new Error(
       `The ${slot} part must be used inside its primitive's root.`
     )
+  }
+  // Inside its root, a part takes the nearest provider above it, like one a
+  // toast's own component renders. The root's part and one connected through
+  // a controller, the root's.
+  if (giving) {
+    const given =
+      (owner === scope?.handle && useGiven(primitive)) ||
+      givenAround.get(owner.instance)
+    if (given) {
+      props = giving.props(given, slot, props) as typeof props
+    }
   }
   const slotProps = part as () => Record<string, unknown>
   const provides = providersOf(primitive).has(slot)
@@ -1896,6 +1964,7 @@ export {
   hears,
   mayHaveProp,
   ownChildren,
+  type PartAttributes,
   type PartComponent,
   type PartProps,
   type Parts,
@@ -1907,6 +1976,7 @@ export {
   renderStatic,
   rootScope,
   sharesProps,
+  startGiving,
   toSolidProps,
   useAround,
   useHandle,

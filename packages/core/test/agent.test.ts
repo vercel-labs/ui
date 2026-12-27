@@ -2248,6 +2248,53 @@ describe("agent", () => {
     expect(opened).not.toHaveBeenCalled()
   })
 
+  test("a range date picker tells an agent its value is [start, end], and refuses one date", async () => {
+    const agent = createAgent()
+    const instance = datePicker({ id: "stay", mode: "range" })
+    const label = document.body.appendChild(document.createElement("label"))
+    label.textContent = "Stay"
+    const input = label.appendChild(document.createElement("input"))
+    cleanups.push(bind(instance.part("input", { end: false }), input), () =>
+      instance.destroy()
+    )
+    const range = 'takes [start, end], like ["2030-03-12", "2030-03-14"].'
+    const [picker] = (await agent.query({ within: "Stay" })) as {
+      note?: string
+    }[]
+    expect(picker.note).toBe(`act's setValue ${range}`)
+    const single = await agent.act({
+      steps: [{ ref: "Stay", action: "setValue", args: ["2030-03-12"] }],
+    })
+    expect(single.error?.message).toMatch(
+      /^setValue on Stay \(c\d+\) takes \[start, end\]/
+    )
+    expect(instance.get().value).toBeNull()
+    const both = await agent.act({
+      steps: [
+        {
+          ref: "Stay",
+          action: "setValue",
+          args: [["2030-03-12", "2030-03-14"]],
+        },
+      ],
+    })
+    expect(both.ok, both.error?.message).toBe(true)
+    expect(instance.get().value).toEqual(["2030-03-12", "2030-03-14"])
+  })
+
+  test("a single date picker's query doesn't send an agent looking for items", async () => {
+    const agent = createAgent()
+    const instance = datePicker({ id: "due" })
+    const label = document.body.appendChild(document.createElement("label"))
+    label.textContent = "Due"
+    const input = label.appendChild(document.createElement("input"))
+    cleanups.push(bind(instance.part("input"), input), () => instance.destroy())
+    const [picker] = (await agent.query({ within: "Due" })) as {
+      note?: string
+    }[]
+    expect(picker.note).toBeUndefined()
+  })
+
   test("a date picker is named by its input's label, not by the month its calendar shows", () => {
     const agent = createAgent()
     const instance = datePicker({ id: "due", defaultMonth: "2026-11" })
@@ -2874,6 +2921,32 @@ describe("agent rows", () => {
     expect(pressed).toEqual(["Notes (2)", "Refund 1042"])
   })
 
+  test("a row holding many components reads only as much of its text as it keeps", () => {
+    const agent = createAgent()
+    const row = document.createElement("li")
+    row.append("Column")
+    document.body.append(row)
+    const count = 200
+    for (let index = 0; index < count; index++) {
+      const card = row.appendChild(document.createElement("article"))
+      const el = card.appendChild(document.createElement("button"))
+      el.textContent = `Open card ${index}`
+      card.append("Some text", "More text", "Status")
+      const instance = button({ id: `card-${index}` })
+      cleanups.push(bind(instance.part("root"), el), () => instance.destroy())
+    }
+    cleanups.push(() => row.remove())
+    const nextNode = vi.spyOn(TreeWalker.prototype, "nextNode")
+    const shown = agent.snapshot().filter((component) => !component.offPage)
+    const words = ["Column", "Some text", "More text", "Status"]
+    for (let index = 1; index < count; index++) {
+      words.push(`Open card ${index}`, "Some text", "More text", "Status")
+    }
+    expect(shown[0].row).toBe(words.join(" ").slice(0, 200))
+    expect(nextNode.mock.calls.length).toBeLessThan(count * 100)
+    nextNode.mockRestore()
+  })
+
   test("a table's header row adds no row text, so a header button is found by its label", async () => {
     const agent = createAgent()
     const table = document.createElement("table")
@@ -3278,6 +3351,24 @@ describe("agent act", () => {
     })
     expect(outcome.ok, outcome.error?.message).toBe(true)
     expect(clicked).toHaveBeenCalledTimes(1)
+  })
+
+  test("setOpen by label on a Button with a tooltip opens the tooltip", async () => {
+    const agent = createAgent()
+    const el = document.body.appendChild(document.createElement("button"))
+    el.setAttribute("aria-label", "Sync status")
+    const own = button({ id: "sync" })
+    const hint = tooltip({ id: "sync-hint" })
+    cleanups.push(
+      bind(own.part("root"), el),
+      bind(hint.part("trigger"), el),
+      () => [own, hint].forEach((instance) => instance.destroy())
+    )
+    const outcome = await agent.act({
+      steps: [{ ref: "Sync status", action: "setOpen", args: [true] }],
+    })
+    expect(outcome.ok, outcome.error?.message).toBe(true)
+    expect(hint.get().open).toBe(true)
   })
 
   test("the snapshot leaves out a closed tooltip whose trigger is a listed Button", () => {
@@ -5450,7 +5541,7 @@ describe("agent act behind a closed tab or section", () => {
 
   // An orders list as an adapter renders it: a page's rows mount while it's the
   // current page, and the fields under More options while that is open.
-  async function mountOrders() {
+  async function mountOrders(pageCount = 3) {
     const { collapsible } =
       await import("../src/components/collapsible/collapsible")
     const saved: Record<string, boolean> = {}
@@ -5473,10 +5564,12 @@ describe("agent act behind a closed tab or section", () => {
     }
     const rows = root.appendChild(document.createElement("div"))
     let leave = addSwitch(rows, "order-1", "Order 1")
+    const visits: number[] = []
     const pages = pagination({
       id: "pages",
-      pageCount: 3,
+      pageCount,
       onPageChange: (page) => {
+        visits.push(page)
         leave()
         leave = addSwitch(rows, `order-${page}`, `Order ${page}`)
       },
@@ -5506,7 +5599,7 @@ describe("agent act behind a closed tab or section", () => {
       () => pages.destroy(),
       () => more.destroy()
     )
-    return { pages, more, saved, root }
+    return { pages, more, saved, root, visits }
   }
 
   test("a section and a collapsible inside data-agent-confirm aren't opened to look, and a step on one needs a person", async () => {
@@ -5633,6 +5726,37 @@ describe("agent act behind a closed tab or section", () => {
     expect(outcome.error?.message).toMatch(
       /^No component "Order 9" on the page\. Its labels: Order 1, Pages, More options\. Behind what is closed: More options: Gift wrap\. page 2: Order 2\. page 3: Order 3\.$/
     )
+    expect(pages.get().page).toBe(1)
+    expect(more.get().open).toBe(false)
+  })
+
+  test("a wrong item reads two other pages of a long pagination and counts the rest", async () => {
+    const agent = createAgent()
+    const { pages, root, visits } = await mountOrders(20)
+    const site = select({
+      id: "site",
+      items: [{ value: "main", label: "Main site" }],
+    })
+    const trigger = root.appendChild(document.createElement("button"))
+    trigger.setAttribute("aria-label", "Site")
+    cleanups.push(bind(site.part("trigger"), trigger), () => site.destroy())
+    const outcome = await agent.act({
+      steps: [{ ref: "Site", action: "setValue", args: ["Annex"] }],
+    })
+    expect(outcome.error?.message).toMatch(
+      /^No item "Annex" in Site \(c\d+\)\. Its items: Main site\. Behind what is closed: More options: Gift wrap\. page 2: Order 2\. page 3: Order 3\. 17 more pages hold more of the same\.$/
+    )
+    expect(visits).toEqual([2, 1, 3, 1])
+    expect(pages.get().page).toBe(1)
+  })
+
+  test("a wrong guess looks through nothing under an open modal", async () => {
+    const agent = createAgent()
+    const { pages, more, root, visits } = await mountOrders()
+    root.setAttribute("inert", "")
+    const outcome = await agent.act({ steps: [check("Order 9")] })
+    expect(outcome.error?.message).not.toContain("Behind what is closed")
+    expect(visits).toEqual([])
     expect(pages.get().page).toBe(1)
     expect(more.get().open).toBe(false)
   })

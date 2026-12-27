@@ -133,6 +133,8 @@ type TriggerDefinition<T = string> = TriggerRule & {
    * @defaultValue "contains"
    */
   filter?: ListFilter<T>
+  /** How many data items show at most, after filtering, like 10 for a mention list. */
+  maxVisible?: number
   /** What replaces the trigger and query. Defaults to a token where the editor takes tokens, else the trigger, the label and a space. */
   insert?: (
     item: TriggerMenuDataItem<T>,
@@ -223,7 +225,8 @@ function createTriggerMenuController() {
     ) => boolean
     /**
      * Opens the menu for `trigger`, typing it at the caret first unless a match for it is already
-     * there, and resolves once it closes. Resolves exactly once and never rejects.
+     * there, and resolves once it closes. Right after a word, a space goes before the trigger, and
+     * where it still couldn't match, nothing is typed. Resolves exactly once and never rejects.
      */
     open: (
       options?: TriggerMenuChangeOptions<TriggerMenuOpenChangeReason> & {
@@ -244,8 +247,17 @@ function createTriggerMenuController() {
     getQuery: () => string
     /** The current match, or null. */
     getMatch: () => TriggerMatch | null
-    /** Replaces the current match with text or a token, or inserts at the caret without one. */
-    insert: (content: string | TokenInsert) => void
+    /**
+     * Replaces the current match with text or a token, or inserts at the caret without one. An
+     * editor with no caret gets focus first. Returns false when it still has none.
+     */
+    insert: (content: string | TokenInsert) => boolean
+    /**
+     * Chooses an item of the open menu by its value, as Enter on it does: the item's `onSelect`,
+     * the menu's, then the insertion. Returns false when the menu is closed or the item is missing
+     * or disabled.
+     */
+    choose: (value: string) => boolean
     /** Moves focus to the editor. */
     focus: () => void
   }>()
@@ -445,7 +457,7 @@ type TriggerMenuItemState = {
 type TriggerMenuEmptyState = {
   /** Whether items are loading. */
   loading: boolean
-  /** Whether no item matches. */
+  /** Whether no item matches. False while items load and after a load fails. */
   empty: boolean
   /** The text after the trigger. */
   query: string
@@ -507,7 +519,7 @@ const triggerMenuPrimitive = /* @__PURE__ */ definePrimitive({
   sync: syncTriggerMenuState,
   api: triggerMenuApi,
   slots: (slot) => triggerMenuSlots(slot),
-  agent: { actions: ["setOpen", "insert"] },
+  agent: { actions: ["setOpen", "insert", "choose"] },
 })
 /**
  * The type of `triggerMenu`.
