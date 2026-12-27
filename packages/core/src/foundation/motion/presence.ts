@@ -227,6 +227,10 @@ const pausedBefore = (animation: Animation) =>
   animation.playState === "paused" ||
   (animation.pending && Number(animation.currentTime) > 0)
 
+// Started in script with a start time already past, like a sheet's settle timed
+// from a release a slow frame ago. An exit started with one holds for it.
+const backdated = new WeakSet<Animation>()
+
 // Only what an exit starts holds it: one started in script, like a sheet's
 // settle, starts this frame, though WebKit's clock can read just past it; a
 // progress bar inside started before, or is paused. An enter, a frame late, keeps all.
@@ -234,6 +238,7 @@ const startsNow = (animation: Animation) =>
   onClock(animation) &&
   !pausedBefore(animation) &&
   (animation.pending ||
+    backdated.has(animation) ||
     typeof animation.startTime !== "number" ||
     animation.startTime + 2 >=
       Number(animation.timeline?.currentTime ?? Infinity))
@@ -397,6 +402,7 @@ export {
   animateIn,
   animateOut,
   animateOutTogether,
+  backdated,
   exitAttrs,
   writeOpen,
 }

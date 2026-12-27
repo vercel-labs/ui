@@ -3,6 +3,7 @@
 // everything else (geometry, effects, modality, focus) and hears back through
 // these callbacks. Swapping drivers changes how the sheet moves, nothing else.
 import type { SheetConfig, SheetSnapReason } from "../motion/machine"
+import { backdated } from "../motion/presence"
 import { setStyle } from "../platform/style"
 import type { PhysicalSide } from "../platform/sides"
 import type { SheetMotion } from "./sheet-effects"
@@ -82,6 +83,7 @@ function startAt(animation: Animation, startTime: number) {
     animation.pause()
   } else {
     animation.startTime = startTime
+    backdated.add(animation)
   }
 }
 

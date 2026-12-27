@@ -7,6 +7,7 @@ import {
   animateIn,
   animateOut,
 } from "../src/foundation/motion/presence"
+import { startAt } from "../src/foundation/popups/sheet-driver"
 
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))
 
@@ -210,6 +211,36 @@ test("an enter waits for an animation held paused at its start, like a sheet's o
   const done = vi.fn()
   const stop = animateIn(el, done)
   vi.advanceTimersByTime(500)
+  expect(done).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(1000)
+  expect(done).toHaveBeenCalledOnce()
+  stop()
+  vi.useRealTimers()
+})
+
+test("an exit holds for a settle timed from a release well behind the timeline, like a swipe on a slow phone", () => {
+  vi.useFakeTimers({
+    toFake: [
+      "setTimeout",
+      "clearTimeout",
+      "requestAnimationFrame",
+      "cancelAnimationFrame",
+    ],
+  })
+  const el = document.createElement("div")
+  const settle = {
+    playState: "running",
+    pending: false,
+    startTime: null,
+    timeline: { currentTime: 40 },
+    effect: { getComputedTiming: () => ({ endTime: 500, localTime: 40 }) },
+    finished: new Promise(() => {}),
+  } as unknown as Animation
+  startAt(settle, 0)
+  el.getAnimations = () => [settle]
+  const done = vi.fn()
+  const stop = animateOut(el, done)
+  vi.advanceTimersByTime(100)
   expect(done).not.toHaveBeenCalled()
   vi.advanceTimersByTime(1000)
   expect(done).toHaveBeenCalledOnce()
