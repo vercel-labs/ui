@@ -1,3 +1,4 @@
+import { dev, warn } from "#dev"
 import {
   bindHiddenInput,
   bindInternals,
@@ -353,7 +354,13 @@ function toggleSlots<
           }
         },
       },
-      bind(el, { api, store }) {
+      bind(el, { api, store, id }) {
+        if (dev && el.localName === "input") {
+          warn(
+            `the root is an <input>, so it shows its own checked state, not the ${role}'s. Render a button or another element: the ${role} renders its own hidden input for forms.`,
+            { component: role, id }
+          )
+        }
         api.internal.setElement(el)
         return bindInternals(el, {
           value: () =>
