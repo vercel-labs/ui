@@ -337,10 +337,14 @@ function createShortcuts() {
     earlier.length - current.before.length + current.steps
 
   // A registration that replaced the held one, like a hook's once its
-  // description changed, runs in its place. One that only left doesn't.
+  // description changed, runs in its place. One that only left doesn't, and
+  // neither does one whose keys changed meanwhile, like a function's to none.
   function heldEntry(current: Held) {
     if (entries.includes(current.entry)) {
-      return current.entry
+      const keys = keysOf(current.entry)
+      return keys && eachShortcut(keys).includes(current.matched)
+        ? current.entry
+        : undefined
     }
     const apple = isApple()
     let found: Entry | undefined

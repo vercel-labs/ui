@@ -397,3 +397,35 @@ test("a held shortcut that leaves doesn't hand its press to an older one", () =>
   expect(page).not.toHaveBeenCalled()
   set.destroy()
 })
+
+test("a held shortcut whose keys changed while it waits doesn't run", () => {
+  const set = createShortcuts()
+  const go = vi.fn()
+  let keys: string | null = "g"
+  set.register(() => keys, go)
+  set.register("g then i", vi.fn())
+  press("g")
+  keys = null
+  vi.advanceTimersByTime(1000)
+  expect(go).not.toHaveBeenCalled()
+  keys = "g"
+  press("g")
+  keys = "h"
+  vi.advanceTimersByTime(1000)
+  expect(go).not.toHaveBeenCalled()
+  set.destroy()
+})
+
+test("a finished sequence wins over other keys for the same action on its last key", () => {
+  const set = createShortcuts()
+  const inbox = vi.fn()
+  const go = vi.fn()
+  set.register("i g then i", inbox)
+  set.register("g", go)
+  press("g")
+  press("i")
+  vi.advanceTimersByTime(1000)
+  expect(inbox).toHaveBeenCalledTimes(1)
+  expect(go).not.toHaveBeenCalled()
+  set.destroy()
+})

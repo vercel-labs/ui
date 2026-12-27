@@ -428,9 +428,18 @@ function matchedShortcut(
   if (typeof event.key !== "string") {
     return undefined
   }
-  return alternativesOf(shortcut).find(({ steps }) =>
-    matchesSteps(event, steps, earlier, apple)
-  )?.keys
+  // The longest wins, so a finished sequence beats other keys for the same
+  // action on its last key: "g then i" over "i" of "i g then i".
+  let found: { keys: string; steps: string[] } | undefined
+  for (const one of alternativesOf(shortcut)) {
+    if (
+      (!found || one.steps.length > found.steps.length) &&
+      matchesSteps(event, one.steps, earlier, apple)
+    ) {
+      found = one
+    }
+  }
+  return found?.keys
 }
 
 // Which of a shortcut's sequences a press, after `earlier`, types the start of
