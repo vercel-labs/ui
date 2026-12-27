@@ -1490,8 +1490,10 @@ function createPopupLayer<
     }
     if (modal.inertAndLock) {
       // Both restyle the whole page, which on a phone takes longer than drawing
-      // the popup. So they wait until the popup has painted.
-      pendingFreeze = afterPaint(() => {
+      // the popup. So they wait until the popup has painted, or until a Tab,
+      // which from the body or the page would otherwise reach the page.
+      const freezeDeferred = () => {
+        pendingFreeze?.()
         pendingFreeze = undefined
         if (!store.get().open) {
           return
@@ -1507,7 +1509,22 @@ function createPopupLayer<
           focusPending = true
           initialFocus(config.initialFocus, config.chosenFocus)
         }
-      })
+      }
+      const cancelPaint = afterPaint(freezeDeferred)
+      const stopTab = on(
+        el.ownerDocument,
+        "keydown",
+        (event) => {
+          if (event.key === "Tab") {
+            freezeDeferred()
+          }
+        },
+        { capture: true }
+      )
+      pendingFreeze = () => {
+        cancelPaint()
+        stopTab()
+      }
     }
     remodal = () => {
       const next = quiet ? modalTriple(false) : options.modal()
