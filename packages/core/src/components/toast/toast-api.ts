@@ -14,6 +14,7 @@ import { applyAttrs } from "../../foundation/kernel/live"
 import type { PrimitiveContext } from "../../foundation/kernel/primitive-types"
 import { trackKeyboard } from "../../foundation/platform/keyboard"
 import {
+  bindEscapeOwner,
   bindPersistentLayer,
   keepOnTop,
   raiseWhenBusy,
@@ -29,7 +30,6 @@ import { createDragSession } from "../../foundation/drag-and-drop/pointer"
 import { trackSwipe } from "./swipe"
 import { tabbables } from "../../foundation/focus/tabbable"
 import { textOf } from "../../foundation/text/typeahead"
-import { registerShortcut } from "../../foundation/shortcuts/shortcuts"
 import {
   addToastStyles,
   focusAfterClose,
@@ -40,6 +40,7 @@ import {
   watchAttention,
   writeHeight,
 } from "./toast-dom"
+import { registerToastShortcut } from "./toast-shortcut"
 import { createToastTimers, type ToastPauseReason } from "./toast-timers"
 import {
   toast as sharedToaster,
@@ -100,6 +101,8 @@ const initialToastState = (options: ToastRegionInternalOptions) => ({
   alwaysExpanded: !!options.expanded,
   shortcut: options.shortcut === undefined ? "F6" : options.shortcut,
   label: options.label,
+  pauseOnHover: options.pauseOnHover ?? true,
+  pauseOnWindowBlur: options.pauseOnWindowBlur ?? true,
   hovered: false,
   focused: false,
   // A region runs no countdown until it's on the page.
@@ -118,6 +121,8 @@ const syncToastState = (options: ToastRegionInternalOptions) => ({
   alwaysExpanded: !!options.expanded,
   shortcut: options.shortcut === undefined ? "F6" : options.shortcut,
   label: options.label,
+  pauseOnHover: options.pauseOnHover ?? true,
+  pauseOnWindowBlur: options.pauseOnWindowBlur ?? true,
 })
 
 /** What a toast region holds. */
@@ -166,6 +171,7 @@ function toastRegionApiBody(
   // region hears it leave. The stack stays as it was until that toast is gone.
   const closingUnderPointer = new Set<string>()
   let pointerLeft = false
+  let windowAway = false
 
   const close = (toastId: string, reason: ToastDismissReason, event?: Event) =>
     toasterInternals(toaster()).close(toastId, reason, event)
@@ -455,22 +461,29 @@ function toastRegionApiBody(
     if (!first) {
       return false
     }
-    returnTarget = active
+    returnTarget = active === region.ownerDocument.body ? null : active
     enteredByShortcut = true
     first.el.focus({ preventScroll: true })
     return true
   }
 
+  // With nothing to go back to, like when nothing had focus, focus leaves for the page.
   function returnFocus() {
     enteredByShortcut = false
     if (returnTarget?.isConnected) {
       returnTarget.focus({ preventScroll: true })
+      return
+    }
+    const region = element("region")
+    const active = region && activeElement(region.ownerDocument)
+    if (active && region.contains(active)) {
+      ;(active as HTMLElement).blur()
     }
   }
 
   function setHovered(hovered: boolean) {
     store.set({ hovered })
-    if (hovered) {
+    if (hovered && store.get().pauseOnHover) {
       pause("item-hover")
     } else {
       resume("item-hover")
@@ -552,9 +565,40 @@ function toastRegionApiBody(
             resume("focus-in")
           }
         },
-        away: (reason, away) => (away ? pause(reason) : resume(reason)),
+        away: (reason, away) => {
+          if (reason === "window-blur") {
+            windowAway = away
+          }
+          if (
+            away &&
+            (reason !== "window-blur" || store.get().pauseOnWindowBlur)
+          ) {
+            pause(reason)
+          } else {
+            resume(reason)
+          }
+        },
       }),
     ]
+
+    // Either option can change while the pointer is on the region or the
+    // window is away.
+    let pauses = [store.get().pauseOnHover, store.get().pauseOnWindowBlur]
+    cleanups.push(
+      store.subscribe(() => {
+        const { hovered, pauseOnHover, pauseOnWindowBlur } = store.get()
+        if (pauses[0] === pauseOnHover && pauses[1] === pauseOnWindowBlur) {
+          return
+        }
+        pauses = [pauseOnHover, pauseOnWindowBlur]
+        setHovered(hovered)
+        if (windowAway && pauseOnWindowBlur) {
+          pause("window-blur")
+        } else {
+          resume("window-blur")
+        }
+      })
+    )
 
     // The shortcut, registered only while there is one, and again when it changes.
     let shortcut: string | null = null
@@ -567,12 +611,12 @@ function toastRegionApiBody(
       unregister()
       shortcut = next
       unregister = next
-        ? registerShortcut(next, () => focus(), {
-            layer: el,
-            // A function key, like F6, types nothing, so it works from text fields too.
-            allowInInput: /^F\d+$/i.test(next) || "modifier",
-            when: () => hasToasts(store.get().items),
-            description: "Move focus to notifications",
+        ? registerToastShortcut({
+            el,
+            keys: next,
+            newest: () =>
+              store.get().items.find((item) => !item.leaving)?.toast.order,
+            focus,
           })
         : () => {}
     }
@@ -632,7 +676,14 @@ function toastRegionApiBody(
 
   function bindToast(el: HTMLElement, toastId: string) {
     const item = findItem(store.get().items, toastId)
-    const cleanups = [item?.leaving ? () => {} : animateIn(el)]
+    const cleanups = [
+      item?.leaving ? () => {} : animateIn(el),
+      bindEscapeOwner(el, () =>
+        toaster()
+          .toasts()
+          .some((toast) => toast.id === toastId && toast.dismissible !== false)
+      ),
+    ]
     label(toastId)
     writeDuration(toastId, el)
     let bound = true
@@ -650,7 +701,8 @@ function toastRegionApiBody(
           .filter(
             (animation) =>
               "transitionProperty" in animation &&
-              animation.transitionProperty === "height"
+              animation.transitionProperty === "height" &&
+              animation.playState !== "finished"
           ) ?? []
       if (resizing.length) {
         waiting = true

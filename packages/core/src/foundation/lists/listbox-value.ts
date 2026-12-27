@@ -76,6 +76,7 @@ function createValueSelection(config: {
     itemToValue?: (value: unknown) => string
     itemToLabel?: (value: unknown) => string
     isItemEqualToValue?: (itemValue: unknown, value: unknown) => boolean
+    emptyItems?: unknown
   }
   listbox: Listbox
   toKey: (value: unknown) => string
@@ -104,11 +105,31 @@ function createValueSelection(config: {
   let labelsQueued = false
   let learned = false
   let lastLabels: string[] = []
+  let relabeled = 0
+  let lastEmptyItems = options().emptyItems
   // A restored value's slots still waiting for their items, which submit their saved keys meanwhile.
   let restoring: Restoring | undefined
   let stopWaiting: (() => void) | undefined
   let filling = false
+  let changed = false
+  let lastValue = store.get().value
+  let lastKeys: string | undefined
+  const keyList = (value: unknown) => memoFor(value).keys.join("\n")
+  const stopWatching = store.subscribe(() => {
+    const { value } = store.get()
+    if (value === lastValue) {
+      return
+    }
+    const before = (lastKeys ??= keyList(lastValue))
+    lastKeys = keyList(value)
+    lastValue = value
+    if (!filling && lastKeys !== before) {
+      changed = true
+      stopWatching()
+    }
+  })
   onDestroy(stopRestoring)
+  onDestroy(stopWatching)
 
   // A list that starts or stops holding several values keeps what was chosen,
   // in its new shape, unless the value is controlled.
@@ -204,14 +225,39 @@ function createValueSelection(config: {
   const values = () => memoFor(store.get().value).values
   const keys = () => memoFor(store.get().value).keys
 
-  // Whether an item is selected: by key, or by `isItemEqualToValue` for object
-  // values that aren't the same object.
-  function isSelected(key: string, itemValue?: unknown) {
+  // Whether a value holds an item: by key, or by `isItemEqualToValue` for
+  // object values that aren't the same object.
+  function holdsItem(
+    held: { values: readonly unknown[]; set: ReadonlySet<string> },
+    key: string,
+    itemValue?: unknown
+  ) {
     const equal = options().isItemEqualToValue
     if (equal && itemValue !== undefined) {
-      return values().some((value) => equal(itemValue, value))
+      return held.values.some((value) => equal(itemValue, value))
     }
-    return memoFor(store.get().value).set.has(key)
+    return held.set.has(key)
+  }
+
+  const isSelected = (key: string, itemValue?: unknown) =>
+    holdsItem(memoFor(store.get().value), key, itemValue)
+
+  // A value a command builds on may not have rendered yet, like one a
+  // controlled change asked for. Reading it leaves the memo renders share.
+  function of(value: unknown) {
+    const held = value === store.get().value ? memoFor(value) : fresh(value)
+    return {
+      values: held.values as readonly unknown[],
+      keys: held.keys as readonly string[],
+      has: (key: string, itemValue?: unknown) =>
+        holdsItem(held, key, itemValue),
+    }
+  }
+
+  function fresh(value: unknown) {
+    const values = listOf(value)
+    const keys = values.map(toKey)
+    return { values, keys, set: new Set(keys) }
   }
 
   // The text a value shows: from `itemToLabel`, its item, or the value itself.
@@ -236,8 +282,38 @@ function createValueSelection(config: {
     labelsQueued = true
     queueMicrotask(() => {
       labelsQueued = false
-      store.set({ labels: listbox.labelsVersion() })
+      store.set({ labels: listbox.labelsVersion() + relabeled })
     })
+  }
+
+  // A new `itemToLabel` or `emptyItems` can name the value differently, like
+  // a name fetched after the value, with no item to tell the parts. Read once
+  // the options are written, since the old value may be one they don't know.
+  function relabel() {
+    const { itemToLabel, emptyItems } = options()
+    if (!itemToLabel && emptyItems === lastEmptyItems) {
+      return
+    }
+    lastEmptyItems = emptyItems
+    const before = lastLabels
+    queueMicrotask(() => {
+      if (labels() !== before) {
+        relabeled++
+        store.set({ labels: listbox.labelsVersion() + relabeled })
+      }
+    })
+  }
+
+  // Each value's label, the same list while nothing changed, so a part that reads it doesn't re-render.
+  function labels() {
+    const next = values().map(labelOf)
+    if (
+      next.length !== lastLabels.length ||
+      next.some((label, index) => label !== lastLabels[index])
+    ) {
+      lastLabels = next
+    }
+    return lastLabels
   }
 
   // The keys of the value whose items never mounted, so no label is known.
@@ -250,18 +326,12 @@ function createValueSelection(config: {
     // The keys of a value, for attributes that render from a state snapshot.
     keysOf: (value: unknown) => memoFor(value).keys,
     isSelected,
+    // Whether the value changed since the list was made, so a check shown
+    // from the start doesn't animate in.
+    isChanged: () => changed,
     labelOf,
-    // Each value's label, the same list while nothing changed, so a part that reads it doesn't re-render.
-    labels() {
-      const next = values().map(labelOf)
-      if (
-        next.length !== lastLabels.length ||
-        next.some((label, index) => label !== lastLabels[index])
-      ) {
-        lastLabels = next
-      }
-      return lastLabels
-    },
+    labels,
+    relabel,
     queueLabels,
     // Learns the labels of values whose items aren't mounted, like on the
     // server or in a closed list, from the items among an adapter's children,
@@ -294,15 +364,18 @@ function createValueSelection(config: {
     // its item's icon. Not for a label the root found among its children.
     needsItems: (hasValueIcon: boolean) =>
       unlabeled().length > 0 || (hasValueIcon && keys().length > 0),
-    // The value with an item added, or removed when it's there, for `multiple`.
-    toggled(key: string, itemValue: unknown) {
-      if (!isSelected(key, itemValue)) {
-        return [...values(), itemValue]
+    of,
+    // `from` with an item added, or removed when it's there, for `multiple`.
+    toggled(key: string, itemValue: unknown, from: unknown) {
+      const held = of(from)
+      if (!held.has(key, itemValue)) {
+        return [...held.values, itemValue]
       }
-      return values().filter((value) => toKey(value) !== key)
+      return held.values.filter((value) => toKey(value) !== key)
     },
-    // The value without one item's key, for removing a chip.
-    without: (key: string) => values().filter((value) => toKey(value) !== key),
+    // `from` without one item's key, for removing a chip.
+    without: (key: string, from: unknown) =>
+      of(from).values.filter((value) => toKey(value) !== key),
     // What selecting nothing is: `null`, or an empty list with `multiple`.
     empty: () => (store.get().multiple ? [] : null),
     // Sets the value a browser restored, from the keys it saved, through

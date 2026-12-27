@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url"
 import type { Page } from "@playwright/test"
 import { expect, test } from "../fixtures"
 import {
@@ -368,5 +369,73 @@ test.describe("range", () => {
         ["end", "2026-10-25"],
       ])
     )
+  })
+})
+
+test.describe("web.css", () => {
+  const webCss = fileURLToPath(
+    new URL("../../packages/core/src/web.css", import.meta.url)
+  )
+
+  test("the input ends where the date picker ends, with its buttons inside", async ({
+    page,
+    framework,
+  }) => {
+    test.skip(framework !== "web", "Plain markup, the same in every framework.")
+    const input = '<input data-slot="date-picker-input">'
+    const trigger = '<button data-slot="date-picker-trigger"></button>'
+    const clear = '<button data-slot="date-picker-clear"></button>'
+    const rows = [
+      [input, trigger],
+      [input, clear, trigger],
+      [input, trigger, clear],
+      [input, clear],
+    ]
+    await page.setContent(
+      `<!doctype html>${rows
+        .map(
+          (parts) =>
+            `<div data-slot="date-picker" style="width: 224px">${parts.join("")}</div>`
+        )
+        .join("")}`
+    )
+    await page.addStyleTag({ path: webCss })
+    const overflow = await page.evaluate(() =>
+      [...document.querySelectorAll('[data-slot="date-picker"]')].map(
+        (root) =>
+          root.querySelector("input")!.getBoundingClientRect().right -
+          root.getBoundingClientRect().right
+      )
+    )
+    expect(overflow).toEqual([0, 0, 0, 0])
+  })
+
+  test("a range's inputs keep their height, and only the last makes room for the buttons", async ({
+    page,
+    framework,
+  }) => {
+    test.skip(framework !== "web", "Plain markup, the same in every framework.")
+    await page.setContent(`<!doctype html>
+      <div data-slot="date-picker" data-mode="range" style="width: 224px">
+        <input data-slot="date-picker-input" />
+        <input data-slot="date-picker-input" />
+        <button data-slot="date-picker-trigger"></button>
+      </div>
+    `)
+    await page.addStyleTag({ path: webCss })
+    const boxes = await page.evaluate(() =>
+      [...document.querySelectorAll('[data-slot="date-picker"] > *')].map(
+        (el) => {
+          const { top, bottom, height } = el.getBoundingClientRect()
+          return { top, bottom, height, end: getComputedStyle(el).paddingRight }
+        }
+      )
+    )
+    const [start, end, trigger] = boxes
+    expect(start.height).toBe(end.height)
+    expect(start.height).toBeGreaterThan(30)
+    expect(start.end).not.toBe(end.end)
+    expect(trigger.top).toBeGreaterThan(end.top)
+    expect(trigger.bottom).toBeLessThan(end.bottom)
   })
 })

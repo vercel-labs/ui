@@ -9,8 +9,9 @@ The popup that holds the items, positioned against the trigger that opened it.
     type MenuContentProps,
     type MenuContentState,
   } from "@ui-sdk/core/menu"
-  import { getContext, untrack } from "svelte"
+  import { getContext, setContext, untrack } from "svelte"
   import { claimOwnPart } from "../own-part.svelte"
+  import { FieldKey } from "../field/context"
   import Part from "../part.svelte"
   import { useHandle } from "../instance"
   import {
@@ -44,6 +45,8 @@ The popup that holds the items, positioned against the trigger that opened it.
     } = $props()
 
   const menu = useHandle(menuPrimitive)
+  // A field around the popup doesn't reach into it: a control inside is its own.
+  setContext(FieldKey, undefined)
   const inherited = getContext<ContainerContext | undefined>(ContainerKey)
   const target = usePopupContainer(() => container ?? inherited?.())
   providePopupContainer(target)

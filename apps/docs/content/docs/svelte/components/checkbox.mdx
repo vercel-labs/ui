@@ -201,7 +201,7 @@ The indicator has `data-starting-style` as it appears and `data-ending-style` wh
 
 ## Custom Rendering
 
-The checkbox, indicator, and group take a `render` snippet, which receives the props to spread and the part's state. Keep the part's props on the interactive element so its role, label, and keyboard behavior stay connected.
+The checkbox, indicator, and group take a `render` snippet, which receives the props to spread and the part's state. Keep the part's props on the interactive element so its role, label, and keyboard behavior stay connected. Render a button, or another element that isn't an `<input>`, since the checkbox renders its own hidden native checkbox for forms.
 
 <ComponentExample
   name="checkbox/render"

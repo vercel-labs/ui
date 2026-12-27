@@ -40,6 +40,7 @@ import {
   usePlacedContent,
 } from "./children"
 import { MenubarContext } from "./menubar-context"
+import { FieldContext } from "./field-context"
 import {
   Connected,
   renderPopup,
@@ -69,6 +70,10 @@ const parts = createParts(menuPrimitive, {
 })
 // Radio items take their group's name, and read its value as it renders.
 sharesProps(menuPrimitive, "radio-group")
+// Indicators read their item's props as it renders: a hydration that yields
+// drops the item's part before it commits.
+sharesProps(menuPrimitive, "checkbox-item")
+sharesProps(menuPrimitive, "radio-item")
 
 // Where root popups render. Set on <Menu> or <MenuContent>.
 const ContainerContext = React.createContext<PopupContainer>(undefined)
@@ -275,7 +280,14 @@ function MenuContent<Payload = unknown>({
     render: nested ? render : viewport,
   } as PartProps<"div", MenuContentState>
   const element = usePart(menu, "content", content, partProps)
-  return element && (nested ? element : renderPopup(element, target))
+  // A field around the popup doesn't reach into it: a control inside is its own.
+  return (
+    element && (
+      <FieldContext.Provider value={null}>
+        {nested ? element : renderPopup(element, target)}
+      </FieldContext.Provider>
+    )
+  )
 }
 
 /**

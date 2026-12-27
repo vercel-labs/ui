@@ -182,6 +182,25 @@ test.describe("focus", () => {
     })
   }
 
+  test("Tab from inside an iframe in a shadow root at the end wraps around the dialog", async ({
+    page,
+    tab,
+  }) => {
+    await openWithKeyboard(page)
+    await dialog(page).evaluate((el) => {
+      const host = document.createElement("div")
+      el.append(host)
+      host.attachShadow({ mode: "open" }).innerHTML =
+        `<iframe title="Embed" srcdoc="<button>Inside</button>"></iframe>`
+    })
+    await page
+      .frameLocator('iframe[title="Embed"]')
+      .getByRole("button", { name: "Inside" })
+      .focus()
+    await tab()
+    await expect(field(page)).toBeFocused()
+  })
+
   test("Shift+Tab from the first element wraps to the checked radio of a group outside a form", async ({
     page,
     tab,
@@ -765,6 +784,30 @@ test.describe("modal", () => {
           )
         )
         .toBe(true)
+    }
+  })
+
+  test("Shift+Tab from the body before the page turns inert stays in the dialog", async ({
+    page,
+    tab,
+  }) => {
+    // A slow frame holds back the inert page, which waits for a paint.
+    await page.evaluate(() => {
+      const request = window.requestAnimationFrame.bind(window)
+      window.requestAnimationFrame = (callback) =>
+        window.setTimeout(() => request(callback), 1000)
+    })
+    await openWithKeyboard(page)
+    await page.mouse.click(5, 5, { button: "right" })
+    for (let i = 0; i < 2; i++) {
+      await tab({ shift: true })
+      expect(
+        await page.evaluate(
+          () =>
+            document.activeElement === document.body ||
+            !!document.activeElement?.closest('[role="dialog"]')
+        )
+      ).toBe(true)
     }
   })
 

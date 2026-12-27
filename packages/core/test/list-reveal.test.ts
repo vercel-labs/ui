@@ -4,7 +4,10 @@
 import { afterEach, describe, expect, test, vi } from "vitest"
 import { command } from "../src/components/command/command"
 import { scrollToShow } from "../src/foundation/focus/collection"
-import { revealInList } from "../src/foundation/lists/listbox-engine"
+import {
+  revealInList,
+  revealInWindow,
+} from "../src/foundation/lists/listbox-engine"
 import { mount } from "../src/testing/mount"
 
 afterEach(() => {
@@ -137,5 +140,79 @@ test("new text scrolls its first match into view where the filtered list shows i
   await new Promise((resolve) => requestAnimationFrame(resolve))
   expect(view.state.highlighted).toBe("Chart 30")
   expect(list.scrollTop).toBe(0)
+  view.unmount()
+})
+
+describe("revealInWindow", () => {
+  // A list whose third item sits below a 100px window.
+  function belowTheWindow() {
+    vi.stubGlobal("innerHeight", 100)
+    const field = document.body.appendChild(document.createElement("input"))
+    const elsewhere = document.body.appendChild(
+      document.createElement("button")
+    )
+    const root = document.body.appendChild(document.createElement("div"))
+    root.id = "palette-list"
+    const item = root.appendChild(document.createElement("div"))
+    item.getBoundingClientRect = () => new DOMRect(0, 400, 100, 20)
+    const scrolled = vi.fn()
+    item.scrollIntoView = scrolled
+    return { field, elsewhere, root, item, scrolled }
+  }
+
+  test("leaves the page alone while focus is outside the list", () => {
+    const { elsewhere, root, item, scrolled } = belowTheWindow()
+    elsewhere.focus()
+    revealInWindow(item, root)
+    expect(scrolled).not.toHaveBeenCalled()
+  })
+
+  test("follows an item while focus is on the field that controls the list", () => {
+    const { field, root, item, scrolled } = belowTheWindow()
+    field.setAttribute("aria-controls", "palette-list")
+    field.focus()
+    revealInWindow(item, root)
+    expect(scrolled).toHaveBeenCalledOnce()
+  })
+})
+
+test("a command the pointer highlights stays where it is, and the arrow keys still scroll", async () => {
+  const labels = Array.from({ length: 20 }, (_, index) => `Page ${index}`)
+  const view = mount(
+    command,
+    {},
+    `<root><input aria-label="Search" /><list>${labels
+      .map((label) => `<item value="${label}">${label}</item>`)
+      .join("")}</list></root>`
+  )
+  await view.settle()
+  const list = view.part("list")!
+  const items = labels.map((label) => view.part("item", label)!)
+  Object.defineProperties(list, {
+    scrollTop: { value: 0, writable: true },
+    clientHeight: { value: 100 },
+    scrollHeight: { value: 400 },
+  })
+  list.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100)
+  items.forEach((item, index) => {
+    Object.defineProperty(item, "offsetHeight", { value: 20 })
+    item.getBoundingClientRect = () =>
+      new DOMRect(0, index * 20 - list.scrollTop + 10, 100, 20)
+  })
+  vi.stubGlobal("getComputedStyle", () => ({ overflowY: "auto" }))
+  items[4]!.dispatchEvent(
+    new PointerEvent("pointermove", {
+      pointerType: "mouse",
+      clientX: 50,
+      clientY: 95,
+      bubbles: true,
+    })
+  )
+  expect(view.state.value).toBe("Page 4")
+  expect(list.scrollTop).toBe(0)
+  view.part("input")!.focus()
+  await view.keys("ArrowDown")
+  expect(view.state.value).toBe("Page 5")
+  expect(list.scrollTop).toBeGreaterThan(0)
   view.unmount()
 })

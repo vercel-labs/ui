@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url"
 import type { Page } from "@playwright/test"
 import { expect, lastAction, test } from "../fixtures"
 import { toastFixture, type FixtureToast, toastRole } from "../fixtures/toast"
@@ -270,6 +271,16 @@ test.describe("timers", () => {
     await expect(toastNamed(page, success.title)).toHaveCount(0)
   })
 
+  test("with pauseOnHover off, hovering the region doesn't pause its timers", async ({
+    page,
+    open,
+  }) => {
+    await open("toast", { duration: "600", "no-hover-pause": "" })
+    await page.getByRole("button", { name: success.trigger }).click()
+    await toastNamed(page, success.title).hover()
+    await expect(toastNamed(page, success.title)).toHaveCount(0)
+  })
+
   test(
     "focus in the region pauses its timers",
     { tag: "@enhancement" },
@@ -298,6 +309,23 @@ test.describe("keyboard", () => {
       await expect(toastNamed(page, success.title)).toBeFocused()
       await page.keyboard.press("F6")
       await expect(page.getByRole("button", { name: "Before" })).toBeFocused()
+    }
+  )
+
+  test(
+    "F6 from nowhere moves focus to the newest toast, and again back to the page",
+    { tag: "@enhancement" },
+    async ({ page, open }) => {
+      await open("toast")
+      await page.getByRole("button", { name: success.trigger }).click()
+      await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+      await page.keyboard.press("F6")
+      await expect(toastNamed(page, success.title)).toBeFocused()
+      await page.keyboard.press("F6")
+      await expect(toastNamed(page, success.title)).not.toBeFocused()
+      expect(
+        await page.evaluate(() => document.activeElement === document.body)
+      ).toBe(true)
     }
   )
 
@@ -746,6 +774,15 @@ test.describe("more pausing and keys", () => {
     await page.evaluate(() => window.dispatchEvent(new FocusEvent("focus")))
     await expect(toastNamed(page, success.title)).toHaveCount(0)
   })
+  test("with pauseOnWindowBlur off, the window losing focus doesn't pause timers", async ({
+    page,
+    open,
+  }) => {
+    await open("toast", { duration: "500", "no-blur-pause": "" })
+    await page.getByRole("button", { name: success.trigger }).click()
+    await page.evaluate(() => window.dispatchEvent(new FocusEvent("blur")))
+    await expect(toastNamed(page, success.title)).toHaveCount(0)
+  })
   test("F6 does nothing while there are no toasts, so the browser keeps it", async ({
     page,
     open,
@@ -778,5 +815,34 @@ test.describe("more pausing and keys", () => {
     await expect(toastNamed(page, "Swipe me")).toBeVisible()
     await dragFromEdge(page, "Swipe me", 0, -80)
     await expect(toastNamed(page, "Swipe me")).toHaveCount(0)
+  })
+})
+
+test.describe("web.css", () => {
+  const webCss = fileURLToPath(
+    new URL("../../packages/core/src/web.css", import.meta.url)
+  )
+
+  test("the title, an action and the close button share the first line", async ({
+    page,
+    framework,
+  }) => {
+    test.skip(framework !== "web", "Plain markup, the same in every framework.")
+    await page.setContent(`
+      <div data-slot="toast" style="width: 22rem">
+        <h2 data-slot="toast-title">Message moved</h2>
+        <p data-slot="toast-description">It is in the archive.</p>
+        <button data-slot="toast-action" data-variant="solid">View order</button>
+        <button data-slot="toast-close" aria-label="Close"></button>
+      </div>
+    `)
+    await page.addStyleTag({ path: webCss })
+    const box = (slot: string) =>
+      page
+        .locator(`[data-slot="toast-${slot}"]`)
+        .evaluate((el) => el.getBoundingClientRect().toJSON() as DOMRect)
+    const title = await box("title")
+    expect((await box("action")).top).toBeLessThan(title.bottom)
+    expect((await box("close")).top).toBeLessThan(title.bottom)
   })
 })

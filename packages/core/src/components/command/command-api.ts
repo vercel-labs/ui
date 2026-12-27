@@ -82,7 +82,7 @@ function initialCommandState(options: CommandOptions): CommandStore {
     composingFrom: null,
     pages: options.pages ?? options.defaultPages ?? [],
     queries: [],
-    items: options.items,
+    items: options.items as CommandData | undefined,
     status: options.status ?? "idle",
     pending: [],
     error: null,
@@ -100,7 +100,7 @@ function initialCommandState(options: CommandOptions): CommandStore {
 
 function syncCommandState(options: CommandOptions) {
   return {
-    items: options.items,
+    items: options.items as CommandData | undefined,
     status: options.status ?? "idle",
     ...(options.value === undefined ? {} : { value: options.value }),
     ...(options.query === undefined ? {} : { query: options.query }),
@@ -130,15 +130,21 @@ function commandApiBody(
     key: string | null,
     why: HighlightCause<CommandValueChangeReason> | null
   ) {
-    if (key === store.get().value) {
+    if (key === change.latest("value")) {
       return false
     }
     if (why) {
-      return change("value", key, {
+      pointerAsk =
+        why.event?.type === "pointermove" ? { key, event: why.event } : null
+      const changed = change("value", key, {
         reason: why.reason,
         event: why.event,
         index: indexOf(key),
       })
+      if (!changed) {
+        pointerAsk = null
+      }
+      return changed
     }
     // A highlight the component picks with nothing before it is a default, not a change.
     if (options().value === undefined) {
@@ -147,12 +153,18 @@ function commandApiBody(
     return false
   }
 
+  // A pointer's highlight, until the value it asked for comes back, so the
+  // list doesn't scroll the item under the pointer.
+  let pointerAsk: { key: string | null; event: Event } | null = null
+
   // The cause of a composed page change, until its commands mount.
   let awaiting: HighlightCause<CommandValueChangeReason> | null = null
 
   // Commands shown on the first page while the search is empty.
   const emptyItems = () =>
-    store.get().pages.length ? undefined : options().emptyItems
+    store.get().pages.length
+      ? undefined
+      : (options().emptyItems as CommandData | undefined)
 
   const core = createAutocompleteCore(context, {
     query: () => store.get().composingFrom ?? store.get().query,
@@ -205,7 +217,9 @@ function commandApiBody(
   let pageCause: HighlightCause<CommandValueChangeReason> | null = null
 
   function push(page: string, reason: CommandPagesChangeReason, event?: Event) {
-    const { pages, query, queries } = store.get()
+    const pages = change.latest("pages")
+    const query = change.latest("query")
+    const { queries } = store.get()
     pageCause = { reason, event }
     if (!change("pages", [...pages, page], { reason, event })) {
       return false
@@ -216,7 +230,8 @@ function commandApiBody(
   }
 
   function pop(reason: CommandPagesChangeReason, event?: Event) {
-    const { pages, queries } = store.get()
+    const pages = change.latest("pages")
+    const { queries } = store.get()
     if (!pages.length) {
       return false
     }
@@ -242,7 +257,7 @@ function commandApiBody(
     // A command from the data, whether the list renders it or you do.
     const data =
       findCommand(store.get().items, key) ??
-      findCommand(options().emptyItems, key)
+      findCommand(options().emptyItems as CommandData | undefined, key)
     if (!props && !data) {
       return
     }
@@ -290,7 +305,9 @@ function commandApiBody(
     if (core.navigate(event)) {
       return
     }
-    const { value, query, pages } = store.get()
+    const { value } = store.get()
+    const query = change.latest("query")
+    const pages = change.latest("pages")
     switch (event.key) {
       case "Enter": {
         // A modified Enter that a shortcut claims is left to it. Otherwise it
@@ -356,7 +373,10 @@ function commandApiBody(
     const state = store.get()
     if (state.value !== state.highlighted || state.value !== previousValue) {
       previousValue = state.value
-      core.listbox.highlight(state.value)
+      const event =
+        pointerAsk?.key === state.value ? pointerAsk.event : undefined
+      pointerAsk = null
+      core.listbox.highlight(state.value, { event })
     }
     if (state.pages !== previousPages) {
       previousPages = state.pages

@@ -1,3 +1,4 @@
+import { closeToFields } from "../../foundation/forms/field-root"
 import { dev, warn } from "#dev"
 import { checkName } from "#name-check"
 import { bindHold } from "../../foundation/direct-manipulation/hold"
@@ -14,7 +15,7 @@ import {
   popupContentAttrs,
   popupTriggerAttrs,
 } from "../../foundation/popups/popup"
-import { registerPopupElement } from "../../foundation/popups/popup-elements"
+import { registerPopupContent } from "../../foundation/popups/popup-elements"
 import { placementOptions } from "../../foundation/popups/popup-features"
 import { animateEntering } from "../../foundation/motion/presence"
 import { labelOf } from "../../foundation/text/typeahead"
@@ -358,7 +359,7 @@ const menuSlots = (slot: SlotFactory<MenuState, MenuApi>) => ({
         checkName(el, "The trigger", { component: "menu", id })
       }
       // A key press that wakes the menu opens it as the keyboard does, which this tells from the start.
-      trackInput()
+      trackInput(el)
       const state = store.get()
       if (state.nested) {
         return
@@ -502,7 +503,7 @@ const menuSlots = (slot: SlotFactory<MenuState, MenuApi>) => ({
         "named"
       )
     ),
-    connect: registerPopupElement,
+    connect: registerPopupContent,
     role: "menu",
     keys: [
       "ArrowDown",
@@ -550,7 +551,7 @@ const menuSlots = (slot: SlotFactory<MenuState, MenuApi>) => ({
         api.menubar()?.internal.enterMenu()
       },
       pointerleave(event, { api, store, el }) {
-        if (event.pointerType === "touch") {
+        if (event.pointerType === "touch" || api.internal.stationary(event)) {
           return
         }
         const target = event.relatedTarget as Node | null
@@ -572,6 +573,8 @@ const menuSlots = (slot: SlotFactory<MenuState, MenuApi>) => ({
     bind(el, part) {
       const { api, key, props: initial, store } = part
       adoptPlatform(store)
+      // Frameworks bind the content without connecting it.
+      const release = closeToFields(el)
       const parentMenu = api.parentMenu()
       // Read on every check, so the popup follows prop changes while open.
       const props = () => api.itemProps<ContentProps>("content", key) ?? initial
@@ -622,6 +625,7 @@ const menuSlots = (slot: SlotFactory<MenuState, MenuApi>) => ({
       return () => {
         observer.disconnect()
         unbind?.()
+        release()
       }
     },
   }),

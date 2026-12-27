@@ -18,6 +18,7 @@ export {
   composingInput,
   type ComposingState,
   endComposition,
+  showKeptText,
 } from "./composition"
 export {
   createItemIcons,
@@ -47,6 +48,7 @@ export {
   type ListItem,
   type ListSeparator,
   type ListStatusState,
+  type ReadonlyListData,
   revealInList,
   toListItem,
 } from "./listbox"

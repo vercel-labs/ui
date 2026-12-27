@@ -9,8 +9,6 @@
 //   once and play the difference back as a spring on the sheet's `translate`,
 //   since `scrollTo({ behavior: "smooth" })` has a fixed curve. The sheet
 //   moves, never the markers: WebKit snaps to transformed boxes as drawn.
-// - A sheet that can't be dismissed starts the scroll at its smallest snap
-//   point, so the native bounce past it is the resistance.
 // - The scroller reaches past the layout viewport's bottom, under iOS 26
 //   Safari's floating toolbar, and closes from there.
 // - While the sheet isn't at its largest snap point, its scroll areas are
@@ -47,8 +45,8 @@ import { supportsLinear } from "./sheet-effects"
 // `scrollend` isn't supported.
 const restTimeout = 120
 
-// Room past the largest snap point, so browsers without a native bounce still
-// show a stretch before snapping back.
+// Room past the largest snap point, and below the smallest of a sheet that can't
+// be dismissed, so browsers without a native bounce still show a stretch.
 const overscrollRoom = 24
 
 const closedSlack = 2
@@ -63,6 +61,7 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
   let flip: {
     animation: Animation
     to: number
+    scrollTop: number
     extentAt: (elapsed: number) => number
     startTime: number
     isFade: boolean
@@ -158,7 +157,7 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
     const config = options.config()
     extentAtTop = config.dismissible
       ? -toolbarBleed
-      : config.snapPoints[0].extent
+      : config.snapPoints[0].extent - overscrollRoom
     sheet.style.top = `${container() - extentAtTop}px`
     for (const marker of markers) {
       marker.remove()
@@ -197,7 +196,13 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
   }
 
   function onScroll() {
-    if (flip || closing) {
+    // A browser can scroll the host while the sheet moves, like iOS Safari when
+    // the keyboard leaves during an open, which would leave it below the screen.
+    if (flip) {
+      host.scrollTop = flip.scrollTop
+      return
+    }
+    if (closing) {
       return
     }
     if (touching || gesture) {
@@ -254,8 +259,9 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
       )
       return moveTo(points[index].id, "swipe")
     }
-    // The native bounce past the smallest snap point is the only sign of a refused swipe.
-    if (!options.config().dismissible && host.scrollTop < -2) {
+    // A finger that pulled the sheet below its smallest snap point asked to dismiss it.
+    const { dismissible, snapPoints } = options.config()
+    if (!dismissible && scrollExtent() < snapPoints[0].extent - 2) {
       options.onDismissAttempt()
     }
     // A passive `touchend` can reach the page after `scrollend`, so a rest missed while the
@@ -317,9 +323,19 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
         options.onSnap(effect.id, effect.reason)
       }
     }
-    if (state.restingIndex >= 0) {
-      settle(config.snapPoints[state.restingIndex].id)
+    if (state.restingIndex < 0) {
+      return
     }
+    const point = config.snapPoints[state.restingIndex]
+    const shown = host.scrollTop + extentAtTop
+    // iOS Safari doesn't snap back out of the room past the largest snap point
+    // after its own bounce, so the sheet would stay stretched until the next touch.
+    if (shown > largestExtent() + 1) {
+      return animateTo(point.extent, shown, performance.now(), () =>
+        settle(point.id)
+      )
+    }
+    settle(point.id)
   }
 
   function onVisibility(entries: IntersectionObserverEntry[]) {
@@ -375,7 +391,8 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
     const isFade = reduced && Math.min(from, target) <= -toolbarBleed
     const shown = isFade ? Math.max(from, target) : target
     const scrolled = Math.max(extentAtTop, shown)
-    host.scrollTop = scrolled - extentAtTop
+    const scrollTop = scrolled - extentAtTop
+    host.scrollTop = scrollTop
     const motion = reduced
       ? reducedMotionSettle(from, target, isFade)
       : springMotion(from, target)
@@ -398,6 +415,7 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
     flip = {
       animation,
       to: target,
+      scrollTop,
       extentAt: isFade ? () => shown : motion.extentAt,
       startTime,
       isFade,

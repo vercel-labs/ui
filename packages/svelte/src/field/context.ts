@@ -32,6 +32,11 @@ const DescribedKey = Symbol("field-described")
 // The field around a part, or undefined outside any.
 const useField = () => getContext<FieldContext | undefined>(FieldKey)
 
+// The field its own label and error belong to. A popup's content closes
+// FieldKey to the controls inside it, and these still reach the field.
+const FieldPartsKey = Symbol("field-parts")
+const useFieldParts = () => getContext<FieldContext | undefined>(FieldPartsKey)
+
 // Checks a part outside a field once it's in the page. Made once, so Svelte
 // attaches each element once, and in a pure call, so a control that only
 // imports useFieldControl doesn't bundle the checks.
@@ -85,15 +90,19 @@ function useJoinField() {
       // The field's label names the control over the control's own, like a ComboboxLabel's, but not over the author's.
       // check-code: allow return-type the spread drops SlotAttributes' index signatures, so callers would lose its attachments.
       return (props: SlotAttributes): SlotAttributes => {
-        const label = props["aria-labelledby"]
+        const labelledBy = props["aria-labelledby"]
         const merged = part.slot({
           ...props,
           id: undefined,
-          "aria-labelledby": madeLabel(label) ? undefined : label,
+          // With `label`, only what it returns is the author's, not a label
+          // the control renders, like a read-only rating's score.
+          "aria-label": label ? (label() ?? undefined) : props["aria-label"],
+          "aria-labelledby": madeLabel(labelledBy) ? undefined : labelledBy,
         })
         return {
           ...merged,
-          "aria-labelledby": merged["aria-labelledby"] ?? label,
+          "aria-label": props["aria-label"],
+          "aria-labelledby": merged["aria-labelledby"] ?? labelledBy,
           "data-slot": props["data-slot"],
         }
       }
@@ -130,11 +139,13 @@ export {
   DescribedKey,
   type FieldContext,
   FieldKey,
+  FieldPartsKey,
   type FieldSetContext,
   FieldSetKey,
   outsidePart,
   useField,
   useFieldControl,
   useFieldControlId,
+  useFieldParts,
   useJoinField,
 }

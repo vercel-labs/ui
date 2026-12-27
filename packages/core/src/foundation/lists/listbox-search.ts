@@ -177,6 +177,7 @@ function announceResults({
   silent,
   empty,
   announcement,
+  onDestroy,
 }: {
   store: Store<object>
   query: () => string
@@ -187,6 +188,7 @@ function announceResults({
   empty: () => boolean
   announcement: () =>
     ((change: ListAnnouncement) => string | null | undefined) | undefined
+  onDestroy: (cleanup: () => void) => void
 }) {
   let timer: ReturnType<typeof setTimeout> | undefined
   let previousQuery = query()
@@ -229,6 +231,7 @@ function announceResults({
     clearTimeout(timer)
     timer = setTimeout(say, ANNOUNCE_DELAY)
   })
+  onDestroy(() => clearTimeout(timer))
 }
 
 // Asks for the next page once the end of the list is reached, by the
@@ -239,14 +242,23 @@ function createLoadMore({
   query,
   status,
   onLoadMore,
+  subscribe,
 }: {
   count: () => number
   query: () => string
   status: () => "idle" | "loading" | "error"
   onLoadMore: () => (() => void) | undefined
+  subscribe: (listener: () => void) => unknown
 }) {
   let requestedAt = -1
   let requestedFor = ""
+  // Text searched since the last ask, even one that comes back to it, starts
+  // over at a first page.
+  subscribe(() => {
+    if (requestedAt !== -1 && query() !== requestedFor) {
+      requestedAt = -1
+    }
+  })
   function reached() {
     const load = onLoadMore()
     const current = status()

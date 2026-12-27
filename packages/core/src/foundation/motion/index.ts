@@ -27,6 +27,7 @@ export {
   animateIn,
   animateOut,
   animateOutTogether,
+  backdated,
   exitAttrs,
   writeOpen,
 } from "./presence"
