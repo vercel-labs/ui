@@ -202,10 +202,11 @@ function markAuthored(el: HTMLElement, name: string) {
  * Marks the attributes an element has before any channel writes to it as the
  * author's, like the markup a custom element upgrades with, so one that
  * matches the part's own value, like `tabindex="-1"` on a disabled button,
- * stays theirs once the part's changes.
+ * stays theirs once the part's changes. Markup a part already wrote, like a
+ * server's or a copied component's, carries its `data-slot` and stays the part's.
  */
 function adoptAuthored(el: HTMLElement) {
-  if (!applied.has(el)) {
+  if (!applied.has(el) && !el.hasAttribute("data-slot")) {
     for (const name of el.getAttributeNames()) {
       markAuthor(el, name)
     }
