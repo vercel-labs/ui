@@ -57,3 +57,62 @@ test("an agent's change follows a link tab when no tab is selected yet", () => {
   off?.()
   link.remove()
 })
+
+test("an agent's change to a link tab that the page refuses doesn't follow the link", () => {
+  const changes: string[] = []
+  const instance = tabs({
+    id: "refuse",
+    defaultValue: "a",
+    onValueChange: (value, details) => {
+      changes.push(`${value} ${details.source}`)
+      if (details.source === "agent") {
+        details.cancel()
+      }
+    },
+  })
+  const links = ["a", "b"].map((value) =>
+    document.body.appendChild(
+      Object.assign(document.createElement("a"), { href: `#${value}` })
+    )
+  )
+  const offs = links.map((link, index) =>
+    bind(instance.part("tab", { value: ["a", "b"][index] }), link)
+  )
+  let clicks = 0
+  links[1].addEventListener("click", () => clicks++)
+  location.hash = ""
+  expect(withSource("agent", () => instance.api.select("b"))).toBe(false)
+  expect(clicks).toBe(0)
+  expect(location.hash).toBe("")
+  expect(instance.api.getValue()).toBe("a")
+  expect(changes).toEqual(["b agent"])
+  offs.forEach((off) => off?.())
+  links.forEach((link) => link.remove())
+})
+
+test("an agent's change to a link tab reports one change before it follows the link", () => {
+  const changes: string[] = []
+  const instance = tabs({
+    id: "once",
+    defaultValue: "a",
+    onValueChange: (value, details) =>
+      changes.push(`${value} ${details.source}`),
+  })
+  const links = ["a", "b"].map((value) =>
+    document.body.appendChild(
+      Object.assign(document.createElement("a"), { href: `#${value}` })
+    )
+  )
+  const offs = links.map((link, index) =>
+    bind(instance.part("tab", { value: ["a", "b"][index] }), link)
+  )
+  const seen: (string | null)[] = []
+  links[1].addEventListener("click", () => seen.push(instance.api.getValue()), {
+    capture: true,
+  })
+  expect(withSource("agent", () => instance.api.select("b"))).toBe(true)
+  expect(seen).toEqual(["b"])
+  expect(changes).toEqual(["b agent"])
+  offs.forEach((off) => off?.())
+  links.forEach((link) => link.remove())
+})
