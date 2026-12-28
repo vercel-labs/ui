@@ -327,9 +327,9 @@ function numbered(entry: Entry, instance: PrimitiveInstance) {
   )
 }
 
-// The values of the items a person can't choose, like a disabled option, from the list's data
-// and its elements. A hidden item counts too, since its value can still be set, and so does
-// any part with an item's key, like a disabled trigger.
+// The values of the items a person can't choose, like a disabled option or an inert tab, from
+// the list's data and its elements. A hidden item counts too, since its value can still be
+// set, and so does any part with an item's key, like a disabled trigger.
 function disabledItems(entry: Entry, instance: PrimitiveInstance) {
   const disabled = new Set<string>()
   dataOf(entry, instance, disabled)
@@ -340,7 +340,8 @@ function disabledItems(entry: Entry, instance: PrimitiveInstance) {
       items.has(part.key) &&
       ((part.props as { disabled?: unknown } | undefined)?.disabled === true ||
         part.el.matches(":disabled") ||
-        part.el.getAttribute("aria-disabled") === "true")
+        part.el.getAttribute("aria-disabled") === "true" ||
+        (part.slot === "tab" && !!part.el.closest("[inert]")))
     ) {
       disabled.add(
         keyFor(instance)(
