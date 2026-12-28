@@ -375,7 +375,8 @@ function createReorder<State extends object, Props = any>(
   function indexAt(
     start: { x: number; y: number; rect: DOMRect },
     x: number,
-    y: number
+    y: number,
+    scrolled = { x: 0, y: 0 }
   ) {
     const current = draft()
     const moving = current?.keys ?? []
@@ -414,22 +415,24 @@ function createReorder<State extends object, Props = any>(
       return index
     }
     // Items still gliding or not yet rendered in their new places read as if
-    // the last move hadn't happened, so turning back waits for the pointer to.
+    // the last move hadn't happened, so turning back waits for the pointer, or
+    // the content scrolling under it, to.
     const forward = next > index
+    const travelX = x + scrolled.x
+    const travelY = y + scrolled.y
     if (turn && turn.forward !== forward) {
-      const dx = (reversed ? -1 : 1) * (x - turn.x)
-      const dy = y - turn.y
+      const dx = (reversed ? -1 : 1) * (travelX - turn.x)
+      const dy = travelY - turn.y
       const along =
-        kind === "vertical"
+        kind === "vertical" ||
+        (kind === "grid" && Math.abs(dy) >= rect.height / 2)
           ? dy
-          : kind === "horizontal" || Math.abs(dx) >= Math.abs(dy)
-            ? dx
-            : dy
+          : dx
       if ((forward ? along : -along) <= dragThreshold) {
         return index
       }
     }
-    turn = { x, y, forward }
+    turn = { x: travelX, y: travelY, forward }
     return next
   }
 
@@ -494,6 +497,7 @@ function createReorder<State extends object, Props = any>(
   ) {
     let x = start.x
     let y = start.y
+    let scrolled = { x: 0, y: 0 }
     const preview: DragPreview = bindDragPreview(el, start)
     // The copy is the item in flight, not the place it would drop.
     preview.el.removeAttribute("data-moving")
@@ -509,14 +513,20 @@ function createReorder<State extends object, Props = any>(
         : createAutoScroll({
             ...options.createAutoScroll,
             ignore: () => element(key),
-            onScroll: () => reorder.moveTo(indexAt(start, x, y)),
+            onScroll: (details) => {
+              scrolled = details.scrolled.reduce(
+                (sum, each) => ({ x: sum.x + each.x, y: sum.y + each.y }),
+                { x: 0, y: 0 }
+              )
+              reorder.moveTo(indexAt(start, x, y, scrolled))
+            },
           })
     const track = (pointerX: number, pointerY: number) => {
       x = pointerX
       y = pointerY
       preview.move(x, y)
       scroller?.update(x, y)
-      reorder.moveTo(indexAt(start, x, y))
+      reorder.moveTo(indexAt(start, x, y, scrolled))
     }
     const stop = () => {
       scroller?.stop()

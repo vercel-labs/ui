@@ -731,14 +731,15 @@ describe("createReorder with a pointer", () => {
     })
     stackRects(list)
     await tick()
-    vi.spyOn(els.get("b")!, "getBoundingClientRect").mockReturnValue({
-      top: 40,
-      left: 0,
-      width: 100,
-      height: 40,
-      bottom: 80,
-      right: 100,
-    } as DOMRect)
+    els.get("b")!.getBoundingClientRect = () =>
+      ({
+        top: 40,
+        left: 0,
+        width: 100,
+        height: 40,
+        bottom: 80,
+        right: 100,
+      }) as DOMRect
     pointer("pointerdown", { target: els.get("a"), x: 10, y: 20 })
     pointer("pointermove", { x: 10, y: 41 })
     await frame()
@@ -1147,6 +1148,26 @@ describe("createReorder in a grid", () => {
     expect(onValueChange).toHaveBeenCalledTimes(1)
     expect(instance.get().value).toEqual(["b", "c", "d", "e", "a", "f"])
   })
+
+  test("a tile dragged up a row and along it goes back to that row", async () => {
+    const { list, els, shownOrder } = render(
+      { defaultValue: six, orientation: "grid" },
+      six.map((value) => ({ value }))
+    )
+    gridRects(list, 3)
+    await tick()
+    pointer("pointerdown", { target: els.get("d"), x: 50, y: 60 })
+    pointer("pointermove", { x: 160, y: 60 })
+    await frame()
+    await tick()
+    expect(shownOrder()).toEqual(["a", "b", "c", "e", "d", "f"])
+    pointer("pointermove", { x: 260, y: 20 })
+    await frame()
+    await tick()
+    expect(shownOrder()).toEqual(["a", "b", "d", "c", "e", "f"])
+    pointer("pointerup", { x: 260, y: 20 })
+  })
+
   test("a tile dragged by its corner takes a neighbor's place once its edge passes the neighbor's middle", async () => {
     const { instance, list, els, shownOrder } = render(
       { defaultValue: ["a", "b"], orientation: "grid" },
