@@ -586,11 +586,15 @@ const onPage = (el: Element) =>
   boxesOf(el).some((box) => !isInertBox(box)) && !isOffLimits([el])
 
 // Inert content takes nothing from a person, like the page behind a modal dialog.
-// Parts with a box of their own say, since a child that isn't a part, like a
-// label beside inert controls, changes nothing. Children say only when none has.
+// Parts with a box of their own say, and not one that only shows the value, nor a
+// child that isn't a part, like a label beside inert controls. Else children say.
 function isInert(parts: Bound[]) {
   const boxes = parts.map((part) => boxesOf(part.el))
-  const own = boxes.flatMap((box, at) => (box[0] === parts[at].el ? box : []))
+  const own = boxes.flatMap((box, at) =>
+    box[0] === parts[at].el && !box[0].matches('output, [role="status"]')
+      ? box
+      : []
+  )
   const shown = own.length > 0 ? own : boxes.flat()
   return shown.length > 0 && shown.every(isInertBox)
 }

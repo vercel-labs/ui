@@ -13,6 +13,7 @@ import {
   SliderControl,
   SliderThumb,
   SliderTrack,
+  SliderValue,
 } from "@ui-sdk/react/slider"
 import * as React from "react"
 import { createRoot } from "react-dom/client"
@@ -120,6 +121,21 @@ function Fixture() {
               </SliderTrack>
             </SliderControl>
           </div>
+        </div>
+      </Slider>
+      <Slider
+        aria-label={contents.value}
+        defaultValue={20}
+        onValueChange={() => setAction(`${contents.value} set`)}
+        style={{ display: "contents" }}
+      >
+        <SliderValue />
+        <div inert>
+          <SliderControl>
+            <SliderTrack className="slider-track">
+              <SliderThumb className="slider-thumb" />
+            </SliderTrack>
+          </SliderControl>
         </div>
       </Slider>
       <Dialog>

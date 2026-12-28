@@ -46,6 +46,8 @@ const agentReachFixture = {
     beside: "Contents slider, inert beside text",
     // Inert controls inside a layout wrapper that isn't inert.
     wrapped: "Contents slider, inert in a wrapper",
+    // Inert controls beside the slider's own value.
+    value: "Contents slider, inert beside its value",
   },
   dialog: { trigger: "Open dialog", title: "Dialog", name: "Dialog" },
 } as const

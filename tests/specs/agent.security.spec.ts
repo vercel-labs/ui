@@ -112,7 +112,7 @@ test("an agent can't change a component with display: contents whose children ar
   expect(await lastAction(page)).toBe("")
 })
 
-for (const name of [contents.beside, contents.wrapped]) {
+for (const name of [contents.beside, contents.wrapped, contents.value]) {
   test(`an agent can't change a component with display: contents whose controls are inert: ${name}`, async ({
     page,
     open,
