@@ -3754,8 +3754,10 @@ function createAgent(
         }
         const drawing = opening(true)
         if (drawing) {
+          // One the agent can't see, like one inside `data-agent-hidden`, isn't named.
+          const seen = live().some(({ entry }) => entry === drawing)
           throw new Error(
-            `${drawing.label ?? drawing.component} (${drawing.ref}) is open and not on the page yet, so ${step.action} on ${step.ref} didn't run. Send it again once it shows.`
+            `${seen ? `${drawing.label ?? drawing.component} (${drawing.ref}) is open and` : "What is open is"} not on the page yet, so ${step.action} on ${step.ref} didn't run. Send it again once it shows.`
           )
         }
         const prior = capture()

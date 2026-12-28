@@ -27,13 +27,17 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-function mount(drawAfter?: number) {
+function mount(drawAfter?: number, region?: string) {
   const main = document.body.appendChild(document.createElement("main"))
   const terms = checkbox({ id: "terms" })
   const label = main.appendChild(document.createElement("label"))
   const box = label.appendChild(document.createElement("button"))
   label.append("Accept the terms")
-  const trigger = main.appendChild(document.createElement("button"))
+  const section = main.appendChild(document.createElement("section"))
+  if (region) {
+    section.toggleAttribute(region, true)
+  }
+  const trigger = section.appendChild(document.createElement("button"))
   trigger.textContent = "Share"
   const content = Object.assign(document.createElement("div"), {
     getAnimations: () => [],
@@ -57,7 +61,7 @@ function mount(drawAfter?: number) {
     bind(share.part("trigger"), trigger),
     () => [terms, share].forEach((instance) => instance.destroy())
   )
-  return terms
+  return { terms, share }
 }
 
 const steps = [
@@ -67,7 +71,7 @@ const steps = [
 
 test("a step after one that opens a modal waits until it's drawn and the page behind it is inert", async () => {
   vi.useFakeTimers()
-  const terms = mount(300)
+  const { terms } = mount(300)
   const outcome = createAgent().act({ steps })
   await vi.advanceTimersByTimeAsync(2000)
   expect((await outcome).error?.message).toMatch(/is behind/)
@@ -76,9 +80,21 @@ test("a step after one that opens a modal waits until it's drawn and the page be
 
 test("a step after one that opens a modal that never draws doesn't run", async () => {
   vi.useFakeTimers()
-  const terms = mount()
+  const { terms } = mount()
   const outcome = createAgent().act({ steps })
   await vi.advanceTimersByTimeAsync(6000)
   expect((await outcome).error?.message).toMatch(/not on the page yet/)
+  expect(terms.get().checked).toBe(false)
+})
+
+test("a modal the agent can't see that never draws isn't named", async () => {
+  vi.useFakeTimers()
+  const { terms, share } = mount(undefined, "data-agent-hidden")
+  share.api.setOpen(true)
+  const outcome = createAgent().act({ steps: [steps[1]] })
+  await vi.advanceTimersByTimeAsync(6000)
+  const message = (await outcome).error?.message
+  expect(message).toMatch(/^What is open is not on the page yet/)
+  expect(message).not.toMatch(/Share|popover|\(c\d+\)/)
   expect(terms.get().checked).toBe(false)
 })
