@@ -469,6 +469,47 @@ test.describe("select on an iPhone", () => {
   })
 })
 
+test.describe("popover on an iPhone", () => {
+  test.beforeEach(({ framework }) => {
+    test.skip(
+      !hasFixture("popover", framework),
+      `No popover fixture for ${framework}.`
+    )
+    test.skip(
+      test.info().project.use.browserName !== "chromium",
+      "Real touch input goes through Chromium's DevTools protocol."
+    )
+  })
+
+  test("a native checkbox or radio in the sheet takes the first tap", async ({
+    browser,
+    baseURL,
+    framework,
+  }) => {
+    const { context, page } = await iPhone(browser, baseURL)
+    await page.goto(
+      `/?fixture=popover&framework=${framework}&presentation=sheet`
+    )
+    await page.locator("body[data-mounted]").waitFor({ state: "attached" })
+    await page.getByRole("button", { name: "Profile" }).tap()
+    const sheet = page.getByRole("dialog", { name: "Edit profile" })
+    await waitForStill(sheet)
+    await sheet.evaluate((el) =>
+      el.insertAdjacentHTML(
+        "beforeend",
+        '<input type="checkbox" aria-label="Public"><input type="radio" aria-label="Daily">'
+      )
+    )
+    await waitForStill(sheet)
+    for (const role of ["checkbox", "radio"] as const) {
+      const input = sheet.getByRole(role)
+      await input.tap()
+      await expect(input).toBeChecked()
+    }
+    await context.close()
+  })
+})
+
 // Open from the start, `"auto"` renders the default on the server and in the
 // first render, so hydration matches, and decides once the client has bound it.
 test.describe("open from the start with presentation auto", () => {

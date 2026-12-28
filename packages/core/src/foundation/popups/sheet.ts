@@ -492,6 +492,11 @@ function attachSheet(el: HTMLElement, input: SheetOptions) {
     )) {
       return
     }
+    // Canceling the touch also cancels its click, which is all a checkbox or a
+    // file input has, and they bring up no keyboard to scroll for.
+    if (target instanceof HTMLInputElement && pressedInputs.has(target.type)) {
+      return
+    }
     if (
       !el.contains(target) ||
       target === doc.activeElement ||
@@ -682,6 +687,17 @@ function styleSheet(sheet: HTMLElement, scrollSnap: boolean) {
     "will-change": "translate",
   })
 }
+
+const pressedInputs = new Set([
+  "button",
+  "checkbox",
+  "file",
+  "image",
+  "radio",
+  "range",
+  "reset",
+  "submit",
+])
 
 export {
   attachSheet,
