@@ -150,15 +150,14 @@ function isSyntheticPointer(event: PointerEvent) {
   )
 }
 
-// A click carries no pointer type every engine agrees on. One after a press
-// takes the press's kind. One with no press behind it came from Enter or Space
-// on the element, or else from something virtual.
+// A click carries no pointer type every engine agrees on. One in the task of
+// Enter or Space on the element came from that key, even with the click count
+// of 1 Firefox gives Enter on a link. One after a press takes the press's kind.
 function clickSource(event: MouseEvent) {
-  if (event.detail > 0) {
-    return lastPointer
+  if (keyTarget?.contains(event.target as Node | null)) {
+    return "keyboard"
   }
-  const fromKey = !!keyTarget && keyTarget.contains(event.target as Node | null)
-  return fromKey ? "keyboard" : "virtual"
+  return event.detail > 0 ? lastPointer : "virtual"
 }
 
 // Shift+F10 and the context menu key fire `contextmenu` with no button, as a
