@@ -366,21 +366,71 @@ function createReorder<State extends object, Props = any>(
     return key === "ArrowUp" ? -columns : columns
   }
 
-  // Where the moving block goes for a pointer at a point, among the other items.
-  function indexAt(x: number, y: number) {
-    const moving = draft()?.keys ?? []
+  // Where the pointer was when a drag last moved the block, and which way.
+  let turn: { x: number; y: number; forward: boolean } | undefined
+
+  // Where the moving block goes among the other items, from the dragged
+  // item's box rather than the pointer: past an item once the box's leading
+  // edge passes its middle, so where it was grabbed doesn't matter.
+  function indexAt(
+    start: { x: number; y: number; rect: DOMRect },
+    x: number,
+    y: number
+  ) {
+    const current = draft()
+    const moving = current?.keys ?? []
     const others = items.list().filter((item) => !moving.includes(item.key))
     const rects = others.map(({ el }) => el.getBoundingClientRect())
     const kind = orientation()
     const reversed = kind !== "vertical" && !!others[0] && isRTL(others[0].el)
-    if (kind === "grid") {
-      return gridDropIndex(rects, { x, y }, { reversed })
-    }
     const vertical = kind === "vertical"
     const middles = rects.map((rect) =>
       vertical ? rect.top + rect.height / 2 : rect.left + rect.width / 2
     )
-    return dropIndex(middles, vertical ? y : x, { reversed })
+    const at = (px: number, py: number) =>
+      kind === "grid"
+        ? gridDropIndex(rects, { x: px, y: py }, { reversed })
+        : dropIndex(middles, vertical ? py : px, { reversed })
+    const { rect } = start
+    const left = rect.left + x - start.x
+    const top = rect.top + y - start.y
+    const centerX = left + rect.width / 2
+    const centerY = top + rect.height / 2
+    const edges = vertical
+      ? [at(centerX, top), at(centerX, top + rect.height)]
+      : [at(left, centerY), at(left + rect.width, centerY)]
+    const back = Math.min(...edges)
+    const ahead = Math.max(...edges)
+    const index = current ? current.order.indexOf(current.keys[0]) : 0
+    const next =
+      ahead > index && back < index
+        ? at(centerX, centerY)
+        : ahead > index
+          ? ahead
+          : back < index
+            ? back
+            : index
+    if (next === index) {
+      return index
+    }
+    // Items still gliding or not yet rendered in their new places read as if
+    // the last move hadn't happened, so turning back waits for the pointer to.
+    const forward = next > index
+    if (turn && turn.forward !== forward) {
+      const dx = (reversed ? -1 : 1) * (x - turn.x)
+      const dy = y - turn.y
+      const along =
+        kind === "vertical"
+          ? dy
+          : kind === "horizontal" || Math.abs(dx) >= Math.abs(dy)
+            ? dx
+            : dy
+      if ((forward ? along : -along) <= dragThreshold) {
+        return index
+      }
+    }
+    turn = { x, y, forward }
+    return next
   }
 
   // The pointer drag in progress, which the instance ends if it's destroyed mid-drag.
@@ -391,7 +441,7 @@ function createReorder<State extends object, Props = any>(
   // translate doesn't count itself, whether or not the styles apply it.
   function follow(
     key: string,
-    start: { x: number; y: number; left: number; top: number }
+    start: { x: number; y: number; left: number; top: number; rect: DOMRect }
   ) {
     let x = start.x
     let y = start.y
@@ -412,7 +462,7 @@ function createReorder<State extends object, Props = any>(
     const track = (pointerX: number, pointerY: number) => {
       x = pointerX
       y = pointerY
-      reorder.moveTo(indexAt(x, y))
+      reorder.moveTo(indexAt(start, x, y))
       place()
     }
     // The list renders the new order after the move, so the element is placed again once it has.
@@ -440,7 +490,7 @@ function createReorder<State extends object, Props = any>(
   function float(
     key: string,
     el: HTMLElement,
-    start: { x: number; y: number }
+    start: { x: number; y: number; rect: DOMRect }
   ) {
     let x = start.x
     let y = start.y
@@ -459,14 +509,14 @@ function createReorder<State extends object, Props = any>(
         : createAutoScroll({
             ...options.createAutoScroll,
             ignore: () => element(key),
-            onScroll: () => reorder.moveTo(indexAt(x, y)),
+            onScroll: () => reorder.moveTo(indexAt(start, x, y)),
           })
     const track = (pointerX: number, pointerY: number) => {
       x = pointerX
       y = pointerY
       preview.move(x, y)
       scroller?.update(x, y)
-      reorder.moveTo(indexAt(x, y))
+      reorder.moveTo(indexAt(start, x, y))
     }
     const stop = () => {
       scroller?.stop()
@@ -485,6 +535,7 @@ function createReorder<State extends object, Props = any>(
       y: event.clientY,
       left: el.offsetLeft,
       top: el.offsetTop,
+      rect: el.getBoundingClientRect(),
     }
     let drag:
       { track: (x: number, y: number) => void; stop: () => void } | undefined
@@ -498,6 +549,7 @@ function createReorder<State extends object, Props = any>(
         if (!grab(key, true)) {
           return false
         }
+        turn = undefined
         drag = options.preview ? float(key, el, start) : follow(key, start)
       },
       onMove: ({ x, y, event: moveEvent }) => {

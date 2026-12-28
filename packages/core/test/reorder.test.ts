@@ -696,6 +696,65 @@ describe("createReorder with a pointer", () => {
     expect(els.get("a")!.style.getPropertyValue("--drag-y")).toBe("")
   })
 
+  test("a drag moves past an item once its leading edge passes the item's middle, wherever it was grabbed", async () => {
+    const onValueChange = vi.fn()
+    const { instance, list, els, shownOrder } = render({
+      defaultValue: ["a", "b", "c", "d"],
+      onValueChange,
+    })
+    stackRects(list)
+    await tick()
+    pointer("pointerdown", { target: els.get("b"), x: 10, y: 79 })
+    pointer("pointermove", { x: 10, y: 58 })
+    await frame()
+    await tick()
+    expect(shownOrder()).toEqual(["b", "a", "c", "d"])
+    pointer("pointerup", { x: 10, y: 58 })
+    expect(instance.get().value).toEqual(["b", "a", "c", "d"])
+
+    pointer("pointerdown", { target: els.get("a"), x: 10, y: 41 })
+    pointer("pointermove", { x: 10, y: 60 })
+    await frame()
+    await tick()
+    expect(shownOrder()).toEqual(["b", "a", "c", "d"])
+    pointer("pointermove", { x: 10, y: 62 })
+    await frame()
+    await tick()
+    expect(shownOrder()).toEqual(["b", "c", "a", "d"])
+    pointer("pointerup", { x: 10, y: 62 })
+    expect(onValueChange).toHaveBeenCalledTimes(2)
+  })
+
+  test("an item still gliding to its new place doesn't send the dragged item back until the pointer turns", async () => {
+    const { list, els, shownOrder } = render({
+      defaultValue: ["a", "b", "c", "d"],
+    })
+    stackRects(list)
+    await tick()
+    vi.spyOn(els.get("b")!, "getBoundingClientRect").mockReturnValue({
+      top: 40,
+      left: 0,
+      width: 100,
+      height: 40,
+      bottom: 80,
+      right: 100,
+    } as DOMRect)
+    pointer("pointerdown", { target: els.get("a"), x: 10, y: 20 })
+    pointer("pointermove", { x: 10, y: 41 })
+    await frame()
+    await tick()
+    expect(shownOrder()).toEqual(["b", "a", "c", "d"])
+    pointer("pointermove", { x: 10, y: 42 })
+    await frame()
+    await tick()
+    expect(shownOrder()).toEqual(["b", "a", "c", "d"])
+    pointer("pointermove", { x: 10, y: 30 })
+    await frame()
+    await tick()
+    expect(shownOrder()).toEqual(["a", "b", "c", "d"])
+    pointer("pointerup", { x: 10, y: 30 })
+  })
+
   test("a press that doesn't move is a click, and changes nothing", async () => {
     const onValueChange = vi.fn()
     const { instance, list, els } = render({
@@ -1087,6 +1146,25 @@ describe("createReorder in a grid", () => {
     pointer("pointerup", { x: 160, y: 60 })
     expect(onValueChange).toHaveBeenCalledTimes(1)
     expect(instance.get().value).toEqual(["b", "c", "d", "e", "a", "f"])
+  })
+  test("a tile dragged by its corner takes a neighbor's place once its edge passes the neighbor's middle", async () => {
+    const { instance, list, els, shownOrder } = render(
+      { defaultValue: ["a", "b"], orientation: "grid" },
+      ["a", "b"].map((value) => ({ value }))
+    )
+    gridRects(list, 2)
+    await tick()
+    pointer("pointerdown", { target: els.get("b"), x: 199, y: 1 })
+    pointer("pointermove", { x: 150, y: 1 })
+    await frame()
+    await tick()
+    expect(shownOrder()).toEqual(["a", "b"])
+    pointer("pointermove", { x: 148, y: 1 })
+    await frame()
+    await tick()
+    expect(shownOrder()).toEqual(["b", "a"])
+    pointer("pointerup", { x: 148, y: 1 })
+    expect(instance.get().value).toEqual(["b", "a"])
   })
 })
 
