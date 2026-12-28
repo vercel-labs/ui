@@ -192,7 +192,7 @@ The bridge tries these in order and uses the first that fits:
 4. The component's kind, such as `"slider"`.
 5. For a `press` with no arguments, a button's exact text, such as `"Delete project"` in the dialog that is open. The press goes to the one component that holds that button.
 
-A `press` can also name a row and one of its buttons: `{ ref: "Jane Doe", action: "press", args: ["Remove"] }` presses the button on Jane Doe's row whose text has those words. A button's exact label names it even when other components on its row hold the same words.
+A `press` can also name a row and one of its buttons: `{ ref: "Jane Doe", action: "press", args: ["Remove"] }` presses the button on Jane Doe's row whose text has those words. A button's exact label names it even when other components on its row hold the same words. A `press` with no arguments needs the component's own name: a name found only in its row's text, like a link beside the button, fails and gives the button's ref.
 
 Names match regardless of case and accents, so `"Region"` finds "Région" and `"strasse"` finds "Straße".
 

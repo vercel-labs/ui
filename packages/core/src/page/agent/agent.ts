@@ -2512,6 +2512,21 @@ function createAgent(
       action,
       action === "press" && typeof args[0] === "string" ? args[0] : undefined
     )
+    // A press with nothing but text from a component's row may name something
+    // beside it, like a link, so it presses nothing.
+    const words = wordsOf(ref.split(">").at(-1)!)
+    if (
+      action === "press" &&
+      !args.length &&
+      ref !== entry.ref &&
+      words.trim() &&
+      wordsOf(entry.row ?? "").includes(words) &&
+      !wordsOf(entry.label ?? "").includes(words)
+    ) {
+      throw new Error(
+        `"${ref}" is text on the row of ${described(entry)}, not its name. To press it, use its ref, ${entry.ref}.`
+      )
+    }
     found?.()
     // A check changes nothing: the component's value, that value's label or
     // its row text is what the step says, or the steps after it don't run.
