@@ -577,11 +577,12 @@ function tabsApiBody(
     }
     // An agent follows a link tab as its arrow key does, so a router sees the
     // navigation, once the change went through: a refused one clicks nothing.
+    // Nor does a link out of the arrows' reach, like an inert or hidden one.
     const link =
       agent && value !== null && from !== value
         ? tabs().find((tab) => tab.key === value)?.el
         : undefined
-    if (value !== null && link?.matches("a[href]")) {
+    if (value !== null && link?.matches("a[href]") && rendered(link)) {
       following = value
       try {
         link.click()

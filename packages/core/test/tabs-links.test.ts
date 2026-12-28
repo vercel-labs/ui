@@ -116,3 +116,28 @@ test("an agent's change to a link tab reports one change before it follows the l
   offs.forEach((off) => off?.())
   links.forEach((link) => link.remove())
 })
+
+test("an agent's change doesn't follow a link tab that is inert or hidden", () => {
+  for (const mark of ["inert", "hidden"]) {
+    const instance = tabs({ id: `out-${mark}`, defaultValue: "a" })
+    const list = document.body.appendChild(document.createElement("div"))
+    list.toggleAttribute(mark, true)
+    const links = ["a", "b"].map((value) =>
+      list.appendChild(
+        Object.assign(document.createElement("a"), { href: `#${value}` })
+      )
+    )
+    const offs = links.map((link, index) =>
+      bind(instance.part("tab", { value: ["a", "b"][index] }), link)
+    )
+    let clicks = 0
+    links[1].addEventListener("click", () => clicks++)
+    location.hash = ""
+    expect(withSource("agent", () => instance.api.select("b"))).toBe(true)
+    expect(clicks).toBe(0)
+    expect(location.hash).toBe("")
+    expect(instance.api.getValue()).toBe("b")
+    offs.forEach((off) => off?.())
+    list.remove()
+  }
+})
