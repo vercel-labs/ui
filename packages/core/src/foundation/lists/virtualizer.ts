@@ -490,14 +490,14 @@ function createVirtualizer(options: VirtualizerOptions) {
         settle()
         change = starts[top] - was
       }
-      // Writing the scroller where it already is would end a smooth scroll.
-      above = change !== 0
     } else if (index < starts.length) {
       for (let i = index + 1; i < starts.length; i++) {
         starts[i] += change
       }
       total += change
     }
+    // Writing the scroller where it already is would end a smooth scroll.
+    above = above && change !== 0
     if (jump) {
       realign()
       follow()
