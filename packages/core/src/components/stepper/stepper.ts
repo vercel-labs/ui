@@ -1,6 +1,7 @@
 import { dev } from "#dev"
 import { checkName } from "#name-check"
 import { orientationOf } from "../../foundation/focus/collection"
+import { createFocusRecovery } from "../../foundation/focus/focus-recovery"
 import { createRovingFocus } from "../../foundation/focus/roving-focus"
 import { idPart } from "../../foundation/kernel/attrs"
 import {
@@ -282,7 +283,7 @@ const checkPartName =
 function stepperApiBody(
   context: PrimitiveContext<StepperOptions, State, string>
 ) {
-  const { store, options, props } = context
+  const { store, options, props, element } = context
   const change = createChange(context)
   const controlled = () => options().value !== undefined
   const latestState = () => ({ ...store.get(), value: change.latest("value") })
@@ -459,6 +460,15 @@ function stepperApiBody(
     return to !== null && select(to, options)
   }
 
+  // A field whose panel leaves with its step, like after a form's submit,
+  // hands focus to the step that holds the tab stop.
+  const recovery = createFocusRecovery({
+    fallback: () => {
+      const { stop } = store.get()
+      return stop === null ? null : element("trigger", stop)
+    },
+  })
+
   // A value from options brings the tab stop in the same pass.
   deriveFromOptions(context, ["stop"], (synced, state) => {
     if (!("value" in synced) || synced.value === state.value) {
@@ -488,6 +498,7 @@ function stepperApiBody(
     focus: () => roving.focus(),
     internal: {
       roving,
+      recovery,
       // A web component's `value` property, set like a controlled value: any
       // step, with no event.
       place: (value: string | null) => store.set({ value }),
@@ -705,6 +716,7 @@ const stepperPrimitive = /* @__PURE__ */ definePrimitive({
             : undefined,
         "data-orientation": state.orientation,
       }),
+      bind: (el, part) => part.api.internal.recovery.bind(el, part),
     }),
 
     previous: slot<{}, StepperPreviousState>({
