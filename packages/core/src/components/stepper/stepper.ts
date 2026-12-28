@@ -496,6 +496,8 @@ function stepperApiBody(
       current: () => currentOf(store.get()),
       reachable,
       canStep: (state: State, by: 1 | -1) => stepFrom(state, by) !== null,
+      // The step Next or Back would go to now.
+      toward: (by: 1 | -1) => stepFrom(latestState(), by),
       keydown(event: KeyboardEvent, el: HTMLElement) {
         if (!event.defaultPrevented) {
           roving.keydown(event, el)
@@ -729,9 +731,24 @@ const stepperPrimitive = /* @__PURE__ */ definePrimitive({
       bind: dev ? checkPartName("StepperNext") : undefined,
     }),
   }),
-  // Next and Back name no step, so the agent bridge couldn't ask a marked step
-  // before entering it. `setValue` names the step and asks it, and the one it leaves.
-  agent: { actions: ["setValue"], current: (api) => api.internal.current() },
+  // Next and Back name no step, so `setValue` is the action: it names the step
+  // and asks it, and the one it leaves. A press on Next, Back or a step, like
+  // one through the dialog around them, asks the same two.
+  agent: {
+    actions: ["setValue"],
+    current: (api) => api.internal.current(),
+    presses: (api, { slot, key }) => {
+      const to =
+        slot === "next"
+          ? api.internal.toward(1)
+          : slot === "previous"
+            ? api.internal.toward(-1)
+            : slot === "trigger"
+              ? key
+              : null
+      return to === null ? [] : [api.internal.current(), to]
+    },
+  },
 })
 
 /**

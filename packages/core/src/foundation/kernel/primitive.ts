@@ -151,6 +151,11 @@ function definePrimitive<
       items?: (api: NoInfer<Api>) => unknown
       /** The item a person sees as its value when that isn't its state's, like a stepper's first step, which a change also asks. */
       current?: (api: NoInfer<Api>) => unknown
+      /** The items a press on one of its parts changes, like the step a stepper's Next enters and the one it leaves, which the press also asks. */
+      presses?: (
+        api: NoInfer<Api>,
+        part: { slot: string; key: string }
+      ) => unknown
       /** Its closed items hide other components, like tabs, which a step can open first. */
       reveals?: boolean
       /** Whether an agent sees it now, like a field only while it has errors. */

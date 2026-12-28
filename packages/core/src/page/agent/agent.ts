@@ -3280,14 +3280,50 @@ function createAgent(
         .flat()
         .filter((value) => value !== undefined && value !== null)
     }
+    // A press on another component's part also asks what it changes there,
+    // like the step a stepper's Next enters and the one it leaves.
+    const pressTargets = (button: Element) => [
+      button,
+      ...[...entries.values()].flatMap((other) => {
+        const owner = other.instance.deref()
+        const presses = other.agent?.presses
+        if (!owner || !presses) {
+          return []
+        }
+        const inside = bound(owner)
+        const part = inside
+          .filter((each) => each.el.contains(button))
+          .reduce<Bound | undefined>(
+            (inner, each) =>
+              !inner || inner.el.contains(each.el) ? each : inner,
+            undefined
+          )
+        if (!part) {
+          return []
+        }
+        const keys = new Set(
+          [presses(owner.api, part)]
+            .flat()
+            .filter((key) => key != null)
+            .map(String)
+        )
+        return inside.filter((each) => keys.has(each.key)).map(({ el }) => el)
+      }),
+    ]
     // A press asks the button it clicks, and any other step the component's
     // own elements and the item it names, so a marked change has no unmarked
     // way around it, like choosing a marked menu item by its value.
     const targets = () =>
-      press ? [press.button, ...targetsOf()] : targetsOf(changed())
+      press
+        ? [...pressTargets(press.button), ...targetsOf()]
+        : targetsOf(changed())
     const askToRun = () =>
       press
-        ? ask(args, [press.button], `press "${textOrName(press.button)}"`)
+        ? ask(
+            args,
+            pressTargets(press.button),
+            `press "${textOrName(press.button)}"`
+          )
         : ask(args, targets(), "make this change")
     try {
       // What `allow` saw can change while it decides, like a mark the page adds, which asks again.

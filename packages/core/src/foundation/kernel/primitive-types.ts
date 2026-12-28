@@ -605,6 +605,7 @@ type AgentSurface = {
   closed?: boolean
   current?: (api: any) => unknown
   items?: (api: any) => unknown
+  presses?: (api: any, part: { slot: string; key: string }) => unknown
   reveals?: boolean
   shown?: (state: any) => boolean
   secret?: boolean

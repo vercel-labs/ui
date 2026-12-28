@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from "vitest"
+import { dialog } from "../src/components/dialog/dialog"
 import { stepper } from "../src/components/stepper/stepper"
 import { attrs, bind } from "../src/foundation/kernel/part"
 import { createAgent } from "../src/page/agent/agent"
@@ -12,10 +13,10 @@ afterEach(() => {
 })
 
 // A stepper on its first step by default, which is marked.
-function checkout(value?: string) {
+function checkout(value?: string, parent: HTMLElement = document.body) {
   const onValueChange = vi.fn()
   const instance = stepper({ id: "checkout", value, onValueChange })
-  const root = document.body.appendChild(document.createElement("div"))
+  const root = parent.appendChild(document.createElement("div"))
   root.setAttribute("aria-label", "Checkout")
   cleanups.push(bind(instance.part("root"), root), () => instance.destroy())
   const unbinds = new Map<string, () => void>()
@@ -45,11 +46,25 @@ function checkout(value?: string) {
     })
     cleanups.push(() => unbind.forEach((fn) => fn()))
   }
+  for (const slot of ["previous", "next"] as const) {
+    const button = root.appendChild(document.createElement("button"))
+    button.textContent = slot === "next" ? "Next" : "Back"
+    cleanups.push(bind(instance.part(slot), button))
+  }
   return {
     instance,
     onValueChange,
     remove: (value: string) => unbinds.get(value)?.(),
   }
+}
+
+// The stepper inside an open dialog, whose buttons an agent presses by text.
+function checkoutDialog(value?: string) {
+  const open = dialog({ id: "order", defaultOpen: true })
+  const content = document.body.appendChild(document.createElement("div"))
+  content.setAttribute("aria-label", "Order")
+  cleanups.push(bind(open.part("content"), content), () => open.destroy())
+  return checkout(value, content)
 }
 
 test("leaving a marked first step that's current by default needs a person", async () => {
@@ -89,4 +104,44 @@ test("leaving a marked step that stands in for a controlled one that left needs 
     /^Needs a person: "Leaves the order review"/
   )
   expect(onValueChange).not.toHaveBeenCalled()
+})
+
+test("a dialog's press on Next that leaves a marked step needs a person", async () => {
+  const { instance, onValueChange } = checkoutDialog()
+  const outcome = await createAgent().act({
+    steps: [{ ref: "Order", action: "press", args: ["Next"] }],
+  })
+  expect(outcome.error?.message).toMatch(
+    /^Needs a person: "Leaves the order review"/
+  )
+  expect(onValueChange).not.toHaveBeenCalled()
+  expect(instance.get().value).toBeNull()
+})
+
+test("a dialog's press on Back or on a step that enters or leaves a marked step needs a person", async () => {
+  for (const [value, text] of [
+    ["ship", "Back"],
+    ["review", "ship"],
+  ]) {
+    const { onValueChange } = checkoutDialog(value)
+    const outcome = await createAgent().act({
+      steps: [{ ref: "Order", action: "press", args: [text] }],
+    })
+    expect(outcome.error?.message).toMatch(
+      /^Needs a person: "Leaves the order review"/
+    )
+    expect(onValueChange).not.toHaveBeenCalled()
+    cleanups.forEach((cleanup) => cleanup())
+    cleanups = []
+    document.body.innerHTML = ""
+  }
+})
+
+test("a dialog's press on Next between unmarked steps runs", async () => {
+  const { onValueChange } = checkoutDialog("ship")
+  const outcome = await createAgent().act({
+    steps: [{ ref: "Order", action: "press", args: ["Next"] }],
+  })
+  expect(outcome.error).toBeUndefined()
+  expect(onValueChange).toHaveBeenCalledWith("pay", expect.anything())
 })
