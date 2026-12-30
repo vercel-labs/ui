@@ -22,13 +22,13 @@ export {
   supportsHiddenUntilFound,
 } from "./panel"
 export { sheetPhysics, type SheetPhysics } from "./physics"
+export { exitAttrs } from "./exit-attrs"
 export {
   animateEntering,
   animateIn,
   animateOut,
   animateOutTogether,
   backdated,
-  exitAttrs,
   writeOpen,
 } from "./presence"
 export { nearestIndex, projectDistance } from "./projection"
