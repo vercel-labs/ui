@@ -17,6 +17,7 @@ import {
   followed,
   handlers as partHandlers,
   noteEarlyText,
+  noteRendered,
   on as listen,
   partState,
   present as isPresent,
@@ -703,6 +704,9 @@ function useHandlePart<P extends Primitive, S extends SlotName<P>>(
     return untrack(() => {
       const present = isPresent(current)
       const attrs = present ? partAttrs(current) : undefined
+      if (attrs) {
+        noteRendered(current, attrs)
+      }
       version = renderVersion(owned)
       shown = { attrs, present }
       return { attrs, present, part: current }

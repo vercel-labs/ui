@@ -17,6 +17,7 @@ import {
   directNames,
   handlers as partHandlers,
   keep,
+  noteRendered,
   partState,
   present,
   ref,
@@ -966,6 +967,7 @@ function usePartState<P extends Primitive, S extends SlotName<P>>(
       anchors.set(instance, part.el)
     }
     last.current = rendered
+    noteRendered(part, rendered.attrs)
     // Changes between the render and now, like another part binding, count too.
     if (
       rendered.state !== instance.get() ||

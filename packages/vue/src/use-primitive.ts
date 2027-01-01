@@ -17,6 +17,7 @@ import {
   handlers as partHandlers,
   keep,
   noteEarlyText,
+  noteRendered,
   partState,
   present as isPresent,
   ref,
@@ -440,6 +441,7 @@ function usePrimitive<P extends Primitive>(
       const watched = track(part)
       if (watched) {
         watched.attrs = attrs
+        noteRendered(part, attrs)
       }
       return buildSlot(part, name, user, attrs)
     },
@@ -462,6 +464,7 @@ function usePrimitive<P extends Primitive>(
     const attrs = partAttrs(part)
     if (watched) {
       watched.attrs = attrs
+      noteRendered(part, attrs)
     }
     return buildSlot(part, name, user, attrs)
   })

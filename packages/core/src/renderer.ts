@@ -95,6 +95,7 @@ export {
   applyAttrs,
   keptForAuthor,
   markAuthored,
+  noteRendered,
   releaseAttrs,
 } from "./foundation/kernel/live"
 export { applyRenderAttrs } from "./foundation/kernel/render-attrs"

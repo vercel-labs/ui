@@ -55,6 +55,16 @@ type Live<State extends object, Api, Props> = ReturnType<
   typeof live<State, Api, Props>
 >
 
+const rendered = new WeakMap<Part, Attrs>()
+
+/**
+ * Keeps the part's attributes a framework rendered. It renders `direct` ones
+ * too, like a name from a new prop, and those are the part's, not the author's.
+ */
+function noteRendered(part: Part, attrs: Attrs) {
+  rendered.set(part, attrs)
+}
+
 /**
  * Attributes of `attrs` that core keeps current on an element a framework
  * rendered, so a change to only these doesn't re-render the part. Unlike
@@ -83,15 +93,14 @@ function direct(names: readonly string[]) {
         }
         own.clear()
       }
+      const isPartOwn = (name: string, current: string | null) =>
+        current === last[name] || current === rendered.get(part)?.[name]
       const sync = (values: Attrs) => {
         for (let index = 0; index < names.length; index++) {
           const name = names[index]
           const value = values[name]
           if (value === undefined) {
-            if (
-              last[name] !== undefined &&
-              el.getAttribute(name) === last[name]
-            ) {
+            if (isPartOwn(name, el.getAttribute(name))) {
               el.removeAttribute(name)
             }
             continue
@@ -101,7 +110,7 @@ function direct(names: readonly string[]) {
             const label = el.getAttribute("aria-label")
             // The author's `aria-label`, not the part's, keeps it off, as in `yieldToAuthor`.
             if (label?.trim() && label !== values["aria-label"]) {
-              if (current !== null && current === last[name]) {
+              if (isPartOwn(name, current)) {
                 el.removeAttribute(name)
               }
               continue
@@ -114,7 +123,7 @@ function direct(names: readonly string[]) {
           if (
             ownedByAuthor(name, values) &&
             current !== null &&
-            current !== last[name]
+            !isPartOwn(name, current)
           ) {
             continue
           }
@@ -618,6 +627,7 @@ export {
   live,
   type Live,
   markAuthored,
+  noteRendered,
   releaseAttrs,
   styleDeclarations,
   writeAttrs,
