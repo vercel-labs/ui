@@ -135,7 +135,12 @@ function bindIndicator(options: {
         continue
       }
       observed.add(target)
-      observer?.observe(target)
+      // An item's padding moves the items after it and changes only its border
+      // box. The list's padding moves them all and may change only its content box.
+      observer?.observe(
+        target,
+        target === list ? undefined : { box: "border-box" }
+      )
     }
     hover.listen()
     measureTogether(measure)

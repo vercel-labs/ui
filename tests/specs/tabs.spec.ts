@@ -586,6 +586,24 @@ test.describe("indicator", () => {
     await expect.poll(() => coversTab(page, "Account")).toBe(true)
   })
 
+  test("the indicator follows the selected tab when the tabs' padding changes in a list of fixed width", async ({
+    page,
+    open,
+  }) => {
+    await open("tabs")
+    await page.getByRole("tablist").evaluate((el) => {
+      el.style.width = "600px"
+    })
+    await tabNamed(page, "Password").click()
+    await expect.poll(() => coversTab(page, "Password")).toBe(true)
+    await page.getByRole("tab").evaluateAll((tabs: HTMLElement[]) => {
+      for (const tab of tabs) {
+        tab.style.paddingInline = "4px"
+      }
+    })
+    await expect.poll(() => coversTab(page, "Password")).toBe(true)
+  })
+
   test("the indicator covers the selected tab in a vertical list", async ({
     page,
     open,
