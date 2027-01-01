@@ -21,9 +21,18 @@ class FakeTextarea extends EventTarget {
   ownerDocument = new EventTarget()
   style = {
     height: "",
+    fieldSizing: "",
+    setProperty(name: string, value: string) {
+      if (name === "field-sizing") {
+        this.fieldSizing = value
+      }
+    },
     removeProperty(name: string) {
       if (name === "height") {
         this.height = ""
+      }
+      if (name === "field-sizing") {
+        this.fieldSizing = ""
       }
     },
   }
@@ -147,15 +156,17 @@ describe("textarea", () => {
     expect(attrs(instance.part("root", {})).style).toBeUndefined()
   })
 
-  test("with autoResize, browsers with field-sizing size it with CSS alone", () => {
+  test("with autoResize, browsers with field-sizing size it with CSS", () => {
     vi.stubGlobal("CSS", {
       supports: (property: string, value: string) =>
         property === "field-sizing" && value === "content",
     })
     const { el, unbind } = setup({ autoResize: true, defaultValue: "One\nTwo" })
+    expect(el.style.fieldSizing).toBe("content")
     el.value = "One\nTwo\nThree"
     expect(el.style.height).toBe("")
     unbind()
+    expect(el.style.fieldSizing).toBe("")
   })
 
   test("with autoResize, a CSS global without supports() falls back to measuring", () => {

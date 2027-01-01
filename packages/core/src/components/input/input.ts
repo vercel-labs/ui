@@ -199,14 +199,16 @@ interface InputPrimitive extends Named<typeof inputPrimitive> {}
 const input: InputPrimitive = inputPrimitive
 
 /**
- * Sizes a textarea to its text where the browser lacks `field-sizing: content`,
- * which the root's inline style asks for. It measures on every change and when
- * its width changes. CSS `min-height` and `max-height` bound it either way.
- * Returns a cleanup.
+ * Sizes a textarea to its text. Browsers with `field-sizing: content` do it
+ * themselves. Elsewhere it measures on every change and when its width
+ * changes. CSS `min-height` and `max-height` bound it either way. Returns a cleanup.
  */
 function fitContent(el: HTMLTextAreaElement) {
   if (cssSupports("field-sizing", "content")) {
-    return () => {}
+    // The root's style attribute sets it on the server, but a policy that blocks
+    // inline style attributes still allows this.
+    el.style.setProperty("field-sizing", "content")
+    return () => el.style.removeProperty("field-sizing")
   }
   let width = -1
   const fit = () => {
