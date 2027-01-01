@@ -100,6 +100,72 @@ test("a part whose button is replaced binds the new one", async ({ page }) => {
   await expect(page.getByRole("tabpanel")).toHaveText("B panel")
 })
 
+test("a tab added and selected a microtask after its tabs connect is selected", async ({
+  page,
+}) => {
+  const result = await page.evaluate(async (markup) => {
+    document.querySelector("#stage")!.innerHTML = markup
+    const root = document.querySelector("ui-tabs") as HTMLElement & {
+      value: string | null
+    }
+    let changes = 0
+    root.addEventListener("valuechange", () => changes++)
+    await Promise.resolve()
+    const tab = document.createElement("ui-tabs-tab")
+    tab.setAttribute("value", "b")
+    tab.append(
+      Object.assign(document.createElement("button"), { textContent: "B" })
+    )
+    document.querySelector("ui-tabs-list")!.append(tab)
+    root.value = "b"
+    await new Promise((resolve) => setTimeout(resolve))
+    return { value: root.value, changes }
+  }, tabs)
+  expect(result).toEqual({ value: "b", changes: 0 })
+  await expect(page.getByRole("tab", { name: "B" })).toHaveAttribute(
+    "aria-selected",
+    "true"
+  )
+  await expect(page.getByRole("tabpanel")).toHaveText("B panel")
+})
+
+test("a tab added and selected a microtask after another tab was added is selected", async ({
+  page,
+}) => {
+  await page.evaluate((markup) => {
+    document.querySelector("#stage")!.innerHTML = markup
+  }, tabs)
+  await expect(page.getByRole("tab", { name: "A" })).toBeVisible()
+  const result = await page.evaluate(async () => {
+    const root = document.querySelector("ui-tabs") as HTMLElement & {
+      value: string | null
+    }
+    const list = document.querySelector("ui-tabs-list")!
+    const add = (value: string) => {
+      const tab = document.createElement("ui-tabs-tab")
+      tab.setAttribute("value", value)
+      tab.append(
+        Object.assign(document.createElement("button"), {
+          textContent: value.toUpperCase(),
+        })
+      )
+      list.append(tab)
+    }
+    const reasons: string[] = []
+    root.addEventListener("valuechange", (event) => {
+      reasons.push((event as CustomEvent).detail?.reason)
+    })
+    add("c")
+    await Promise.resolve()
+    add("b")
+    root.value = "b"
+    await new Promise((resolve) => setTimeout(resolve))
+    return { value: root.value, reasons }
+  })
+  expect(result).toEqual({ value: "b", reasons: [] })
+  await expect(page.getByRole("tabpanel")).toHaveText("B panel")
+})
+
 test("a field labels a select built one element at a time, outer elements first", async ({
   page,
 }) => {

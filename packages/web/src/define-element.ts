@@ -20,6 +20,7 @@ import {
   elementMoved,
   type Feature,
   formCallback,
+  holdBindWritesWhile,
   inDocumentOrder,
   keptForAuthor,
   markAuthored,
@@ -998,6 +999,8 @@ function queueFlush(flush: () => void) {
   }
   flushes.push(flush)
 }
+
+holdBindWritesWhile(() => flushes.length > 0)
 
 // Looks for the part element's owner again, for an owner that connects after
 // a part whose `for` names it, like a native label's control.
