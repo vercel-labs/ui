@@ -120,9 +120,11 @@ function defaultValueProps(
  * A number or date input's props for `usePart`, rendered with its text where
  * it starts, after the field's: core writes the text as it changes, so Solid
  * mustn't write it again (see `defaultValueProps`). Then the user's `render`
- * renders them.
+ * renders them. With `once`, the default stays the first text, for a field
+ * core writes again after a form reset: a default that followed the text
+ * would show before core writes it, with the caret at the start.
  */
-function startingText(props: Record<string, any>) {
+function startingText(props: Record<string, any>, once = false) {
   let last: unknown
   let made: ((merged: Record<string, any>, state: unknown) => any) | undefined
   return merge(props, {
@@ -131,7 +133,11 @@ function startingText(props: Record<string, any>) {
       if (!made || render !== last) {
         last = render
         made = (merged: Record<string, any>, state: unknown) => {
-          const element = defaultValueProps(merged)
+          const first = once && untrack(() => merged.value)
+          const element = defaultValueProps(
+            merged,
+            once ? () => first : undefined
+          )
           if (typeof render === "function") {
             return render(element, state)
           }

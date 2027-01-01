@@ -386,6 +386,21 @@ test.describe("state and forms", () => {
     await expect(quantity(page)).toHaveValue("2")
   })
 
+  test("a controlled field keeps the caret after a step", async ({
+    page,
+    open,
+  }) => {
+    await open("number-input", { controlled: "" })
+    await quantity(page).focus()
+    await quantity(page).evaluate((el: HTMLInputElement) =>
+      el.setSelectionRange(1, 1)
+    )
+    await page.keyboard.press("ArrowUp")
+    await expect(quantity(page)).toHaveValue("2")
+    await page.keyboard.type("7")
+    await expect(quantity(page)).toHaveValue("27")
+  })
+
   test("reads and writes the locale's format", async ({ page, open }) => {
     await open("number-input", { locale: "de-DE" })
     await expect(amount(page)).toHaveValue(/^1\.234,50\s\$$/)

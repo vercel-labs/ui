@@ -151,7 +151,7 @@ function NumberInputControl(
     numberInput,
     "control",
     undefined,
-    joinField(numberInput.field, startingText(props), "input"),
+    joinField(numberInput.field, startingText(props, true), "input"),
     "input"
   )
 }
