@@ -10,7 +10,7 @@ import {
   opensElsewhere,
 } from "../../foundation/platform/button"
 import { isRTL } from "../../foundation/platform/env"
-import { ariaKeyshortcuts } from "../../foundation/platform/platform"
+import { ariaKeyshortcuts, isApple } from "../../foundation/platform/platform"
 import {
   popupContentAttrs,
   popupTriggerAttrs,
@@ -783,6 +783,27 @@ const menuContextTrigger = /* @__PURE__ */ (() => ({
               payload: props.payload,
             }
           )
+        },
+        // Apple platforms fire no context menu event for Shift+F10.
+        keydown(event, { api, key, props }) {
+          if (
+            props.disabled ||
+            event.key !== "F10" ||
+            !event.shiftKey ||
+            event.altKey ||
+            event.ctrlKey ||
+            event.metaKey ||
+            !isApple()
+          ) {
+            return
+          }
+          event.preventDefault()
+          api.internal.contextOpen(event.target as HTMLElement, {
+            event,
+            by: "keyboard",
+            key,
+            payload: props.payload,
+          })
         },
       },
       // iOS fires no context menu event, so a long press opens it.

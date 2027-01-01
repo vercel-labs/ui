@@ -202,6 +202,33 @@ test.describe("context menus", () => {
     expect(box.y + box.height).toBeLessThanOrEqual(viewport.height)
   })
 
+  test("Shift+F10 opens the menu on a Mac, which fires no context menu event for it", async ({
+    page,
+    open,
+  }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, "platform", {
+        get: () => "MacIntel",
+      })
+      // Chromium fires one for the key off a Mac.
+      addEventListener(
+        "contextmenu",
+        (event) => event.stopImmediatePropagation(),
+        true
+      )
+    })
+    await open("alignment")
+    const canvas = page.locator(".canvas")
+    await canvas.evaluate((el: HTMLElement) => {
+      el.tabIndex = 0
+      el.focus()
+    })
+    await page.keyboard.press("Shift+F10")
+    await expect(page.getByRole("menuitem", { name: "Cut" })).toBeFocused()
+    await page.keyboard.press("Enter")
+    await expect(output(page, "Last action")).toHaveText("cut")
+  })
+
   test("the context menu points aria-labelledby at no missing element", async ({
     page,
     open,

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { expect, test } from "vitest"
+import { afterEach, expect, test } from "vitest"
 import { bind } from "../src/foundation/kernel/part"
+import { setPlatform } from "../src/foundation/platform/platform"
 import { trustSent } from "../src/foundation/kernel/trusted"
 import { menu } from "./menu-parts"
 
@@ -25,6 +26,19 @@ const contextMenu = (button: number) => {
   return event
 }
 
+const shiftF10 = () => {
+  const event = new KeyboardEvent("keydown", {
+    key: "F10",
+    shiftKey: true,
+    bubbles: true,
+    cancelable: true,
+  })
+  sent.add(event)
+  return event
+}
+
+afterEach(() => setPlatform("other"))
+
 function openWith(event: Event) {
   const sources: string[] = []
   const instance = menu({
@@ -48,4 +62,13 @@ test("a context menu opened from the keyboard says the keyboard opened it", () =
 
 test("a right-click still says the mouse opened it", () => {
   expect(openWith(contextMenu(2))).toEqual(["mouse"])
+})
+
+test("Shift+F10 opens the menu from the keyboard on Apple platforms, which fire no context menu event for it", () => {
+  setPlatform("apple")
+  expect(openWith(shiftF10())).toEqual(["keyboard"])
+})
+
+test("Shift+F10 leaves the menu to the context menu event elsewhere", () => {
+  expect(openWith(shiftF10())).toEqual([])
 })
