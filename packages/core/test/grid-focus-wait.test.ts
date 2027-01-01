@@ -81,6 +81,37 @@ test("a key pressed on the page before the row renders gives the move up", async
   expect(document.activeElement).toBe(document.body)
 })
 
+test("a key that moves nothing, pressed on the cell focus left, keeps the move waiting", async () => {
+  const { focus, cell } = grid()
+  const row = cell(4)
+  row.focus()
+  focus.focus({ row: 9, col: 0 })
+  row.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Shift", bubbles: true })
+  )
+  row.remove()
+  const next = cell(9)
+  await settle()
+  expect(document.activeElement).toBe(next)
+  expect(focus.active()).toEqual({ row: 9, col: 0 })
+})
+
+test("focus going elsewhere after a key on the cell focus left still gives the move up", async () => {
+  const { focus, cell } = grid()
+  const search = document.body.appendChild(document.createElement("input"))
+  const row = cell(4)
+  focus.focus({ row: 4, col: 0 })
+  focus.focus({ row: 9, col: 0 })
+  row.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+  )
+  search.focus()
+  cell(9)
+  await settle()
+  expect(document.activeElement).toBe(search)
+  expect(focus.active()).toEqual({ row: 4, col: 0 })
+})
+
 test("a newer move to a rendered row gives the waiting one up", async () => {
   const { focus, cell } = grid()
   cell(4).focus()

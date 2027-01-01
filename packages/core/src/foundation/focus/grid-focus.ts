@@ -246,20 +246,23 @@ function createGridFocus<State extends object>(
     pending = cell
     const from = typeof document === "undefined" ? null : document.activeElement
     // A move given up puts the tab stop back where it was, unless focus went to
-    // another cell, or a key pressed on a cell moves on from the waiting one.
-    unwatchMove = watchMoveWait(from, (target, event) => {
-      if (pending !== cell) {
-        return
-      }
-      pending = null
-      const onCell = event?.type === "keydown" ? event.target : target
-      if (sameCell(active(), cell) && !places().has(onCell as HTMLElement)) {
-        store.set({
-          [options.key]:
-            before && elementAt(before)?.isConnected ? before : null,
-        } as Partial<State>)
-      }
-    })
+    // another cell.
+    unwatchMove = watchMoveWait(
+      from,
+      (target) => {
+        if (pending !== cell) {
+          return
+        }
+        pending = null
+        if (sameCell(active(), cell) && !cells.has(target as HTMLElement)) {
+          store.set({
+            [options.key]:
+              before && elementAt(before)?.isConnected ? before : null,
+          } as Partial<State>)
+        }
+      },
+      (target) => cells.has(target as HTMLElement)
+    )
   }
 
   const api = {

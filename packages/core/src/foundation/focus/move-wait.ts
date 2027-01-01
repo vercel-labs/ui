@@ -3,10 +3,11 @@
 // out, drops focus to the body without leaving, so a key, press or focus does.
 import { isBrowser } from "../platform/env"
 
-/** Calls `leave` once the person presses a key or the page, or focus goes elsewhere, with what took focus and the event. Returns its cleanup. */
+/** Calls `leave` once the person presses a key or the page, or focus goes elsewhere, with what took focus. A key pressed where `stays` holds, like on one of the group's own items, doesn't end the wait. Returns its cleanup. */
 function watchMoveWait(
   from: Element | null,
-  leave: (target: EventTarget | null, event?: Event) => void
+  leave: (target: EventTarget | null) => void,
+  stays?: (target: EventTarget | null) => boolean
 ) {
   if (!isBrowser) {
     return () => {}
@@ -26,16 +27,21 @@ function watchMoveWait(
     doc.removeEventListener("focusin", focusIn, true)
     doc.removeEventListener("focusout", focusOut, true)
     doc.removeEventListener("pointerdown", pressed, true)
-    doc.removeEventListener("keydown", pressed, true)
+    doc.removeEventListener("keydown", keyPressed, true)
   }
-  const left = (target: EventTarget | null, event?: Event) => {
+  const left = (target: EventTarget | null) => {
     if (watching) {
       stop()
-      leave(target, event)
+      leave(target)
     }
   }
-  const focusIn = (event: FocusEvent) => left(event.target, event)
-  const pressed = (event: Event) => left(null, event)
+  const focusIn = (event: FocusEvent) => left(event.target)
+  const pressed = () => left(null)
+  const keyPressed = (event: KeyboardEvent) => {
+    if (!stays?.(event.target)) {
+      left(null)
+    }
+  }
   const focusOut = (event: FocusEvent) => {
     if (rendered && from && event.target === from && !event.relatedTarget) {
       queueMicrotask(() => {
@@ -48,7 +54,7 @@ function watchMoveWait(
   doc.addEventListener("focusin", focusIn, true)
   doc.addEventListener("focusout", focusOut, true)
   doc.addEventListener("pointerdown", pressed, true)
-  doc.addEventListener("keydown", pressed, true)
+  doc.addEventListener("keydown", keyPressed, true)
   return stop
 }
 

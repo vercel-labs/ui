@@ -112,6 +112,20 @@ test("a newer key press that stays on the row gives a waiting move up", async ()
   expect(store.get().focused).toBe("4")
 })
 
+test("a key that isn't the group's, pressed on the row focus left, keeps the move waiting", async () => {
+  const { store, add, press } = list()
+  const row = add("4")
+  row.focus()
+  press(row)
+  row.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Shift", bubbles: true })
+  )
+  const next = add("5")
+  await later()
+  expect(document.activeElement).toBe(next)
+  expect(store.get().focused).toBe("5")
+})
+
 test("focus() while a move waits gives the move up", async () => {
   const { roving, add, press } = list()
   const row = add("4")

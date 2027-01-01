@@ -189,6 +189,8 @@ function createRovingFocus<State extends object, Props = any>(
     options.focusable?.(item) ?? true
   const isPreferred = (item: RovingFocusItem<Props>) =>
     options.preferred?.(item) ?? false
+  const inGroup = (target: EventTarget | null) =>
+    order.list().some(({ el }) => el === target)
 
   // Where the group's rules put the stop, with `preferred` deciding which
   // items are preferred, or undefined while they can't decide it.
@@ -279,13 +281,12 @@ function createRovingFocus<State extends object, Props = any>(
         return
       }
       pending = null
-      const inGroup = order.list().some(({ el }) => el === target)
-      if (!inGroup && remembered === itemKey) {
+      if (!inGroup(target) && remembered === itemKey) {
         remembered = before
       }
       queue(false)
     }
-    const stop = watchMoveWait(from, giveUp)
+    const stop = watchMoveWait(from, giveUp, inGroup)
     unwatchMove = () => {
       stop()
       unwatchMove = null
