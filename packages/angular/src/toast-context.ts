@@ -41,7 +41,8 @@ class ToastList {
 // whether the content is the author's own.
 function useContent(
   content: () => ToastContent | null | undefined,
-  shown: (own: boolean) => boolean = () => true
+  shown: (own: boolean) => boolean = () => true,
+  toggled?: () => void
 ) {
   const el = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement
   const app = inject(ApplicationRef)
@@ -57,7 +58,11 @@ function useContent(
   effect(() => {
     const next = content()
     const own = !filled && el.childNodes.length > 0
-    el.toggleAttribute("hidden", !shown(own))
+    const hidden = !shown(own)
+    if (hidden !== el.hasAttribute("hidden")) {
+      el.toggleAttribute("hidden", hidden)
+      toggled?.()
+    }
     if (own) {
       return
     }

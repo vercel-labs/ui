@@ -116,6 +116,26 @@ describe("toast", () => {
     expect(instance.toaster.toasts()).toHaveLength(0)
   })
 
+  test("a title or description an update brings names the toast", async () => {
+    const { instance, settle } = await mount(FromData)
+    const id = instance.toaster({ description: "Uploading" })
+    await settle()
+    const toast = one("[data-slot='toast']")
+    const title = one("[data-slot='toast-title']")
+    const description = one("[data-slot='toast-description']")
+    expect(toast.hasAttribute("aria-labelledby")).toBe(false)
+    expect(toast.getAttribute("aria-describedby")).toBe(description.id)
+
+    instance.toaster.update(id, { title: "Uploaded", description: undefined })
+    await settle()
+    expect(toast.getAttribute("aria-labelledby")).toBe(title.id)
+    expect(toast.hasAttribute("aria-describedby")).toBe(false)
+
+    instance.toaster.update(id, { description: "report.pdf, 2 MB" })
+    await settle()
+    expect(toast.getAttribute("aria-describedby")).toBe(description.id)
+  })
+
   test("an action with an href renders a link", async () => {
     const { instance, settle } = await mount(FromData)
     instance.toaster("Report ready", {

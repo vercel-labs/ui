@@ -89,12 +89,7 @@ class Toast {
 @Directive({ selector: "[uiToastTitle]", exportAs: "uiToastTitle" })
 class ToastTitle {
   constructor() {
-    const { uiToast } = inject(Toast)
-    usePart(inject(ToastRegionContext), "title", () => ({ id: uiToast().id }))
-    useContent(
-      () => uiToast().title,
-      (own) => own || uiToast().title != null
-    )
+    useToastText("title")
   }
 }
 
@@ -108,15 +103,21 @@ class ToastTitle {
 })
 class ToastDescription {
   constructor() {
-    const { uiToast } = inject(Toast)
-    usePart(inject(ToastRegionContext), "description", () => ({
-      id: uiToast().id,
-    }))
-    useContent(
-      () => uiToast().description,
-      (own) => own || uiToast().description != null
-    )
+    useToastText("description")
   }
+}
+
+// A hidden title or description stays in the page and names nothing, so it
+// links the toast again each time it shows or hides.
+function useToastText(slot: "title" | "description") {
+  const { uiToast } = inject(Toast)
+  const region = inject(ToastRegionContext)
+  usePart(region, slot, () => ({ id: uiToast().id }))
+  useContent(
+    () => uiToast()[slot],
+    (own) => own || uiToast()[slot] != null,
+    () => region.api.internal.label(uiToast().id)
+  )
 }
 
 /**
