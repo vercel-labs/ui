@@ -14,6 +14,10 @@ function schedule() {
 
 function runScheduled() {
   scheduled = false
+  if (pending.size && partsWaiting()) {
+    schedule()
+    return
+  }
   runBindWrites()
 }
 
@@ -23,10 +27,6 @@ function afterBind(write: () => void) {
 }
 
 function runBindWrites() {
-  if (pending.size && partsWaiting()) {
-    schedule()
-    return
-  }
   try {
     for (const write of pending) {
       pending.delete(write)
