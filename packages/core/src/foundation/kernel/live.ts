@@ -10,6 +10,7 @@ import {
 } from "./part"
 import { outranksPartType } from "./button-type"
 import type { Attrs, Part } from "./primitive-types"
+import { renderedAttrs } from "./rendered-attrs"
 
 // A copied element carries references to ids its original's parts made,
 // which aren't the author's.
@@ -55,16 +56,6 @@ type Live<State extends object, Api, Props> = ReturnType<
   typeof live<State, Api, Props>
 >
 
-const rendered = new WeakMap<Part, Attrs>()
-
-/**
- * Keeps the part's attributes a framework rendered. It renders `direct` ones
- * too, like a name from a new prop, and those are the part's, not the author's.
- */
-function noteRendered(part: Part, attrs: Attrs) {
-  rendered.set(part, attrs)
-}
-
 /**
  * Attributes of `attrs` that core keeps current on an element a framework
  * rendered, so a change to only these doesn't re-render the part. Unlike
@@ -94,13 +85,19 @@ function direct(names: readonly string[]) {
         own.clear()
       }
       const isPartOwn = (name: string, current: string | null) =>
-        current === last[name] || current === rendered.get(part)?.[name]
+        current === last[name] || current === renderedAttrs(part)?.[name]
       const sync = (values: Attrs) => {
         for (let index = 0; index < names.length; index++) {
           const name = names[index]
           const value = values[name]
           if (value === undefined) {
-            if (isPartOwn(name, el.getAttribute(name))) {
+            // Reads back only a value the part had, so hundreds of options open
+            // without a read each.
+            if (
+              (last[name] !== undefined ||
+                renderedAttrs(part)?.[name] !== undefined) &&
+              isPartOwn(name, el.getAttribute(name))
+            ) {
               el.removeAttribute(name)
             }
             continue
@@ -627,7 +624,6 @@ export {
   live,
   type Live,
   markAuthored,
-  noteRendered,
   releaseAttrs,
   styleDeclarations,
   writeAttrs,
