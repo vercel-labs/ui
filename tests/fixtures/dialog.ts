@@ -143,9 +143,11 @@ const dialogPatternsFixture = {
     cancel: "Cancel",
     action: "Delete",
   },
-  // A menu item that opens a dialog by setting the state its `open` prop reads.
+  // A menu item that opens a dialog by setting the state its `open` prop reads,
+  // in a menu with a trigger and in a context menu on an area.
   details: {
     menu: "Edit",
+    area: "Attachments",
     item: "Details",
     title: "File details",
     done: "Done",

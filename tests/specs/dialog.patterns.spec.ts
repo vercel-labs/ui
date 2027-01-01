@@ -116,6 +116,29 @@ test.describe(
       await expect(details).toHaveCount(0)
       await expect(trigger).toBeFocused()
     })
+
+    test("a dialog a context menu's item opens through its open prop returns focus after the area", async ({
+      page,
+      framework,
+    }) => {
+      test.skip(
+        framework.startsWith("web"),
+        "The web fixture opens dialogs by controller; the focus return is shared core code."
+      )
+      await page
+        .getByText(f.details.area, { exact: true })
+        .click({ button: "right" })
+      await page.getByRole("menuitem", { name: f.details.item }).click()
+      const details = page.getByRole("dialog", { name: f.details.title })
+      await expect(
+        details.getByRole("button", { name: f.details.done })
+      ).toBeFocused()
+      await page.keyboard.press("Escape")
+      await expect(details).toHaveCount(0)
+      await expect(
+        page.getByRole("button", { name: f.discard.menu, exact: true })
+      ).toBeFocused()
+    })
   }
 )
 

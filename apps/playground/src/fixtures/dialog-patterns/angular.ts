@@ -24,6 +24,7 @@ import {
 import {
   Menu,
   MenuContent,
+  MenuContextTrigger,
   MenuItem,
   type MenuOpenChange,
   MenuTrigger,
@@ -57,6 +58,7 @@ import { pendingAction, recordOpenChange, untilClosed } from "./shared"
     DialogTrigger,
     Menu,
     MenuContent,
+    MenuContextTrigger,
     MenuItem,
     MenuTrigger,
     Popover,
@@ -151,6 +153,12 @@ import { pendingAction, recordOpenChange, untilClosed } from "./shared"
       </ng-container>
       <ng-container uiMenu (action)="onDetailsAction($event.value)">
         <button uiMenuTrigger>{{ f.details.menu }}</button>
+        <div *uiMenuContent class="menu">
+          <div uiMenuItem value="details">{{ f.details.item }}</div>
+        </div>
+      </ng-container>
+      <ng-container uiMenu (action)="onDetailsAction($event.value)">
+        <div uiMenuContextTrigger>{{ f.details.area }}</div>
         <div *uiMenuContent class="menu">
           <div uiMenuItem value="details">{{ f.details.item }}</div>
         </div>

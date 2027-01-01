@@ -18,7 +18,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@ui-sdk/react/dialog"
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/react/menu"
+import {
+  Menu,
+  MenuContent,
+  MenuContextTrigger,
+  MenuItem,
+  MenuTrigger,
+} from "@ui-sdk/react/menu"
 import {
   Popover,
   PopoverContent,
@@ -137,6 +143,12 @@ function Fixture() {
       </Popover>
       <Menu onAction={(value) => value === "details" && setDetails(true)}>
         <MenuTrigger>{f.details.menu}</MenuTrigger>
+        <MenuContent className="menu">
+          <MenuItem value="details">{f.details.item}</MenuItem>
+        </MenuContent>
+      </Menu>
+      <Menu onAction={(value) => value === "details" && setDetails(true)}>
+        <MenuContextTrigger>{f.details.area}</MenuContextTrigger>
         <MenuContent className="menu">
           <MenuItem value="details">{f.details.item}</MenuItem>
         </MenuContent>

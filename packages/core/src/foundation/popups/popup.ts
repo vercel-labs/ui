@@ -900,11 +900,16 @@ function createPopupLayer<
     closedByPress = closed?.reason === "outside-press"
     const el = shown?.el
     // The page leaves inert first, so a popup that opens as this one closes
-    // inherits a target that can take focus.
+    // inherits a target that can take focus, past a trigger that can't, like
+    // a context area.
     releaseInert?.()
     releaseInert = undefined
     if (layer) {
-      markClosed(returnTarget())
+      markClosed(
+        returnTarget(
+          (target) => usable(target) && target.matches(focusableSelector)
+        )
+      )
     }
     const from = upstream
     const range = caret

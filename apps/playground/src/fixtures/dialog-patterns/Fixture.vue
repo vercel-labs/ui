@@ -18,6 +18,7 @@ import {
   DialogTrigger,
   Menu,
   MenuContent,
+  MenuContextTrigger,
   MenuItem,
   MenuTrigger,
   Popover,
@@ -140,6 +141,12 @@ function onRenameChange(open: boolean, details: { reason: string }) {
     </Popover>
     <Menu @action="(value) => value === 'details' && (details = true)">
       <MenuTrigger>{{ f.details.menu }}</MenuTrigger>
+      <MenuContent>
+        <MenuItem value="details">{{ f.details.item }}</MenuItem>
+      </MenuContent>
+    </Menu>
+    <Menu @action="(value) => value === 'details' && (details = true)">
+      <MenuContextTrigger>{{ f.details.area }}</MenuContextTrigger>
       <MenuContent>
         <MenuItem value="details">{{ f.details.item }}</MenuItem>
       </MenuContent>
