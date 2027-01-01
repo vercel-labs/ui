@@ -146,6 +146,26 @@ test("closing returns focus to the button that opened it, though a field took fo
   await expect(outside(page, "Open from state")).toBeFocused()
 })
 
+test("closing returns focus to the button that opened it, though pressing it left focus on the page, as in Safari", async ({
+  page,
+  open,
+}) => {
+  await open("drawer", { controlled: "", autofocus: "" })
+  await page.evaluate(() =>
+    document.addEventListener("mousedown", (event) => {
+      event.preventDefault()
+      ;(document.activeElement as HTMLElement | null)?.blur()
+    })
+  )
+  for (const name of ["Open from state", "Open with controller"]) {
+    await outside(page, name).click()
+    await expect.poll(() => focusIsInside(page)).toBe(true)
+    await page.keyboard.press("Escape")
+    await expect(drawerDialog(page)).toBeHidden()
+    await expect(outside(page, name)).toBeFocused()
+  }
+})
+
 test.describe("sheet", () => {
   test("it rises from the bottom and rests against it at its own size", async ({
     page,

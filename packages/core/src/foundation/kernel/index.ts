@@ -54,6 +54,7 @@ export { applyAttrs, direct, isAuthored, live, releaseAttrs } from "./live"
 export {
   focusedBefore,
   isFocusFromKeyboard,
+  lastPressed,
   modalityOf,
   moveFocus,
   restoreFocus,

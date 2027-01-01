@@ -28,6 +28,7 @@ import {
 import { inertOutside, lockScroll } from "./modal"
 import {
   focusedBefore,
+  lastPressed,
   moveFocus,
   restoreFocus,
   sourceOf,
@@ -764,11 +765,26 @@ function createPopupLayer<
   function focusOutside(el: HTMLElement | undefined) {
     const active = activeElement()
     if (!active || active === active.ownerDocument.body) {
-      return
+      return pressedOutside(el)
     }
-    return el
-      ? focusedBefore(active, (node) => composedContains(el, node))
-      : active
+    if (!el) {
+      return active
+    }
+    return (
+      focusedBefore(active, (node) => composedContains(el, node)) ??
+      pressedOutside(el)
+    )
+  }
+
+  // Safari leaves focus on the page when it presses a button.
+  function pressedOutside(el: HTMLElement | undefined) {
+    const target = lastPressed()
+    const focusable = target?.isConnected
+      ? composedClosest<HTMLElement>(target, focusableSelector)
+      : undefined
+    return focusable && !(el && composedContains(el, focusable))
+      ? focusable
+      : undefined
   }
 
   function openedFrom(focused: HTMLElement | undefined) {

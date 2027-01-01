@@ -23,6 +23,9 @@ const cameFrom = new WeakMap<Element, WeakRef<HTMLElement>>()
 // key into a click with no pointer behind it.
 let keyTarget: Node | null = null
 const forgetKeyTarget = () => (keyTarget = null)
+// Safari on macOS doesn't focus a button it presses, so what was pressed last
+// stands in for focus until a key is used.
+let pressed: WeakRef<Element> | undefined
 
 // Enter and Space on a button click it, Space on release, so both key events count.
 function noteKey(event: KeyboardEvent) {
@@ -36,6 +39,7 @@ function noteKey(event: KeyboardEvent) {
 function noteKeydown(event: KeyboardEvent) {
   noteKey(event)
   windowLeft = false
+  pressed = undefined
   // Modifier keys alone, like Command held for a click, aren't keyboard use.
   // Tab always is, even with Option held, which Safari needs to reach buttons.
   const modifierOnly =
@@ -53,6 +57,10 @@ function noteKeydown(event: KeyboardEvent) {
 function notePress(event: PointerEvent | TouchEvent) {
   modality = "pointer"
   windowLeft = false
+  const target = event.composedPath()[0] as Element
+  if (pressed?.deref() !== target) {
+    pressed = new WeakRef(target)
+  }
   if (!("pointerType" in event)) {
     if (!pointerPressed) {
       lastPointer = "touch"
@@ -75,6 +83,8 @@ function noteFocus(event: FocusEvent) {
     cameFrom.set(event.composedPath()[0] as Element, new WeakRef(from))
   }
 }
+
+const lastPressed = () => pressed?.deref()
 
 // What had focus before it moved to `el` and on through what `inside` holds.
 function focusedBefore(
@@ -356,6 +366,7 @@ function trackInlineModality(el: HTMLElement) {
 export {
   focusedBefore,
   isFocusFromKeyboard,
+  lastPressed,
   modalityOf,
   moveFocus,
   restoreFocus,
