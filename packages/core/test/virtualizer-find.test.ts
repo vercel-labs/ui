@@ -254,7 +254,10 @@ const pieces = (index: number) => [
   `Row ${index}`,
   index % 100 === 0 ? "needle" : "plain",
 ]
-async function slottedList(connect = { findable: true }) {
+async function slottedList(
+  connect = { findable: true },
+  { rendersLater = false } = {}
+) {
   const rows = createVirtualizer({
     count: () => 1000,
     estimate: () => 20,
@@ -301,9 +304,11 @@ async function slottedList(connect = { findable: true }) {
     )
   }
   draw()
-  cleanups.push(rows.subscribe(draw))
+  if (!rendersLater) {
+    cleanups.push(rows.subscribe(draw))
+  }
   await loaded()
-  return { rows, el, shown }
+  return { rows, el, shown, draw }
 }
 
 const rowTexts = (el: Element) => {
@@ -386,6 +391,21 @@ describe("findableText slots", () => {
       block: "nearest",
       inline: "nearest",
     })
+  })
+
+  test("a row that leaves and comes back before the list renders again keeps its text", async () => {
+    const { rows, el, shown, draw } = await slottedList(
+      { findable: true },
+      { rendersLater: true }
+    )
+    rows.scrollToIndex(999)
+    rows.scrollToIndex(0)
+    draw()
+    expect(shown.get(0)!.slots.map((slot) => slot.textContent)).toEqual([
+      "Row 0",
+      "needle",
+    ])
+    expect(rowTexts(el)).toEqual(all.map((index) => `Row ${index}`))
   })
 
   test("a ref that runs again with the same element keeps its text where it is", async () => {

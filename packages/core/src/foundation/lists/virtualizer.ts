@@ -140,6 +140,11 @@ function createVirtualizer(options: VirtualizerOptions) {
 
   const elements = new Map<number, HTMLElement>()
   const slots = new Map<number, (FindableSlot | undefined)[]>()
+  // A row back in `items()` before the framework renders keeps its elements,
+  // and gets no new `findableText` call.
+  const released = new Map<number, (FindableSlot | undefined)[]>()
+  // A framework can give a released row's element to another row.
+  const tokenOf = new WeakMap<HTMLElement, number>()
   let tokens = 0
   let foundIndex = -1
   let find: FindableRows | undefined
@@ -402,15 +407,32 @@ function createVirtualizer(options: VirtualizerOptions) {
   // Rows that left `items()` give their text back, also where a framework
   // calls a ref with null instead of running its cleanup.
   function releaseSlots() {
-    if (!slots.size) {
+    if (!slots.size && !released.size) {
       return
     }
     const shown = new Set(snapshot.map((item) => item.index))
+    for (const [index, own] of released) {
+      const live = own.map((slot) =>
+        slot?.el.isConnected && tokenOf.get(slot.el) === slot.token
+          ? slot
+          : undefined
+      )
+      const hasLive = live.some(Boolean)
+      if (hasLive && !shown.has(index)) {
+        continue
+      }
+      released.delete(index)
+      if (hasLive && !slots.has(index)) {
+        slots.set(index, live)
+        adopt(index)
+      }
+    }
     for (const [index, own] of slots) {
       if (shown.has(index)) {
         continue
       }
       slots.delete(index)
+      released.set(index, own)
       own.forEach((slot, part) => slot && find?.restore(index, part, slot.el))
     }
   }
@@ -864,11 +886,15 @@ function createVirtualizer(options: VirtualizerOptions) {
       const own = slots.get(index) ?? []
       const token = ++tokens
       own[part] = { el, token }
+      tokenOf.set(el, token)
       slots.set(index, own)
       adopt(index)
       return () => {
         // A ref that runs again with the same element in the same render keeps its text.
         queueMicrotask(() => {
+          if (released.get(index)?.[part]?.token === token) {
+            released.delete(index)
+          }
           const list = slots.get(index)
           if (list?.[part]?.token !== token) {
             return
