@@ -134,6 +134,8 @@ function autocompleteApiBody(
   // The text this autocomplete asked for last. Any other that arrives, like
   // from a controlled prop, also becomes what filters.
   let requested = store.get().value
+  let settling: ReturnType<typeof setTimeout> | undefined
+  context.onDestroy(() => clearTimeout(settling))
   // The highlight to place once the list has mounted, after an arrow key opened it.
   let pendingHighlight: "first" | "last" | null = null
 
@@ -303,6 +305,23 @@ function autocompleteApiBody(
       // A value that `onValueChange` set in its place stored its own query.
       if (requested === value) {
         store.set({ query })
+      }
+      // A controlled owner can take a change and keep its text, like a field
+      // that empties after each pick. Once it has rendered, that text filters.
+      if (value !== state.value && options().value !== undefined) {
+        clearTimeout(settling)
+        settling = setTimeout(() => {
+          const kept = store.get().value
+          if (kept === value) {
+            return
+          }
+          requested = kept
+          store.set({ query: kept })
+          const input = inputElement()
+          if (input && input.value !== kept) {
+            input.value = kept
+          }
+        })
       }
       return true
     }
