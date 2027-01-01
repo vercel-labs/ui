@@ -311,7 +311,7 @@ function tokenInputApiBody(
 
   // Inserts at a range: text, a token followed by a space unless one follows, or a value.
   function insertAt(
-    range: TextRange,
+    requested: TextRange,
     content: string | TokenInsert | TokenInputValue,
     {
       reason,
@@ -324,6 +324,12 @@ function tokenInputApiBody(
     }
   ) {
     const value = committed
+    const length = valueLength(value)
+    // The caret an owner's value or a removed token left can be past the end.
+    const range = {
+      start: Math.min(requested.start, length),
+      end: Math.min(requested.end, length),
+    }
     const inserted: TokenInputValue = Array.isArray(content)
       ? normalizeValue(content)
       : typeof content === "string"

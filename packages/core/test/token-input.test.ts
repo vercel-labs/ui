@@ -27,6 +27,29 @@ describe("pending tokens", () => {
     expect(restored.id).toBe(token.id)
     expect(restored.status).toBeUndefined()
   })
+
+  test.each([
+    [
+      "the owner empties the value",
+      (instance: ReturnType<typeof tokenInput>) =>
+        instance.setOptions({ id: "p", value: [] }),
+    ],
+    [
+      "its token is removed",
+      (instance: ReturnType<typeof tokenInput>) =>
+        instance.api.removeToken(tokens(instance.api.getValue())[0].id!),
+    ],
+  ])("a loading token inserted after %s settles", async (_, shorten) => {
+    const instance = tokenInput({ id: "p" })
+    instance.api.insert(file)
+    shorten(instance)
+    const loaded = Promise.resolve()
+    instance.api.insert(file, { resolve: loaded })
+    await loaded
+    await Promise.resolve()
+    const [token] = tokens(instance.api.internal.latest())
+    expect(token.status).toBeUndefined()
+  })
 })
 
 describe("token ids", () => {
