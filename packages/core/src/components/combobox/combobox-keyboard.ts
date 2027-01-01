@@ -22,6 +22,7 @@ function createComboboxKeyboard({
   selected,
   show,
   hide,
+  escape,
   choose,
   create,
   remove,
@@ -39,6 +40,8 @@ function createComboboxKeyboard({
   selected: () => readonly unknown[]
   show: (options: { event?: Event; by?: PopupOpener }) => unknown
   hide: (options: { reason: ComboboxOpenChangeReason; event?: Event }) => void
+  // Closes the open list before the input's ancestors hear the Escape.
+  escape: (event: KeyboardEvent) => void
   choose: (key: string, event?: Event) => void
   create: (event?: Event) => void
   remove: (value: unknown, event?: Event) => void
@@ -105,8 +108,9 @@ function createComboboxKeyboard({
       case "ArrowLeft":
       case "ArrowRight":
         return focusLastChip(event, input)
+      case "Escape":
+        return escape(event)
     }
-    // Escape closes an open list through its layer. A closed one with chosen text has nothing to do.
   }
 
   // Moves the highlight through the open list. A step to the next or previous

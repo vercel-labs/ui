@@ -133,6 +133,29 @@ test.describe("choosing", () => {
     await expect(listbox(page)).toBeHidden()
     await expect(input(page)).toHaveValue("ap")
   })
+
+  test("an ancestor hears the Escape that closes the list already handled, and can't keep it open", async ({
+    page,
+  }) => {
+    await page.evaluate(() => {
+      const heard: boolean[] = []
+      Object.assign(window, { heard })
+      document.body.addEventListener("keydown", (event) => {
+        heard.push(event.defaultPrevented)
+        event.stopPropagation()
+      })
+    })
+    await input(page).fill("a")
+    await expect(listbox(page)).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(listbox(page)).toBeHidden()
+    await page.keyboard.press("Escape")
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { heard: boolean[] }).heard
+      )
+    ).toEqual([true, false])
+  })
 })
 
 test.describe("forms", () => {

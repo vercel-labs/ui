@@ -714,6 +714,7 @@ function comboboxApiBody(
     selected: () => held().values,
     show,
     hide,
+    escape: popup.triggerKeydown,
     choose,
     create: (event) => hooks.create?.(event),
     remove,
