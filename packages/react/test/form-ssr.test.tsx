@@ -29,6 +29,13 @@ describe("server rendering text fields and forms", () => {
     expect(html).toMatch(/<textarea[^>]*data-filled=""[^>]*>Hello<\/textarea>/)
   })
 
+  test("an autoResize textarea sizes to its text before it hydrates, beside the author's style", () => {
+    const html = renderToString(
+      <Textarea defaultValue="Hello" autoResize style={{ minHeight: 40 }} />
+    )
+    expect(html).toContain('style="min-height:40px;field-sizing:content"')
+  })
+
   test("an invalid field renders its error and marks its control", () => {
     const html = renderToString(
       <Field name="email" invalid>

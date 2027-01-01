@@ -199,14 +199,14 @@ interface InputPrimitive extends Named<typeof inputPrimitive> {}
 const input: InputPrimitive = inputPrimitive
 
 /**
- * Sizes a textarea to its text. Browsers with `field-sizing: content` do it
- * themselves. Elsewhere it measures on every change and when its width
- * changes. CSS `min-height` and `max-height` bound it either way. Returns a cleanup.
+ * Sizes a textarea to its text where the browser lacks `field-sizing: content`,
+ * which the root's inline style asks for. It measures on every change and when
+ * its width changes. CSS `min-height` and `max-height` bound it either way.
+ * Returns a cleanup.
  */
 function fitContent(el: HTMLTextAreaElement) {
   if (cssSupports("field-sizing", "content")) {
-    el.style.setProperty("field-sizing", "content")
-    return () => el.style.removeProperty("field-sizing")
+    return () => {}
   }
   let width = -1
   const fit = () => {
@@ -290,7 +290,10 @@ const textareaPrimitive = /* @__PURE__ */ definePrimitive({
     root: slot<TextareaProps, TextareaState>({
       props: { disabled: "boolean", readOnly: "boolean", required: "boolean" },
       state: (state, { props }) => textState(state, props),
-      attrs: (state, { props }) => textAttrs(state, props),
+      attrs: (state, { props }) => ({
+        ...textAttrs(state, props),
+        style: state.autoResize ? "field-sizing:content" : undefined,
+      }),
       on: { keydown: (event, { api }) => api.internal.submitKey(event) },
       bind: (el, { api, store }) => {
         const unbind = api.internal.bind(el as TextControl)

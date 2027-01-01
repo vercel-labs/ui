@@ -79,6 +79,14 @@ describe("server rendering text fields and forms", () => {
     expect(html).toMatch(/<textarea[^>]*\sdata-filled[^>]*>Hello<\/textarea>/)
   })
 
+  test("an autoResize textarea sizes to its text before it hydrates, beside the author's style", () => {
+    const html = renderToString(() => (
+      <Textarea autoResize style={{ "min-height": "40px" }} />
+    ))
+    expect(html).toMatch(/<textarea[^>]*style="[^"]*min-height:\s?40px/)
+    expect(html).toMatch(/<textarea[^>]*style="[^"]*field-sizing:\s?content/)
+  })
+
   test("an invalid field renders its error and marks its control", () => {
     const html = renderToString(() => (
       <Field name="email" invalid>
