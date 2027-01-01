@@ -146,6 +146,19 @@ test("pressing the trigger whose menu pointing opened keeps focus in the menu", 
   await expect(menuNamed(page, "View")).toBeFocused()
 })
 
+test("after a press, Left opens the previous menu while the pointer rests on the trigger", async ({
+  page,
+}) => {
+  await trigger(page, "View").click()
+  await expect(menuNamed(page, "View")).toBeVisible()
+  await page.keyboard.press("ArrowLeft")
+  await expectFocus(page, "Undo")
+  await closed(page, "View")
+  await page.keyboard.press("ArrowLeft")
+  await expectFocus(page, "New Tab")
+  await closed(page, "Edit")
+})
+
 test("crossing another trigger on the way to the open menu keeps the menu", async ({
   page,
 }) => {

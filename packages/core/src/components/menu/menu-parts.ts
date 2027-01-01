@@ -279,7 +279,7 @@ const menuSlots = (slot: SlotFactory<MenuState, MenuApi>) => ({
         if (isAsleep(context)) {
           return
         }
-        context.api.menubar()?.internal.hover(context.id, event)
+        context.api.menubar()?.internal.enter(context.id, event)
       },
       pointerleave(event, context) {
         if (isAsleep(context) || event.pointerType === "touch") {

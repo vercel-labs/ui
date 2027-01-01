@@ -169,6 +169,14 @@ function menubarApiBody(
   // Crossing other triggers on the way to the open menu doesn't switch to them.
   const aim = createSafeArea()
   let pointerOn: string | null = null
+  let pointerKey: string | null = null
+  let pointerX = 0
+  let pointerY = 0
+  const track = (key: string, event: PointerEvent) => {
+    pointerKey = key
+    pointerX = event.clientX
+    pointerY = event.clientY
+  }
 
   const openMember = () => {
     const open = store.get().open
@@ -372,7 +380,20 @@ function menubarApiBody(
           by: "pointer",
         })
       },
+      // A framework that moves a trigger out and back in while the pointer
+      // rests on it makes the browser fire pointerenter there, without movement.
+      enter(key: string, event: PointerEvent) {
+        if (
+          pointerKey !== key ||
+          pointerX !== event.clientX ||
+          pointerY !== event.clientY
+        ) {
+          track(key, event)
+          api.internal.hover(key, event)
+        }
+      },
       hoverMove(key: string, event: PointerEvent) {
+        track(key, event)
         if (aim.active()) {
           api.internal.hover(key, event)
         }
@@ -381,6 +402,7 @@ function menubarApiBody(
         if (pointerOn === key) {
           pointerOn = null
         }
+        pointerKey = null
         if (store.get().open !== key || !menu) {
           return
         }
