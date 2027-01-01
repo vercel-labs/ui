@@ -510,6 +510,36 @@ test.describe("popover on an iPhone", () => {
   })
 })
 
+test.describe("a controlled open with presentation auto", () => {
+  test("opens as a popover with all its content once the screen grows past a sheet's", async ({
+    browser,
+    baseURL,
+    framework,
+  }) => {
+    test.skip(
+      !framework.startsWith("react") || !hasFixture("date-picker", framework),
+      "The ?controlled date picker fixture is React only."
+    )
+    const { context, page } = await phone(browser, baseURL)
+    await page.goto(
+      `/?fixture=date-picker&framework=${framework}&presentation=auto&controlled`
+    )
+    await page.locator("body[data-mounted]").waitFor({ state: "attached" })
+    const trigger = page.getByRole("button", { name: /^Choose date/ })
+    const popup = page.getByRole("dialog")
+    await trigger.tap()
+    await expect(popup).toHaveAttribute("data-presentation", "sheet")
+    await waitForStill(popup)
+    await page.keyboard.press("Escape")
+    await expect(popup).toBeHidden()
+    await page.setViewportSize({ width: 900, height: 700 })
+    await trigger.tap()
+    await expect(popup).toHaveAttribute("data-presentation", "popover")
+    await expect(popup.locator("[hidden]")).toHaveCount(0)
+    await context.close()
+  })
+})
+
 // Open from the start, `"auto"` renders the default on the server and in the
 // first render, so hydration matches, and decides once the client has bound it.
 test.describe("open from the start with presentation auto", () => {

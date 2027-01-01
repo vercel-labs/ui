@@ -104,9 +104,10 @@ function createPresentation<Default extends string>(
       }
       let cleanup: (() => void) | undefined
       let cancelled = false
+      let hasHidden = false
       // Content in the page before it opens loses `hidden` to the render that
       // opens it, and would sit in the page's flow until the sheet code loads.
-      const hide = () => el.hidden || (el.hidden = true)
+      const hide = () => el.hidden || (el.hidden = hasHidden = true)
       const hidden = new MutationObserver(hide)
       const show = (present: () => (() => void) | undefined) => {
         hidden.disconnect()
@@ -128,7 +129,13 @@ function createPresentation<Default extends string>(
         cancelled = true
         hidden.disconnect()
         unregister()
-        cleanup?.()
+        if (cleanup) {
+          cleanup()
+        } else if (hasHidden) {
+          // React can reuse the element once it's no longer the content,
+          // like when a controlled open renders its last presentation first.
+          el.hidden = false
+        }
       }
     },
   }

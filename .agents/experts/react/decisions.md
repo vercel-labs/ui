@@ -42,6 +42,7 @@ Last reviewed: PRs 86 to 92 (2026-10-30, the audit fixes), 158 and 159 (2026-11-
 - `bindScrollPicker` rebinds on every render when a ref callback isn't stable, which ends a drag in progress. The docs bind in `useLayoutEffect` with `useEffectEvent`; a ref callback needs `useCallback`.
 - **`InputClear`, and Command items and group labels, are missing from server HTML** and appear only after mount (seen in PR 321's review, older than it).
 - **The `hold-repeat` example drops focus to `<body>` at a bound** (seen in the bindRepeat review, older than it): it sets native `disabled` on the focused button. `aria-disabled` with `bindRepeat`'s `disabled` would keep focus.
+- **A controlled `open` renders once with the last open's presentation** before `presentation.open()` runs. After a switch, `useSheetViewport` changes shape, so React reuses the viewport and content `div`s and mounts the content twice; from popover to sheet the viewport keeps popover attributes. Separate keys per shape, or picking the presentation before the open render, would end it (the #2700 review).
 
 - **Hidden popup's later siblings**: the hidden-tree bridge tracks the nodes a portal appends when it mounts, so an element a popup's `render` adds beside it later, or a text or SVG node, stays shown in a hidden `<Activity>`.
 - **Api reads in custom parts**: `handle.state` shows the preview, `handle.api` reads committed state.

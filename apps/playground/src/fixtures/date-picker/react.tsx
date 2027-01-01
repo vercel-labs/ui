@@ -17,12 +17,14 @@ import {
   datePickerAction,
   datePickerFixture,
   datePickerOptions,
+  isDatePickerControlled,
 } from "tests/fixtures/date-picker.ts"
 
 function Fixture() {
   const { lang, ...options } = datePickerOptions()
   const [action, setAction] = React.useState("")
   const [submitted, setSubmitted] = React.useState("")
+  const [open, setOpen] = React.useState(false)
   const f = datePickerFixture
   const range = options.mode === "range"
   const preset = range ? f.rangePreset : f.preset
@@ -43,12 +45,14 @@ function Fixture() {
           startName={range ? "start" : undefined}
           endName={range ? "end" : undefined}
           {...options}
+          {...(isDatePickerControlled() && { open })}
           onValueChange={(next, details) =>
             setAction(datePickerAction("value", next, details.reason))
           }
-          onOpenChange={(next, details) =>
+          onOpenChange={(next, details) => {
+            setOpen(next)
             setAction(datePickerAction("open", next, details.reason))
-          }
+          }}
         >
           <DatePickerInput
             id="date-start"

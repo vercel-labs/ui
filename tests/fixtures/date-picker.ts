@@ -1,3 +1,5 @@
+import { presentationOption } from "./presentation"
+
 // What every Date Picker fixture renders. Today is pinned, so specs read the
 // same grid on any day. Change these here and nowhere else.
 const datePickerFixture = {
@@ -48,8 +50,12 @@ function datePickerOptions() {
     maxDays: number("maxDays"),
     lang: string("lang"),
     ...(container && { container: document.getElementById(container) }),
+    ...presentationOption(),
   }
 }
+
+const isDatePickerControlled = () =>
+  new URLSearchParams(location.search).has("controlled")
 
 // The Date Picker inside a Field: the field's label names its input and its
 // description describes it, beside the format hint. Options through the URL:
@@ -73,4 +79,5 @@ export {
   datePickerFieldOptions,
   datePickerFixture,
   datePickerOptions,
+  isDatePickerControlled,
 }
