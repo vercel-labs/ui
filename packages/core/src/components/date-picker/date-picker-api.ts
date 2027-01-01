@@ -240,12 +240,16 @@ function datePickerApiBody(
     }
   })
 
-  // The element that takes part in the form: the custom element, or a hidden input.
+  // The element that takes part in the form: the custom element, a hidden
+  // input, or with no name to submit under, the text input that holds
+  // `required`.
   function formElement() {
     const root = element("root")
     return formInternals(root)
       ? root
-      : (element("hidden-input", "start") ?? element("hidden-input", "end"))
+      : (element("hidden-input", "start") ??
+          element("hidden-input", "end") ??
+          inputElement())
   }
 
   // The trigger, or without one, the input that holds the start.
@@ -286,6 +290,10 @@ function datePickerApiBody(
 
   function setText(index: number, text: string) {
     const state = store.get()
+    // A pick's own `input` event, from an input with no hidden input, changes no text.
+    if (text === textOf(state, index)) {
+      return
+    }
     const key = valueKey(state.value)
     const fresh = state.draftFor === key
     const drafts: State["drafts"] = fresh ? [...state.drafts] : [null, null]
