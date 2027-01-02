@@ -467,7 +467,12 @@ function listen(doc: Document, win: Window) {
       if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10) {
         return
       }
-      if (dismiss(event, press.target, { x: press.x, y: press.y })) {
+      // A finger that landed on a layer that has since closed, like a sheet
+      // sliding out, is judged by where it lifted.
+      const target = press.target.isConnected
+        ? press.target
+        : (event.composedPath()[0] as Node)
+      if (dismiss(event, target, { x: press.x, y: press.y })) {
         event.preventDefault()
         event.stopPropagation()
       }

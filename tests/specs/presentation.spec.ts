@@ -1065,6 +1065,94 @@ test.describe("a select sheet in a dialog rendered into a container", () => {
   })
 })
 
+test.describe("a menu sheet in a drawer", () => {
+  test.beforeEach(({ framework }) => {
+    test.skip(
+      !hasFixture("drawer-nested-sheet", framework),
+      `No drawer-nested-sheet fixture for ${framework}.`
+    )
+    test.skip(
+      test.info().project.use.browserName !== "chromium",
+      "Real touch input goes through Chromium's DevTools protocol."
+    )
+  })
+
+  // A finger lands at `y`, or on the drawer's title, while the menu's sheet
+  // slides out, and lifts once the menu is gone.
+  async function pressAsTheMenuCloses(
+    browser: Browser,
+    baseURL: string | undefined,
+    framework: string,
+    y?: number
+  ) {
+    const { context, page } = await phone(browser, baseURL)
+    await page.goto(`/?fixture=drawer-nested-sheet&framework=${framework}`)
+    await page.locator("body[data-mounted]").waitFor({ state: "attached" })
+    await page.getByRole("button", { name: "Open drawer" }).tap()
+    const drawer = page.getByRole("dialog", { name: "Actions" })
+    await waitForStill(drawer)
+    await page.getByRole("button", { name: "Options" }).tap()
+    const menu = page.getByRole("menu")
+    await waitForStill(menu)
+    const title = (await drawer.getByText("Actions").boundingBox())!
+    const point = {
+      x: title.x + title.width / 2,
+      y: y ?? title.y + title.height / 2,
+    }
+    const cdp = await context.newCDPSession(page)
+    await page.getByRole("menuitem", { name: "Rename" }).tap()
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [point],
+    })
+    await menu.waitFor({ state: "detached" })
+    await page.evaluate(() =>
+      addEventListener(
+        "click",
+        () => setTimeout(() => document.body.setAttribute("data-clicked", "")),
+        { capture: true, once: true }
+      )
+    )
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    })
+    await page.locator("body[data-clicked]").waitFor({ state: "attached" })
+    return { context, page, drawer }
+  }
+
+  test("a finger that lands on the drawer as the menu closes, and lifts once it's gone, keeps the drawer open", async ({
+    browser,
+    baseURL,
+    framework,
+  }) => {
+    const { context, page } = await pressAsTheMenuCloses(
+      browser,
+      baseURL,
+      framework
+    )
+    await expect(
+      page.getByRole("button", { name: "Open drawer" })
+    ).toHaveAttribute("data-open")
+    await context.close()
+  })
+
+  test("one that lands above the drawer as the menu closes still closes it", async ({
+    browser,
+    baseURL,
+    framework,
+  }) => {
+    const { context, drawer } = await pressAsTheMenuCloses(
+      browser,
+      baseURL,
+      framework,
+      20
+    )
+    await expect(drawer).toBeHidden()
+    await context.close()
+  })
+})
+
 test.describe("web.css", () => {
   const webCss = fileURLToPath(
     new URL("../../packages/core/src/web.css", import.meta.url)
