@@ -11,6 +11,7 @@ import {
   type ButtonElement,
 } from "../../foundation/platform/button"
 import { definePrimitive } from "../../foundation/kernel/primitive"
+import { on } from "../../foundation/kernel/events"
 import type {
   Named,
   PrimitiveContext,
@@ -198,7 +199,19 @@ const buttonPrimitive = /* @__PURE__ */ definePrimitive({
       press: ({ api }, event) => api.internal.press(event),
       bind(el, { store }) {
         store.set({ element: buttonElement(el) })
-        return watchFormDisabled(el, store)
+        // Refused in the capture phase too: a trigger rendered as the button
+        // may listen on it first, and it skips only a click already prevented.
+        const refuse = (event: MouseEvent) => {
+          const state = store.get()
+          if (isDisabled(state) || state.pending) {
+            event.preventDefault()
+          }
+        }
+        const cleanups = [
+          watchFormDisabled(el, store),
+          on(el, "click", refuse, { capture: true }),
+        ]
+        return () => cleanups.forEach((cleanup) => cleanup())
       },
     }),
   }),
