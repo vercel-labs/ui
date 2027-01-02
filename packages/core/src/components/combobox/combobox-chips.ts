@@ -52,13 +52,13 @@ function bindChipsOverflow(
     overflow,
     input,
     report,
-    subscribe,
+    onChipsChange,
   }: {
     chips: () => HTMLElement[]
     overflow: HTMLElement
     input: () => HTMLElement | undefined
     report: (visible: number | null) => void
-    subscribe: (listener: () => void) => () => void
+    onChipsChange: (listener: () => void) => () => void
   }
 ) {
   if (typeof ResizeObserver === "undefined") {
@@ -94,9 +94,11 @@ function bindChipsOverflow(
 
   function observe() {
     const current = new Set<Element>([container, overflow, ...chips()])
+    let added = false
     for (const el of current) {
       if (!observed.has(el)) {
         observer.observe(el, { box: "border-box" })
+        added = true
       }
     }
     for (const el of observed) {
@@ -108,6 +110,7 @@ function bindChipsOverflow(
     for (const el of current) {
       observed.add(el)
     }
+    return added
   }
 
   function decide() {
@@ -126,21 +129,34 @@ function bindChipsOverflow(
   }
 
   observe()
-  // Chips come and go with the value.
   let seen = chips()
-  const unsubscribe = subscribe(() => {
-    const next = chips()
-    if (
-      next.length === seen.length &&
-      next.every((el, index) => el === seen[index])
-    ) {
+  let pending = false
+  let active = true
+  // Some frameworks bind a chip before it's in the page, so the chips are read
+  // a microtask later. New ones are decided on once their sizes arrive.
+  const unsubscribe = onChipsChange(() => {
+    if (pending) {
       return
     }
-    seen = next
-    observe()
-    schedule()
+    pending = true
+    queueMicrotask(() => {
+      pending = false
+      const next = chips()
+      if (
+        !active ||
+        (next.length === seen.length &&
+          next.every((el, index) => el === seen[index]))
+      ) {
+        return
+      }
+      seen = next
+      if (!observe()) {
+        schedule()
+      }
+    })
   })
   return () => {
+    active = false
     unsubscribe()
     observer.disconnect()
     cancelAnimationFrame(frame)
