@@ -457,6 +457,31 @@ test.describe("clipboard", () => {
     expect(await text(page)).toBe("use [@b.ts](file:src/b.ts)")
   })
 
+  test("pasted Windows line breaks become one character each", async ({
+    page,
+    open,
+    browserName,
+  }) => {
+    test.skip(
+      browserName === "firefox",
+      "Firefox ignores the data a synthetic paste event carries."
+    )
+    await open("token-input")
+    await editor(page).focus()
+    await editor(page).evaluate((el) => {
+      const transfer = new DataTransfer()
+      transfer.setData("text/plain", "one\r\ntwo\rthree")
+      el.dispatchEvent(
+        new ClipboardEvent("paste", {
+          clipboardData: transfer,
+          bubbles: true,
+          cancelable: true,
+        })
+      )
+    })
+    expect(await text(page)).toBe("one\ntwo\nthree")
+  })
+
   test("with copy label, plain text gets what people read", async ({
     page,
     open,

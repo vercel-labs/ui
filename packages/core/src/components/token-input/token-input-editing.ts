@@ -370,7 +370,9 @@ function bindTokenEditing(
     }
     const tokens = /data-ui-tokens="([^"]*)"/.exec(data.getData("text/html"))
     return fromText(
-      tokens ? unescapeHtml(tokens[1]) : data.getData("text/plain"),
+      tokens
+        ? unescapeHtml(tokens[1])
+        : data.getData("text/plain").replace(/\r\n?/g, "\n"),
       internal.codec()
     )
   }
