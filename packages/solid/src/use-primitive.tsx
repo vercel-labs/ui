@@ -746,6 +746,7 @@ function slotParts(
     if (settled(el)) {
       return attach(el)
     }
+    const owner = getOwner()
     whenSettled(() => {
       if (element !== el || attached === el) {
         return
@@ -756,9 +757,22 @@ function slotParts(
       // Still outside the document, like in a container inserted later, or
       // still hydrating: wait a task.
       queueMicrotask(() => {
-        if (element === el && attached !== el) {
-          attach(el)
+        if (element !== el || attached === el) {
+          return
         }
+        if (el.isConnected) {
+          return attach(el)
+        }
+        // A pending <Loading> keeps it out of the page, detached or in its
+        // template's inert document, where core can't bind it. Its owner
+        // settles on the reveal.
+        runWithOwner(owner, () =>
+          onSettled(() => {
+            if (element === el && attached !== el) {
+              attach(el)
+            }
+          })
+        )
       })
     })
   }
