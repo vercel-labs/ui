@@ -46,9 +46,6 @@ const ContainerScope = defineComponent({
   },
 })
 
-// Vnodes Vue reuses, like those under `v-memo`, keep the directive they got.
-const noting = new WeakSet<VNode>()
-
 // A directive, since Vue hands a component's directives to the element it
 // renders, which its vnode hooks never see.
 const noteElement: ObjectDirective<Node, () => Node | null> = {
@@ -90,10 +87,10 @@ const PopupTeleport = defineComponent({
     return () => {
       const content = slots.default()
       for (const vnode of content) {
-        if (!noting.has(vnode)) {
-          noting.add(vnode)
-          // An element it moves is noted before its part's ref binds it, so a
-          // popup without a trigger finds the popup around it as it opens.
+        // Noted before its part's ref binds it, so a popup without a trigger
+        // finds the popup around it as it opens. A copy Vue makes of a mounted
+        // vnode, or one it reuses under `v-memo`, shares its directives.
+        if (!vnode.dirs?.some(({ dir }) => dir === noteElement)) {
           withDirectives(vnode, [[noteElement, place]])
         }
       }
