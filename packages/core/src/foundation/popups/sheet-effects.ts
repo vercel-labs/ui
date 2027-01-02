@@ -86,6 +86,20 @@ function prepareVariables() {
 const supportsLinear = () =>
   cssSupports("animation-timing-function", "linear(0, 1)")
 
+// Older Firefox can't animate a `::backdrop`, and asking it to throws.
+let backdropAnimates: boolean | undefined
+function animatesBackdrop(doc: Document) {
+  if (backdropAnimates === undefined) {
+    try {
+      doc.createElement("div").animate(null, backdropDim).cancel()
+      backdropAnimates = true
+    } catch {
+      backdropAnimates = false
+    }
+  }
+  return backdropAnimates
+}
+
 const round = (value: number) => Math.round(value * 10_000) / 10_000
 
 function createSheetEffects(targets: {
@@ -101,6 +115,10 @@ function createSheetEffects(targets: {
   themeColor?: (dim: number) => void
 }) {
   registerVariables(targets.sheet.ownerDocument)
+  const dimmed =
+    targets.dimmed && animatesBackdrop(targets.sheet.ownerDocument)
+      ? targets.dimmed
+      : undefined
   let snapExtents: readonly number[] = [1]
   let undimmedIndex = -1
   let running: Animation[] = []
@@ -160,10 +178,10 @@ function createSheetEffects(targets: {
   }
 
   function holdDim() {
-    if (!targets.dimmed || dimHold) {
+    if (!dimmed || dimHold) {
       return dimHold
     }
-    dimHold = targets.dimmed.animate(
+    dimHold = dimmed.animate(
       { opacity: [0, 1] },
       { ...backdropDim, duration: 1000, fill: "both" }
     )
@@ -245,8 +263,8 @@ function createSheetEffects(targets: {
     if (backdrop) {
       animate(backdrop, { opacity: [0, 1] }, samples.dim)
     }
-    if (targets.dimmed) {
-      animate(targets.dimmed, { opacity: [0, 1] }, samples.dim, backdropDim)
+    if (dimmed) {
+      animate(dimmed, { opacity: [0, 1] }, samples.dim, backdropDim)
     }
     animateVariables(targets.sheet, samples, animate)
     targets
