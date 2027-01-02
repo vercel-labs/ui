@@ -684,6 +684,8 @@ function comboboxApiBody(
     ) {
       // Canceled: the input shows the text it had.
       input.value = store.get().query
+      store.set({ dirty: state.dirty })
+      return
     }
     const selected = held().values[0]
     const searches = inPopup(input)
