@@ -1,5 +1,15 @@
 # @ui-sdk/vue
 
+## 0.1.0-beta.27
+
+### Patch Changes
+
+- dde2401: In `@ui-sdk/react`, `@ui-sdk/vue` and `@ui-sdk/svelte`, a name or hint in a slot's `direct`, like `aria-label`, keeps following state after a new prop or a controlled option renders it, instead of staying on the value that render showed.
+- b9e0f50: A Field no longer takes a control inside a Menu opened within it, as for a Popover, Dialog, Drawer or Hover Card. A Field Label or Field Error inside the content of one of these popups, or of a Combobox or Date Picker, still belongs to its Field: an error there had stopped showing. In Angular, a Field on the same element as a popup's content keeps its own control.
+- 70b0230: `items` and `emptyItems` on Combobox, Select, Autocomplete, Command and Listbox take a readonly array, like a list declared `as const`, and a group's `items` can be readonly too.
+- 69ac149: An `id` on `PasswordInputControl` is the one the toggle's `aria-controls` names in server HTML too, not only once the page hydrates.
+- Updated @ui-sdk/core to 0.1.0-beta.27
+
 ## 0.1.0-beta.26
 
 ### Minor Changes

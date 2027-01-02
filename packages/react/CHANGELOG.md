@@ -1,5 +1,17 @@
 # @ui-sdk/react
 
+## 0.1.0-beta.27
+
+### Patch Changes
+
+- dde2401: In `@ui-sdk/react`, `@ui-sdk/vue` and `@ui-sdk/svelte`, a name or hint in a slot's `direct`, like `aria-label`, keeps following state after a new prop or a controlled option renders it, instead of staying on the value that render showed.
+- b9e0f50: A Field no longer takes a control inside a Menu opened within it, as for a Popover, Dialog, Drawer or Hover Card. A Field Label or Field Error inside the content of one of these popups, or of a Combobox or Date Picker, still belongs to its Field: an error there had stopped showing. In Angular, a Field on the same element as a popup's content keeps its own control.
+- 38f46bf: A checked Menu checkbox or radio item's indicator now hydrates checked when a hydration yields between the item and its indicator.
+- c4e05e7: A Select, Combobox, Autocomplete, Command or Menu with `items`, or a Trigger Menu, with its content inside a component of your own no longer does extra work each time it renders.
+- 69ac149: An `id` on `PasswordInputControl` is the one the toggle's `aria-controls` names in server HTML too, not only once the page hydrates.
+- ca388f5: A component made with `usePrimitive` no longer keeps the options of its first render in memory once it renders with others.
+- Updated @ui-sdk/core to 0.1.0-beta.27
+
 ## 0.1.0-beta.26
 
 ### Minor Changes

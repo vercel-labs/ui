@@ -1,5 +1,15 @@
 # @ui-sdk/solid
 
+## 0.1.0-beta.27
+
+### Patch Changes
+
+- b9e0f50: A Field no longer takes a control inside a Menu opened within it, as for a Popover, Dialog, Drawer or Hover Card. A Field Label or Field Error inside the content of one of these popups, or of a Combobox or Date Picker, still belongs to its Field: an error there had stopped showing. In Angular, a Field on the same element as a popup's content keeps its own control.
+- 65d5c6a: A row that a list shows in another place no longer keeps what its old place rendered in memory when one of its parts shows and hides.
+- ed0c0af: A controlled Number Input in Solid keeps the caret where it was when a step changes the value before anything was typed.
+- 29feb8b: Closing a Combobox or Autocomplete that presents as a sheet no longer throws in development on Solid 2.0.5 and later, and its input is back in the page.
+- Updated @ui-sdk/core to 0.1.0-beta.27
+
 ## 0.1.0-beta.26
 
 ### Minor Changes
