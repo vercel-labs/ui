@@ -2031,6 +2031,10 @@ function createPopupLayer<
       let stopWaiting: (() => void) | undefined
       const unregister = registerPopupElement(el)
       const start = () => {
+        // A framework that renders a controlled `open` before handing it over,
+        // like Solid, can bind content first. Taking it here lets the open
+        // land as if nothing had bound.
+        store.set({})
         bound = { el, config }
         if (store.get().mounted) {
           // Vue mounts a moved part's new element before the old one lets go.
