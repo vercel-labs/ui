@@ -15,7 +15,6 @@ import { contentAnchor } from "../../foundation/popups/popup-features"
 import { menuPreset } from "../../foundation/popups/popup-presets"
 import {
   deriveOpen,
-  focusableSelector,
   modalTriple,
   openerOf,
   type PopupOpener,
@@ -496,16 +495,12 @@ function menuApiBody(
             root().focusTrigger()
             return root().hide({ reason, event, focus: false })
           }
-          // An outside press on something focusable leaves focus there, even
-          // when the menu kept the press from reaching it. Only the root returns
-          // focus, since the press closes its submenus too.
+          // Only the root returns focus, since the press closes its submenus too.
           if (reason === "outside-press") {
-            const target = event?.composedPath()[0] as Element | undefined
             control.hide({
               reason,
               event,
-              focus:
-                parent || target?.closest?.(focusableSelector) ? false : focus,
+              focus: parent ? false : focus,
               returnValue,
             })
             return

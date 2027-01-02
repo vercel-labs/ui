@@ -94,6 +94,27 @@ test.describe("enhancements", { tag: "@enhancement" }, () => {
     }
   })
 
+  test("with modal false, an outside press on a field leaves focus there", async ({
+    page,
+    open,
+  }) => {
+    await open("menu", { modal: "false" })
+    await page
+      .getByRole("button", { name: "After" })
+      .evaluate((el) =>
+        el.insertAdjacentHTML("afterend", '<input aria-label="Field">')
+      )
+    const trigger = page.getByRole("button", { name: "File" })
+    await trigger.focus()
+    await page.keyboard.press("Enter")
+    await expect(page.getByRole("menuitem", { name: "New file" })).toBeFocused()
+    const field = page.getByRole("textbox", { name: "Field" })
+    const box = (await field.boundingBox())!
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    await expect(menuNamed(page, "File")).toBeHidden()
+    await expect(field).toBeFocused()
+  })
+
   test("with modal true, the page scroll is locked and restored exactly", async ({
     page,
     open,

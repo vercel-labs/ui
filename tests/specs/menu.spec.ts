@@ -385,6 +385,21 @@ test.describe("dismissal", () => {
     await expect(trigger).toBeFocused()
   })
 
+  test("a press on a button outside returns focus to the trigger", async ({
+    page,
+  }) => {
+    const trigger = page.getByRole("button", { name: "File" })
+    await trigger.focus()
+    await page.keyboard.press("Enter")
+    await expect(page.getByRole("menuitem", { name: "New file" })).toBeFocused()
+    const box = (await page
+      .getByRole("button", { name: "After" })
+      .boundingBox())!
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    await expect(menuNamed(page, "File")).toBeHidden()
+    await expect(trigger).toBeFocused()
+  })
+
   test(
     "Escape while an input method is composing text leaves the menu open",
     { tag: "@enhancement" },

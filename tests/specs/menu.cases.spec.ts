@@ -470,15 +470,13 @@ test.describe("controlled menus", () => {
     await expect(page.getByRole("button", { name: "After" })).toBeFocused()
   })
 
-  test("an outside press on a controlled menu doesn't take focus back", async ({
+  test("an outside press on a controlled menu returns focus to the trigger", async ({
     page,
   }) => {
     await page.getByRole("button", { name: "Controlled" }).click()
     await expect(menuNamed(page, "Controlled")).toBeVisible()
     await page.getByRole("button", { name: "Before" }).click()
     await expect(menuNamed(page, "Controlled")).toBeHidden()
-    await expect(
-      page.getByRole("button", { name: "Controlled" })
-    ).not.toBeFocused()
+    await expect(page.getByRole("button", { name: "Controlled" })).toBeFocused()
   })
 })
