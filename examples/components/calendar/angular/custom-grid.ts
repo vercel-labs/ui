@@ -56,7 +56,7 @@ import {
           </tr>
         </thead>
         <tbody>
-          @for (week of calendarGrid.state().weeks; track week[0]!.date) {
+          @for (week of calendarGrid.state().weeks; track $index) {
             <tr>
               <th scope="row" data-slot="hint">{{ isoWeek(week[0]!.date) }}</th>
               @for (cell of week; track cell.date) {

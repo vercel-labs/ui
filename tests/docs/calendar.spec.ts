@@ -284,6 +284,10 @@ const checks: Record<string, Check> = {
   },
   "custom-grid": async (preview) => {
     await expect(preview.getByRole("grid")).toBeVisible()
+    const next = day(preview, "Sunday, November 1, 2026")
+    await next.click()
+    await expect(preview.getByRole("heading")).toHaveText("November 2026")
+    await expect(next).toBeFocused()
   },
 }
 
