@@ -586,7 +586,7 @@ function position(
     const arrowSize = arrow
       ? { width: arrow.offsetWidth, height: arrow.offsetHeight }
       : undefined
-    const surroundings = `${a.x},${a.y},${a.width},${a.height},${viewport.x},${viewport.y},${viewport.width},${viewport.height},${resolved.side},${resolved.align},${resolved.sideOffset},${resolved.alignOffset},${resolved.collisionPadding}`
+    const surroundings = `${a.x},${a.y},${a.width},${a.height},${viewport.x},${viewport.y},${viewport.width},${viewport.height},${resolved.side},${resolved.align},${resolved.sideOffset},${resolved.alignOffset},${resolved.collisionPadding},${style.direction}`
     // A popup capped by its room keeps its size while its content grows.
     const content = `${el.scrollWidth},${el.scrollHeight}`
     const key = `${surroundings},${offsets.width},${offsets.height},${content},${arrowSize?.width ?? ""},${arrowSize?.height ?? ""},${arrowPadding}`
