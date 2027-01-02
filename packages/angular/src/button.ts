@@ -1,4 +1,10 @@
-import { Directive, input, type InputSignal } from "@angular/core"
+import {
+  Directive,
+  ElementRef,
+  inject,
+  input,
+  type InputSignal,
+} from "@angular/core"
 import { button, type ButtonOptions } from "@ui-sdk/core/button"
 import { optionalBoolean } from "./inputs.ts"
 import { ActionEmitter, type Action } from "./outputs.ts"
@@ -47,6 +53,23 @@ class Button {
   }))
   /** The button's state, as a signal. */
   readonly state = usePart(this.handle, "root").state
+
+  constructor() {
+    const el = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement
+    // A router link's click listener, like RouterLink's, runs before the part
+    // binds and never reads `defaultPrevented`, so a refused press stops it.
+    el.addEventListener(
+      "click",
+      (event) => {
+        const { disabled, pending } = this.state()
+        if (disabled || pending) {
+          event.preventDefault()
+          event.stopImmediatePropagation()
+        }
+      },
+      { capture: true }
+    )
+  }
 }
 
 export type {

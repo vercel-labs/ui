@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { Component } from "@angular/core"
+import { Component, Directive, input } from "@angular/core"
 import { describe, expect, test } from "vitest"
 import { Button, type ButtonAction } from "../src/button"
 import { mount } from "./mount"
@@ -29,6 +29,41 @@ class Page {
     }
   }
 }
+
+const navigations: string[] = []
+
+// Like Angular's RouterLink: it listens from creation, before the button
+// binds, and never reads `defaultPrevented`.
+@Directive({
+  selector: "[testRouterLink]",
+  host: { "(click)": "navigate()" },
+})
+class TestRouterLink {
+  readonly testRouterLink = input.required<string>()
+
+  navigate() {
+    navigations.push(this.testRouterLink())
+    return false
+  }
+}
+
+@Component({
+  selector: "test-router-links",
+  imports: [Button, TestRouterLink],
+  template: `
+    <a uiButton testRouterLink="/on" href="/on">On</a>
+    <a uiButton testRouterLink="/off" href="/off" disabled>Off</a>
+    <a
+      uiButton
+      testRouterLink="/held"
+      href="/held"
+      disabled
+      focusableWhenDisabled
+      >Held</a
+    >
+  `,
+})
+class RouterLinks {}
 
 const el = (host: HTMLElement, id: string) =>
   host.querySelector<HTMLElement>(`#${id}`)!
@@ -68,5 +103,13 @@ describe("button", () => {
     await settle()
     expect(el(host, "save").hasAttribute("aria-busy")).toBe(false)
     expect(el(host, "save").textContent?.trim()).toBe("Save")
+  })
+
+  test("a disabled link keeps a router link on it from navigating", async () => {
+    const { host } = await mount(RouterLinks)
+    for (const link of host.querySelectorAll("a")) {
+      link.click()
+    }
+    expect(navigations).toEqual(["/on"])
   })
 })
