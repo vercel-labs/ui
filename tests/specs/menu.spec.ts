@@ -65,6 +65,28 @@ test.describe("trigger", () => {
     await expect.poll(() => focusIsWithin(page, "menu")).toBe(true)
   })
 
+  test("a click whose press the page prevented opens with no item highlighted", async ({
+    page,
+  }) => {
+    const trigger = page.getByRole("button", { name: "File" })
+    await trigger.evaluate((el) =>
+      el.ownerDocument.addEventListener(
+        "pointerdown",
+        (event) => {
+          if (el.contains(event.target as Node)) {
+            event.preventDefault()
+          }
+        },
+        true
+      )
+    )
+    await trigger.click()
+    const menu = menuNamed(page, "File")
+    await expect(menu).toBeVisible()
+    await expect.poll(() => focusIsWithin(page, "menu")).toBe(true)
+    await expect(menu.locator("[data-highlighted]")).toHaveCount(0)
+  })
+
   test("focus stays in the menu when its focused element leaves the page", async ({
     page,
   }) => {
