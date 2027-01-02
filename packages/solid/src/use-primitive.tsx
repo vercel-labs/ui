@@ -760,11 +760,12 @@ function slotParts(
         if (element !== el || attached === el) {
           return
         }
-        if (el.ownerDocument.defaultView) {
+        if (el.isConnected) {
           return attach(el)
         }
-        // A pending <Loading> keeps it in its template's inert document, where
-        // core's listeners never hear the page. Its owner settles on the reveal.
+        // A pending <Loading> keeps it out of the page, detached or in its
+        // template's inert document, where core can't bind it. Its owner
+        // settles on the reveal.
         runWithOwner(owner, () =>
           onSettled(() => {
             if (element === el && attached !== el) {
