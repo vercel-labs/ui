@@ -1139,4 +1139,20 @@ test.describe("web.css", () => {
       ).not.toContain("96px")
     }
   })
+
+  test("a dialog sheet fits the room above the on-screen keyboard", async ({
+    page,
+    framework,
+  }) => {
+    test.skip(framework !== "web", "Plain markup, the same in every framework.")
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.setContent(`
+      <div data-slot="dialog-content" data-presentation="sheet" id="sheet" style="--available-height: 504px">
+        <div style="flex: none; height: 600px">Details</div>
+      </div>
+    `)
+    await page.addStyleTag({ path: webCss })
+    const box = await page.locator("#sheet").boundingBox()
+    expect(box!.height).toBe(504 - 32)
+  })
 })
