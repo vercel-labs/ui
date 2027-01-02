@@ -4,21 +4,9 @@ import { element } from "./list"
 
 const owner = "ui-pagination"
 
-// <ui-pagination> is a navigation landmark around page links. Name it with
-// `aria-label`. Links and steps wrap your own <button>, or an <a> with the
-// `getHref` property. A list with a <template> renders the range from it,
-// with a page number in each empty link, and a `<template data-ellipsis>` for
-// the gaps. Markup:
-//
-// <ui-pagination page-count="10" aria-label="Pagination">
-//   <ui-pagination-list>
-//     <ui-pagination-item><ui-pagination-previous><button>Previous</button></ui-pagination-previous></ui-pagination-item>
-//     <template><ui-pagination-item><ui-pagination-link><button></button></ui-pagination-link></ui-pagination-item></template>
-//     <ui-pagination-item><ui-pagination-next><button>Next</button></ui-pagination-next></ui-pagination-item>
-//   </ui-pagination-list>
-// </ui-pagination>
-//
-// Links written out by hand, like a server's, take a `page` attribute.
+// <ui-pagination> is a navigation landmark around page links. A list with a
+// <template> renders the range from it, and links written out by hand, like a
+// server's, take a `page` attribute.
 function definePaginationElements() {
   createParts(pagination, {
     root: {

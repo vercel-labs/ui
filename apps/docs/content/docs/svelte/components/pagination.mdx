@@ -62,7 +62,7 @@ Import the parts and put them together:
   <PaginationList>
     {#snippet children({ items })}
       <PaginationItem>
-        <PaginationPrevious>Previous</PaginationPrevious>
+        <PaginationPrevious aria-label="Previous page" />
       </PaginationItem>
       {#each items as item (item)}
         <PaginationItem>
@@ -74,7 +74,7 @@ Import the parts and put them together:
         </PaginationItem>
       {/each}
       <PaginationItem>
-        <PaginationNext>Next</PaginationNext>
+        <PaginationNext aria-label="Next page" />
       </PaginationItem>
     {/snippet}
   </PaginationList>

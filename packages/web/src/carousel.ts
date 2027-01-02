@@ -4,29 +4,9 @@ import { createParts, wrappedButton } from "./define-element"
 // Wrappers have no role, so the tablist still sees its tabs as direct children.
 const wrapper = { display: "contents" as const, target: wrappedButton }
 
-// <ui-carousel> and its parts. Previous, Next, the indicators and the play
-// toggle wrap your own <button>, so native button behavior stays. Name the
-// carousel, the buttons and the indicators. Markup:
-//
-// <ui-carousel aria-label="Featured products">
-//   <ui-carousel-viewport>
-//     <ui-carousel-content>
-//       <ui-carousel-item>…</ui-carousel-item>
-//       <ui-carousel-item>…</ui-carousel-item>
-//     </ui-carousel-content>
-//   </ui-carousel-viewport>
-//   <ui-carousel-previous><button>Previous slide</button></ui-carousel-previous>
-//   <ui-carousel-next><button>Next slide</button></ui-carousel-next>
-//   <ui-carousel-indicator-group aria-label="Choose a slide">
-//     <ui-carousel-indicator><button aria-label="Slide 1"></button></ui-carousel-indicator>
-//     <ui-carousel-indicator><button aria-label="Slide 2"></button></ui-carousel-indicator>
-//   </ui-carousel-indicator-group>
-// </ui-carousel>
-//
-// Write one indicator per slide: those past the page count hide themselves.
-// Previous, Next, the indicator group and the play toggle work anywhere on the
-// page with `for="<carousel id>"`. The play toggle's button has `data-playing`
-// while rotating, so its label can switch with CSS.
+// Previous, Next, the indicators and the play toggle wrap your own <button>,
+// so native button behavior stays. Indicators past the page count hide
+// themselves, and the controls work anywhere with `for="<carousel id>"`.
 function defineCarouselElements() {
   createParts(carousel, {
     root: {

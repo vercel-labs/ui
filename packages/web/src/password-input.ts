@@ -8,12 +8,7 @@ const owner = "ui-password-input"
 
 // <ui-password-input> holds your own <input> and a toggle that wraps your own
 // <button>. The input's type follows whether the password is shown, and it
-// keeps its id and `autocomplete`. Markup:
-//
-// <ui-password-input name="password" required>
-//   <input aria-label="Password" autocomplete="new-password" />
-//   <ui-password-input-toggle><button aria-label="Show password">…</button></ui-password-input-toggle>
-// </ui-password-input>
+// keeps its id and `autocomplete`.
 function definePasswordInputElements() {
   createParts(passwordInput, {
     root: {

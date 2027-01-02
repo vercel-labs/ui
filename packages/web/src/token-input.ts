@@ -18,17 +18,7 @@ type TokenInputElement = HTMLElement & {
 }
 
 // <ui-token-input> takes part in forms like a native control, submitting the
-// codec text under its `name`. Markup:
-//
-// <ui-token-input name="prompt">
-//   <ui-token-input-editor placeholder="Ask anything" aria-label="Prompt"></ui-token-input-editor>
-//   <template>
-//     <ui-token-input-token><span data-token-label></span><ui-token-input-token-remove>×</ui-token-input-token-remove></ui-token-input-token>
-//   </template>
-//   <ui-trigger-menu>…</ui-trigger-menu>
-// </ui-token-input>
-//
-// A trigger menu inside it suggests into it. The template, or a `renderToken`
+// codec text under its `name`. A <template> inside it, or a `renderToken`
 // property, renders each token; an element with data-token-label gets its label.
 
 // Inside a token's host, the token's id comes from the host.

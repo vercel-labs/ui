@@ -20,15 +20,8 @@ function stepButtonProps(el: HTMLElement) {
 }
 
 // <ui-number-input> is form-associated: it submits the number as is, like
-// "1234.5", under its name. The input and buttons are your own elements:
-//
-// <ui-number-input name="quantity" default-value="1" min="1">
-//   <ui-number-input-decrement><button aria-label="Decrease">−</button></ui-number-input-decrement>
-//   <ui-number-input-control><input aria-label="Quantity" /></ui-number-input-control>
-//   <ui-number-input-increment><button aria-label="Increase">+</button></ui-number-input-increment>
-// </ui-number-input>
-//
-// Set `format` as a property, like `{ style: "currency", currency: "USD" }`.
+// "1234.5", under its name. Set `format` as a property, like
+// `{ style: "currency", currency: "USD" }`.
 function defineNumberInputElements() {
   createParts(numberInput, {
     root: {

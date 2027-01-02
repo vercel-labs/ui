@@ -62,9 +62,9 @@ import {
   template: `
     <div uiNumberInput [defaultValue]="1" [min]="0">
       <div uiNumberInputGroup>
-        <button uiNumberInputDecrement aria-label="Decrease">−</button>
+        <button uiNumberInputDecrement aria-label="Decrease"></button>
         <input uiNumberInputControl aria-label="Quantity" />
-        <button uiNumberInputIncrement aria-label="Increase">+</button>
+        <button uiNumberInputIncrement aria-label="Increase"></button>
       </div>
     </div>
   `,
@@ -150,9 +150,9 @@ Set `disabled` on the root or its enclosing fieldset to prevent focus, changes, 
   <label uiFieldLabel>Quantity</label>
   <div uiNumberInput [defaultValue]="3" disabled>
     <div uiNumberInputGroup>
-      <button uiNumberInputDecrement aria-label="Decrease">−</button>
+      <button uiNumberInputDecrement aria-label="Decrease"></button>
       <input uiNumberInputControl />
-      <button uiNumberInputIncrement aria-label="Increase">+</button>
+      <button uiNumberInputIncrement aria-label="Increase"></button>
     </div>
   </div>
   <p uiFieldDescription>Sold out. You can't change the quantity.</p>
@@ -170,9 +170,9 @@ Set `readOnly` to keep the value focusable and included in form data while preve
   <label uiFieldLabel>Seats included</label>
   <div uiNumberInput [defaultValue]="5" readOnly>
     <div uiNumberInputGroup>
-      <button uiNumberInputDecrement aria-label="Decrease">−</button>
+      <button uiNumberInputDecrement aria-label="Decrease"></button>
       <input uiNumberInputControl />
-      <button uiNumberInputIncrement aria-label="Increase">+</button>
+      <button uiNumberInputIncrement aria-label="Increase"></button>
     </div>
   </div>
   <p uiFieldDescription>Set by your plan.</p>
@@ -189,9 +189,9 @@ Use `required` to block an empty value. Field associates its error with the inpu
     <label uiFieldLabel>Age</label>
     <div uiNumberInput name="age" required [min]="18" [max]="120">
       <div uiNumberInputGroup>
-        <button uiNumberInputDecrement aria-label="Decrease">−</button>
+        <button uiNumberInputDecrement aria-label="Decrease"></button>
         <input uiNumberInputControl />
-        <button uiNumberInputIncrement aria-label="Increase">+</button>
+        <button uiNumberInputIncrement aria-label="Increase"></button>
       </div>
     </div>
     <div *uiFieldError="'valueMissing'">Enter your age.</div>
