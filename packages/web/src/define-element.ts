@@ -821,18 +821,24 @@ function sameAttrs(
 
 function readAuthored(
   el: HTMLElement,
-  attrs: Record<string, string | undefined>
+  attrs: Record<string, string | undefined>,
+  record?: InstancePart
 ) {
   let authored: [string, string | null][] | undefined
-  yieldToAuthor(attrs, (name) => {
-    // The write reads `type` and `tabindex` back itself, and keeps an author's
-    // `submit` or tabindex. A tabindex it kept is read here too, so the part's
-    // own comes back once the author removes theirs.
-    if (name !== "type" && (name !== "tabindex" || keptForAuthor(el, name))) {
-      ;(authored ??= []).push([name, el.getAttribute(name)])
-    }
-    return false
-  })
+  yieldToAuthor(
+    attrs,
+    (name) => {
+      // The write reads `type` and `tabindex` back itself, and keeps an author's
+      // `submit` or tabindex. A tabindex it kept is read here too, so the part's
+      // own comes back once the author removes theirs.
+      if (name !== "type" && (name !== "tabindex" || keptForAuthor(el, name))) {
+        ;(authored ??= []).push([name, el.getAttribute(name)])
+      }
+      return false
+    },
+    undefined,
+    record
+  )
   return authored
 }
 
@@ -2075,8 +2081,8 @@ function defineRootElement<P extends Primitive>(
         this.#applying.add(part)
         try {
           adoptAuthored(part.el)
-          applyRenderAttrs(part.el, attrs, this.#channel)
-          part.authored = readAuthored(part.el, attrs)
+          applyRenderAttrs(part.el, attrs, this.#channel, part.record)
+          part.authored = readAuthored(part.el, attrs, part.record)
         } finally {
           this.#rendering = rendering
           this.#applying.delete(part)

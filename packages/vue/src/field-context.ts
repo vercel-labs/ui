@@ -21,6 +21,16 @@ const FieldKey: InjectionKey<FieldContext | null> = Symbol("field")
  * @stable
  */
 function useFieldControl(own?: Record<string, unknown>) {
+  return joinField(own, false)
+}
+
+// `useFieldControl` for a control that renders its own label, like a select's
+// trigger, with the author's attributes as `own`.
+function useLabelledFieldControl(own: Record<string, unknown>) {
+  return joinField(own, true)
+}
+
+function joinField(own: Record<string, unknown> | undefined, labels: boolean) {
   const field = inject(FieldKey, null)
   if (!field) {
     return null
@@ -34,6 +44,9 @@ function useFieldControl(own?: Record<string, unknown>) {
     props: (props: Record<string, any>) => {
       const id = (own ?? props).id as string | undefined
       const label = props["aria-labelledby"]
+      // A control that renders its own label passes the author's props, so a
+      // reference they didn't give is one it made, like `country-label`.
+      const made = labels ? own?.["aria-labelledby"] == null : madeLabel(label)
       const merged = field.slot(
         "control",
         {
@@ -44,7 +57,7 @@ function useFieldControl(own?: Record<string, unknown>) {
         {
           ...props,
           id: undefined,
-          "aria-labelledby": madeLabel(label) ? undefined : label,
+          "aria-labelledby": made ? undefined : label,
         }
       )
       // The field's label names the control over the control's own, like a
@@ -84,5 +97,6 @@ export {
   FieldKey,
   useFieldControl,
   useFieldControlId,
+  useLabelledFieldControl,
   withLabel,
 }

@@ -158,14 +158,16 @@ type PrimitiveHandle<P extends Primitive> = {
 /**
  * Creates the instance for a root directive's life. Call it in a field
  * initializer. `options` is read in an effect, so the inputs it reads stay
- * in sync.
+ * in sync. A static `id` on the root's element starts its parts' ids.
  * @experimental
  */
 function usePrimitive<P extends Primitive>(
   primitive: P,
   options: () => OptionsOf<P>
 ) {
-  const id = inject(Ids).next()
+  const generated = inject(Ids).next()
+  const id =
+    inject(new HostAttributeToken("id"), { optional: true }) || generated
   const renders = inject(Renders)
   let instance: ReturnType<P> | undefined
   const features = new Set<Feature>()
@@ -699,6 +701,11 @@ function bindPart<P extends Primitive, S extends SlotName<P>>(
         : partAttrs(current),
       sanitizer
     )
+    // A field's label reference comes from its control part, which made it.
+    const labeller =
+      other && partAttrs(other)["aria-labelledby"] !== undefined
+        ? other
+        : current
     const yields = outranked(host, rank)
     const shared = (slotRanks.get(host)?.length ?? 0) > 1
     if (!yields && shared) {
@@ -719,7 +726,7 @@ function bindPart<P extends Primitive, S extends SlotName<P>>(
         authorsTabindex = false
         markAuthored(el, "tabindex")
       }
-      applyRenderAttrs(el, attrs, channel)
+      applyRenderAttrs(el, attrs, channel, labeller)
       // A bare `disabled` in the template stays on the element, where it
       // would take a part that's disabled but focusable out of the tab order.
       // A part that's only blocked, like a Close, leaves the app's alone.
@@ -732,7 +739,7 @@ function bindPart<P extends Primitive, S extends SlotName<P>>(
       }
     } else {
       if (shown) {
-        applyRenderAttrs(el, attrs, channel)
+        applyRenderAttrs(el, attrs, channel, labeller)
       }
       el.setAttribute("hidden", "")
       if (attrs["data-slot"]) {

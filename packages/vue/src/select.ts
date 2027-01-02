@@ -53,7 +53,7 @@ import {
   usePlaceContent,
   usePlacedContent,
 } from "./children"
-import { useFieldControl } from "./field-context"
+import { useFieldControl, useLabelledFieldControl } from "./field-context"
 import { defineItemIcon, defineValueIcon } from "./item-icon"
 import { ListItems, type ListParts } from "./list-items"
 import { markSegments, slotText } from "./list-text"
@@ -212,12 +212,14 @@ const Select = /* @__PURE__ */ renderless(
         },
         onLoadMore: () => emit("loadMore"),
       }
+      const id = attrs.id as string | undefined
       const select = usePrimitive(selectPrimitive, () => ({
         ...copyProps(props, "container"),
         value: orModel(props.value, props.modelValue),
         name: props.name ?? field?.name(),
         disabled: props.disabled || field?.disabled(),
         readOnly: readOnlyOf(props, attrs),
+        id,
         ...callbacks,
       }))
       useControllerEntry(() => props.controller, select)
@@ -236,7 +238,8 @@ const Select = /* @__PURE__ */ renderless(
         ]
       }
     },
-  })
+  }),
+  ["id"]
 ) as unknown as SelectComponent
 
 // Generic over the value, like React's `Select<T>`: `v-model`, `@value-change`
@@ -246,6 +249,8 @@ type SelectProps<T, Multiple extends boolean | undefined> = SelectOptions<
   T,
   Multiple
 > & {
+  /** Starts the ids of its parts, like `country-option-fr` for `country`. Read once, when it's created. */
+  id?: string
   multiple?: Multiple
 }
 type SelectComponent = {
@@ -297,7 +302,7 @@ const SelectTrigger = withElement(
         () => props.controller
       )
       provideConnected(selectPrimitive, connected)
-      const field = useFieldControl(attrs)
+      const field = useLabelledFieldControl(attrs)
       return useConnectedPart(
         connected,
         (select) =>

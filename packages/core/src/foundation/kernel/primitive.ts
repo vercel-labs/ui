@@ -556,7 +556,7 @@ function definePrimitive<
       },
     }
     standFor(instance, store)
-    watchWhileKept(instance, parts, definition, context.options)
+    watchWhileKept(instance, parts, definition, context.options, store)
     if (dev) {
       emit({ type: "instance", action: "create", ...from!, controlled })
     }

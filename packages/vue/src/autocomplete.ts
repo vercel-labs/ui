@@ -34,7 +34,7 @@ import {
   usePlaceContent,
   usePlacedContent,
 } from "./children"
-import { useFieldControl } from "./field-context"
+import { useFieldControl, useLabelledFieldControl } from "./field-context"
 import { markSegments, slotText } from "./list-text"
 import {
   containerProp,
@@ -218,7 +218,7 @@ const AutocompleteInput = withElement(
     inheritAttrs: false,
     slots: Object as PartSlots<typeof autocompletePrimitive, "input">,
     setup(_, { attrs }) {
-      const field = useFieldControl(attrs)
+      const field = useLabelledFieldControl(attrs)
       const inHeader = useInSheetHeader()
       const part = usePart(
         autocompletePrimitive,

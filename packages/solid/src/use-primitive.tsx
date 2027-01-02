@@ -801,7 +801,8 @@ function slotParts(
       yieldToAuthor(
         own,
         (name) => user[name] != null,
-        (name) => user[name]
+        (name) => user[name],
+        part
       )
     )
   }
@@ -874,11 +875,13 @@ const release = (bound: PartRef, el: HTMLElement | null) => {
  */
 function usePrimitive<P extends Primitive>(
   primitive: P,
-  options: () => OptionsOf<P>
+  options: () => OptionsOf<P> & { id?: string }
 ) {
   // Prefixed so a page using ui-sdk is recognizable from its HTML. Part ids
   // stay unprefixed, since some are keys, like saved resizable layouts.
-  const id = `ui-sdk-${createUniqueId()}`
+  const generated = `ui-sdk-${createUniqueId()}`
+  // The instance keeps the id it was made with, so its parts' ids never move.
+  const id = untrack(() => options().id) || generated
   // Each data list's memo has no owner, so the options memo running again
   // keeps it, and it goes once nothing reads it.
   const snapshot = createListSnapshots(primitive, (compute) =>
@@ -1696,7 +1699,7 @@ type GenericRootProps<
       StateIn<P, RootSlot<P>, A>,
       T
     >
-  : A["options"] & { children?: JSX.Element }
+  : A["options"] & RootlessProps
 type RootPropsIn<
   P extends Primitive,
   A,
@@ -1707,7 +1710,13 @@ type RootPropsIn<
       StateIn<P, RootSlot<P>, A>,
       T
     >
-  : OptionsIn<P, A> & { children?: JSX.Element }
+  : OptionsIn<P, A> & RootlessProps
+
+type RootlessProps = {
+  /** Starts the ids of its parts. Read once, when it's created. */
+  id?: JSX.HTMLAttributes<HTMLElement>["id"]
+  children?: JSX.Element
+}
 
 // A part's component: generic when the primitive's parameters reach its props or state.
 type PartOf<P extends Primitive, S extends SlotName<P>, T extends Tag> = [
@@ -1804,10 +1813,10 @@ function createParts<
     ...Object.keys(rootProps),
   ])
   parts.Root = rootScope((props) => {
-    const handle = usePrimitive(
-      primitive,
-      () => pick(props, schema.options) as OptionsOf<P>
-    )
+    const handle = usePrimitive(primitive, () => ({
+      ...(pick(props, schema.options) as OptionsOf<P>),
+      id: typeof props.id === "string" ? props.id : undefined,
+    }))
     if (rootTag) {
       const rest = omit(props, (key) => rootOmit.has(key))
       return usePart(
