@@ -29,7 +29,9 @@ function onScrollbar(
 }
 
 function pressedScrollbar(event: PointerEvent, target: Node) {
-  if (!(target instanceof Element)) {
+  // Chrome 157+ leaves a text input's inline padding out of clientLeft and
+  // clientWidth, so the padding would read as a scrollbar. Inputs have none.
+  if (!(target instanceof Element) || target.localName === "input") {
     return false
   }
   const doc = target.ownerDocument
