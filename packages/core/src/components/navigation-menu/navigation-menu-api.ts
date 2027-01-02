@@ -7,7 +7,10 @@ import {
   bindFindable,
   focusPressedTrigger,
 } from "../../foundation/disclosure/disclosure"
-import { createHoverIntent } from "../../foundation/popups/hover"
+import {
+  createHoverIntent,
+  type HoverIntent,
+} from "../../foundation/popups/hover"
 import { createSafeArea } from "../../foundation/popups/safe-area"
 import { ownsEvent } from "../../foundation/popups/popup-elements"
 import {
@@ -363,6 +366,7 @@ function navigationMenuApiBody(
     return (key !== null && surfaces.get(key)) || surfaces.get(null)!
   }
 
+  const nested = new Set<HoverIntent>()
   const intent = createHoverIntent({
     trigger: () => triggerOf(store.get().value),
     popup: () => surface().element(),
@@ -375,8 +379,17 @@ function navigationMenuApiBody(
         return
       }
       close({ reason: "trigger-hover", event, focus: false })
+      parent?.api.internal.hover.release(event)
     },
+    held: () => [...nested].some((menu) => menu.holding()),
   })
+  if (parent) {
+    parent.api.internal.nested.add(intent)
+    context.onDestroy(() => {
+      parent.api.internal.nested.delete(intent)
+      parent.api.internal.hover.release()
+    })
+  }
   // Crossing other triggers on the way to the open panel doesn't switch to them.
   const aim = createSafeArea()
   let pointerOn: string | null = null
@@ -925,6 +938,8 @@ function navigationMenuApiBody(
       rootKeydown: keys.rootKeydown,
       linkPress,
       leavePanel,
+      nested,
+      hover: intent,
       // Listens for the open item to change, like a nested menu watching its parent.
       watch(listener: (value: string | null) => void) {
         let value = store.get().value

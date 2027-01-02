@@ -3,7 +3,7 @@
 // don't pay for it.
 export { createPopup, type PopupState, popupState } from "./create-popup"
 export { type DismissOptions } from "./dismissal"
-export { createHoverIntent } from "./hover"
+export { createHoverIntent, type HoverIntent } from "./hover"
 export { inertByModal, measureScrollerEarly } from "./modal"
 export { createSafeArea } from "./safe-area"
 export { modalAttribute, pointerModalAttribute } from "./modal-attribute"

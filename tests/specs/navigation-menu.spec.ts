@@ -781,6 +781,48 @@ test.describe("nested", () => {
     await expect(link(page, "Courses")).toBeHidden()
     await expect(link(page, "Blog")).toBeHidden()
   })
+
+  // Learn's panel hangs below the outer panel, so the pointer leaves the
+  // outer one and its bridge while still in Learn's.
+  async function hoverAroundToCourses(page: Page) {
+    await pointAt(page, trigger(page, "Resources"))
+    await pointAt(page, trigger(page, "Learn"))
+    await expect(link(page, "Courses")).toBeVisible()
+    const learn = (await trigger(page, "Learn").boundingBox())!
+    const outer = (await viewport(page).boundingBox())!
+    await page.mouse.move(
+      learn.x + learn.width + 2,
+      outer.y + outer.height + 10,
+      {
+        steps: 4,
+      }
+    )
+    await pointAt(page, link(page, "Courses"))
+  }
+
+  test("the pointer crossing outside the outer panel into a nested one keeps both open", async ({
+    page,
+    open,
+  }) => {
+    await open("navigation-menu", { nested: "", delay: "0", closeDelay: "0" })
+    await hoverAroundToCourses(page)
+    await expect(trigger(page, "Resources")).toHaveAttribute(
+      "aria-expanded",
+      "true"
+    )
+    await expect(link(page, "Courses")).toBeVisible()
+  })
+
+  test("the pointer leaving a nested panel for the page closes every menu", async ({
+    page,
+    open,
+  }) => {
+    await open("navigation-menu", { nested: "", delay: "0", closeDelay: "0" })
+    await hoverAroundToCourses(page)
+    await moveAway(page)
+    await expect(link(page, "Courses")).toBeHidden()
+    await expect(link(page, "Blog")).toBeHidden()
+  })
 })
 
 test.describe("web.css", () => {
