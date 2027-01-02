@@ -1305,7 +1305,7 @@ function createPopupLayer<
       const active = scrolled && activeElement()
       if (active && composedContains(el, active)) {
         for (const [box, [top, left]] of scrolled!) {
-          box.scrollTo({ top, left, behavior: "instant" })
+          box.scrollTo?.({ top, left, behavior: "instant" })
         }
       }
     }
