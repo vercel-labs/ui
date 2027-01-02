@@ -336,11 +336,11 @@ function toggleSlots<
         api.toggle({ reason: "press", event })
       },
       on: {
-        keydown: (event, { api, el }) => {
+        keydown: (event, { api, el, store }) => {
           if (event.key === "Enter") {
             // Enter submits the form, like on a native checkbox, and never toggles.
             event.preventDefault()
-            if (!event.repeat) {
+            if (!event.repeat && !isDisabled(store.get())) {
               submitImplicitly(api.form())
             }
           } else if (event.key === " " && !isNativeButton(el)) {

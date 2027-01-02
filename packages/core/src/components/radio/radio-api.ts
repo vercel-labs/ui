@@ -351,7 +351,12 @@ function radioGroupApiBody(
         if (event.key === "Enter") {
           // Enter submits the form, like on a native radio.
           event.preventDefault()
-          if (!event.repeat) {
+          const { disabled } = itemState(
+            store.get(),
+            key,
+            api.internal.itemProps(key)
+          )
+          if (!event.repeat && !disabled) {
             submitImplicitly(api.form())
           }
           return
