@@ -29,6 +29,7 @@ import type {
 } from "../../foundation/kernel/primitive-types"
 import { createSelection } from "../../foundation/selection/selection-model"
 import {
+  reportTreeChecked,
   toggleTreeChecked,
   treeCheckedStates,
   type TreeCheckStrategy,
@@ -1089,7 +1090,11 @@ function treeApiBody(
     setChecked: (
       checked: string[],
       why?: TreeChangeOptions<TreeCheckedChangeReason>
-    ) => setChecked(checked, imperative(why)),
+    ) =>
+      setChecked(
+        reportTreeChecked(shape(), checked, store.get().checkStrategy),
+        imperative(why)
+      ),
     checkedState: (value: string) => store.get().checks[value] ?? false,
     reveal(value: string) {
       const land = () => {

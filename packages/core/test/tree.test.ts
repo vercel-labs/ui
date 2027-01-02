@@ -713,6 +713,45 @@ describe("checkboxes", () => {
     expect(instance.api.getValue()).toBeNull()
   })
 
+  test("setChecked with a branch reports its leaves, and keeps keys not in the tree yet", async () => {
+    const onCheckedChange = vi.fn()
+    const { instance } = render({
+      checkable: true,
+      mode: "none",
+      onCheckedChange,
+    })
+    await tick()
+    instance.api.setChecked(["lib", "later.ts"])
+    expect(instance.api.getChecked()).toEqual([
+      "later.ts",
+      "util.ts",
+      "math.ts",
+    ])
+    expect(onCheckedChange).toHaveBeenLastCalledWith(
+      ["later.ts", "util.ts", "math.ts"],
+      expect.anything()
+    )
+  })
+
+  test.each([
+    ["branch", ["src", "index.ts", "lib", "util.ts", "math.ts"]],
+    ["trunk", ["src"]],
+    ["independent", ["lib", "index.ts"]],
+  ] as const)(
+    "setChecked reports what the %s strategy reports",
+    (checkStrategy, checked) => {
+      const instance = tree({
+        id: "t",
+        items: data,
+        checkable: true,
+        mode: "none",
+        checkStrategy,
+      })
+      instance.api.setChecked(["lib", "index.ts"])
+      expect(instance.api.getChecked()).toEqual(checked)
+    }
+  )
+
   test("disabled items keep their check", () => {
     const instance = tree({
       id: "t",

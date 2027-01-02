@@ -115,6 +115,7 @@ export {
   type ValueSelection,
 } from "./listbox-value"
 export {
+  reportTreeChecked,
   toggleTreeChecked,
   type TreeCheckedState,
   treeCheckedStates,

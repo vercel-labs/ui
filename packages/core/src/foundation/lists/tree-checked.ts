@@ -119,6 +119,22 @@ function report(
 }
 
 /**
+ * A checked value as a strategy reports it, like a branch written for the
+ * `"leaf"` strategy as its leaves. Keys not in the tree yet stay, first.
+ */
+function reportTreeChecked(
+  tree: TreeCollection,
+  value: readonly string[],
+  strategy: TreeCheckStrategy
+) {
+  if (strategy === "independent") {
+    return [...value]
+  }
+  const known = report(tree, checkedLeaves(tree, value), strategy)
+  return [...value.filter((key) => !tree.has(key)), ...known]
+}
+
+/**
  * The checked value after a node's checkbox is pressed. A branch whose
  * checkable leaves are all checked unchecks them, and any other checks them;
  * nodes `checkable` refuses, like disabled ones, keep their state.
@@ -168,6 +184,7 @@ function toggleTreeChecked(
 }
 
 export {
+  reportTreeChecked,
   toggleTreeChecked,
   type TreeCheckedState,
   treeCheckedStates,

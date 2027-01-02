@@ -56,15 +56,16 @@ function mountWaterfall() {
 const run = (action: string, value: unknown) =>
   createAgent().act({ steps: [{ ref: "Files", action, args: [value] }] })
 
+// A checked branch reports as its leaves, the default checkStrategy.
 test.each([
-  ["tree", "setExpanded", "expanded"],
-  ["tree", "setChecked", "checked"],
-  ["waterfall", "setExpanded", "expanded"],
-] as const)("%s %s takes an item's label", async (kind, action, key) => {
+  ["tree", "setExpanded", "expanded", ["src"]],
+  ["tree", "setChecked", "checked", ["page"]],
+  ["waterfall", "setExpanded", "expanded", ["src"]],
+] as const)("%s %s takes an item's label", async (kind, action, key, set) => {
   for (const value of ["Source", ["Source"]]) {
     const instance = kind === "tree" ? mountTree() : mountWaterfall()
     expect((await run(action, value)).ok).toBe(true)
-    expect((instance.get() as Record<string, unknown>)[key]).toEqual(["src"])
+    expect((instance.get() as Record<string, unknown>)[key]).toEqual(set)
     cleanups.forEach((cleanup) => cleanup())
     cleanups = []
   }
