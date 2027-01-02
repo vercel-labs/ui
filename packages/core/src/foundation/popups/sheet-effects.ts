@@ -160,7 +160,7 @@ function createSheetEffects(targets: {
   }
 
   function holdDim() {
-    if (!targets.dimmed || dimHold) {
+    if (!targets.dimmed?.animate || dimHold) {
       return dimHold
     }
     dimHold = targets.dimmed.animate(
@@ -189,6 +189,9 @@ function createSheetEffects(targets: {
   }
 
   function seekOutlet(outlet: SheetOutlet, amount: number, rest: boolean) {
+    if (!outlet.el.animate) {
+      return
+    }
     let animation = seeking.get(outlet.el)
     if (!animation) {
       animation = outlet.el.animate(asKeyframes(outlet.keyframes!), {
