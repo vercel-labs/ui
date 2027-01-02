@@ -499,7 +499,7 @@ function autocompleteApiBody(
             input.value = query
           }
         }
-        return
+        return popup.triggerKeydown(event)
       case "Tab":
         if (open) {
           hide({ reason: "focus-out", event })

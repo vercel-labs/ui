@@ -241,10 +241,10 @@ const comboboxSlots = (slot: SlotFactory<ComboboxState, ComboboxApi>) => ({
   input: slot<{}, ComboboxInputState>({
     role: "combobox",
     focus: "native",
-    // Escape closes the list through its layer, not here.
     keys: (state) => [
       ...listStepKeys,
       "Enter",
+      "Escape",
       "Tab",
       ...(state.multiple ? ["Backspace", "ArrowLeft", "ArrowRight"] : []),
     ],
@@ -493,6 +493,9 @@ const comboboxTrigger = /* @__PURE__ */ (() => ({
       on: {
         ...pressKeepsFocus,
         keydown(event, { api, store }) {
+          if (event.key === "Escape") {
+            return api.internal.popup.triggerKeydown(event)
+          }
           if (
             store.get().open ||
             (event.key !== "ArrowDown" && event.key !== "ArrowUp")
