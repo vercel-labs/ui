@@ -702,6 +702,126 @@ test.describe("scroll-snap driver", { tag: "@enhancement" }, () => {
     expect(lowestOpenTop).toBeLessThan(height + 40)
   })
 
+  test("a swipe down on a drawer that stopped being dismissible while open springs back", async ({
+    page,
+    context,
+    framework,
+  }) => {
+    test.skip(framework !== "web", "Sets the option through its attribute.")
+    const rested = await sheetRect(page)
+    await page
+      .locator("ui-drawer#drawer")
+      .evaluate((el) => el.setAttribute("dismissible", "false"))
+    const height = page.viewportSize()!.height
+    await touchDrag(page, context, {
+      x: 200,
+      y: rested.top + 10,
+      dy: height - rested.top,
+      steps: 12,
+    })
+    await expect.poll(() => drawerLog(page)).toContain("attempt:swipe")
+    await expect.poll(async () => (await sheetRect(page)).top).toBe(rested.top)
+    await expect(drawerDialog(page)).toHaveAttribute("data-open", "")
+  })
+
+  test("a swipe down after a finger held the drawer as it stopped being dismissible springs back", async ({
+    page,
+    context,
+    framework,
+  }) => {
+    test.skip(framework !== "web", "Sets the option through its attribute.")
+    const rested = await sheetRect(page)
+    const cdp = await context.newCDPSession(page)
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: 200, y: rested.top + 10 }],
+    })
+    await page
+      .locator("ui-drawer#drawer")
+      .evaluate((el) => el.setAttribute("dismissible", "false"))
+    await page.waitForTimeout(100)
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    })
+    await cdp.detach()
+    const height = page.viewportSize()!.height
+    await touchDrag(page, context, {
+      x: 200,
+      y: rested.top + 10,
+      dy: height - rested.top,
+      steps: 12,
+    })
+    await expect.poll(() => drawerLog(page)).toContain("attempt:swipe")
+    await expect.poll(async () => (await sheetRect(page)).top).toBe(rested.top)
+    await expect(drawerDialog(page)).toHaveAttribute("data-open", "")
+  })
+
+  test("a swipe down closes a drawer that became dismissible while open", async ({
+    page,
+    context,
+    framework,
+    open,
+  }) => {
+    test.skip(framework !== "web", "Sets the option through its attribute.")
+    await open("drawer", {
+      driver: "scroll-snap",
+      snap: "0.25,0.5,1",
+      dismissible: "false",
+    })
+    await openDrawer(page)
+    const rested = await sheetRect(page)
+    await page
+      .locator("ui-drawer#drawer")
+      .evaluate((el) => el.removeAttribute("dismissible"))
+    const height = page.viewportSize()!.height
+    await touchDrag(page, context, {
+      x: 200,
+      y: rested.top + 10,
+      dy: height - rested.top,
+      steps: 12,
+    })
+    await expect.poll(() => drawerLog(page)).toContain("drawer:false:swipe")
+  })
+
+  test("a swipe down closes a drawer that became dismissible while a finger held it", async ({
+    page,
+    context,
+    framework,
+    open,
+  }) => {
+    test.skip(framework !== "web", "Sets the option through its attribute.")
+    await open("drawer", {
+      driver: "scroll-snap",
+      snap: "0.25,0.5,1",
+      dismissible: "false",
+    })
+    await openDrawer(page)
+    const rested = await sheetRect(page)
+    const cdp = await context.newCDPSession(page)
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: 200, y: rested.top + 10 }],
+    })
+    await page
+      .locator("ui-drawer#drawer")
+      .evaluate((el) => el.removeAttribute("dismissible"))
+    await page.waitForTimeout(100)
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    })
+    await cdp.detach()
+    const height = page.viewportSize()!.height
+    await touchDrag(page, context, {
+      x: 200,
+      y: rested.top + 10,
+      dy: height - rested.top,
+      steps: 12,
+    })
+    await expect.poll(() => drawerLog(page)).toContain("drawer:false:swipe")
+  })
+
   test("a scroll no finger drove, like scrollIntoView, leaves it open where it rested", async ({
     page,
   }) => {

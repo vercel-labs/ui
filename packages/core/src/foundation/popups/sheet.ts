@@ -161,7 +161,7 @@ type Sheet = {
   target: () => SnapPoint | null
   /** Whether resting at `point` leaves the page usable, because it's at or below `modalAbove`. */
   isInteractiveAt: (point: SnapPoint | null) => boolean
-  /** Measures again, like after an option that changes the geometry. */
+  /** Measures and lays an open sheet out again, like after a change to its snap points or `dismissible`. */
   refresh: () => void
   destroy: () => void
 }
@@ -572,9 +572,9 @@ function attachSheet(el: HTMLElement, input: SheetOptions) {
 
   // A snap point the owner moved to as the resting one left, like a drawer
   // whose new snap points drop it, wins over the nearest.
-  function relayout(immediate: boolean) {
+  function relayout(immediate: boolean, force = false) {
     const first = !measured
-    if (measure() && !first) {
+    if ((measure() || force) && !first) {
       driver.relayout(
         immediate,
         resolved[findSnapIndex(resolved, options.snapPoint())]?.id
@@ -627,7 +627,7 @@ function attachSheet(el: HTMLElement, input: SheetOptions) {
     isInteractiveAt: (point) =>
       isAtOrBelow(resolved, point, options.modalAbove()),
     refresh() {
-      relayout(false)
+      relayout(false, driver.target() !== null)
     },
     destroy() {
       destroyed = true

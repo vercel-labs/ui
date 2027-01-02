@@ -92,6 +92,8 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
   // A snap marker where a finger caught a moving sheet, so mandatory snapping
   // doesn't pull it to a snap point before the finger moves it.
   let caught: HTMLElement | null = null
+  // Snap targets that changed under a finger, laid out once it lifts or the sheet rests.
+  let stale: { fallback?: string } | null = null
   const restoreHost = setStyles(host, {
     inset: `0 0 calc(var(--keyboard-inset, 0px) - ${toolbarBleed}px) 0`,
     display: "block",
@@ -154,6 +156,7 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
     Math.min(host.scrollTop + extentAtTop, largestExtent())
 
   function layout() {
+    stale = null
     const config = options.config()
     extentAtTop = config.dismissible
       ? -toolbarBleed
@@ -270,6 +273,9 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
       restTimer = view.setTimeout(onRest, restTimeout)
     }
     restMissed = false
+    if (stale && !scrolledByGesture) {
+      driver.relayout(false, stale.fallback)
+    }
   }
 
   function setDragging(value: boolean) {
@@ -315,7 +321,13 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
     ) {
       return dismiss()
     }
-    const result = next(state, { type: "rest", extent: scrollExtent() }, config)
+    const shown = host.scrollTop + extentAtTop
+    const extent = scrollExtent()
+    const relaid = !!stale
+    if (stale) {
+      layout()
+    }
+    const result = next(state, { type: "rest", extent }, config)
     state = result.state
     for (const effect of result.effects) {
       if (effect.type === "snap") {
@@ -327,10 +339,9 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
       return
     }
     const point = config.snapPoints[state.restingIndex]
-    const shown = host.scrollTop + extentAtTop
     // iOS Safari doesn't snap back out of the room past the largest snap point
     // after its own bounce, so the sheet would stay stretched until the next touch.
-    if (shown > largestExtent() + 1) {
+    if (relaid || shown > largestExtent() + 1) {
       return animateTo(point.extent, shown, performance.now(), () =>
         settle(point.id)
       )
@@ -526,7 +537,7 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
     animateTo(point.extent, from, performance.now(), () => settle(id))
   }
 
-  return {
+  const driver = {
     open(id, animate) {
       closing = null
       stopFlip()
@@ -585,7 +596,11 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
       }
     },
     relayout(_immediate, fallback) {
-      if (closing || touching) {
+      if (touching) {
+        stale = { fallback }
+        return
+      }
+      if (closing) {
         return
       }
       const points = options.config().snapPoints
@@ -657,6 +672,7 @@ function createScrollSnapDriver(options: SheetDriverOptions) {
       restoreHost()
     },
   } satisfies SheetDriver
+  return driver
 }
 
 function inNestedLayer(el: Element, sheet: Element) {

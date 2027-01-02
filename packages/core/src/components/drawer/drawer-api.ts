@@ -93,6 +93,9 @@ const shapeOf = (options: DrawerOptions) =>
       : [],
   ].join()
 
+const stopsOf = (options: DrawerOptions) =>
+  `${options.snapPoints}:${options.dismissible !== false}`
+
 /**
  * The snap point a handle moves to. `"cycle"` goes to the next larger one and
  * wraps to the smallest, like iOS's grabber; `"expand"` and `"collapse"` step
@@ -404,16 +407,17 @@ function drawerApiBody(
   }
 
   // A sheet picks its driver, side and touch guard as it attaches, so a change
-  // to them attaches it again where it rests. New snap points it measures again.
+  // to them attaches it again where it rests. New snap points it measures
+  // again, and `dismissible` moves where a swipe down stops.
   let shape = shapeOf(options())
-  let points = String(options().snapPoints)
+  let stops = stopsOf(options())
   context.onOptions((next) => {
     const nextShape = shapeOf(next)
-    const nextPoints = String(next.snapPoints)
+    const nextStops = stopsOf(next)
     const reshaped = nextShape !== shape
-    const moved = nextPoints !== points
+    const moved = nextStops !== stops
     shape = nextShape
-    points = nextPoints
+    stops = nextStops
     if (!reshaped && !moved) {
       return
     }
