@@ -130,6 +130,36 @@ for (const framework of frameworks) {
   })
 }
 
+// A field pressed while the popup is open keeps the focus, even after an exit
+// transition, and only a close that leaves focus behind returns it to the button.
+for (const framework of frameworks) {
+  test(`the popup example leaves focus on a field pressed outside in ${framework}`, async ({
+    page,
+  }) => {
+    await page.goto(`/docs/${framework}/components/combobox`)
+    await page.addStyleTag({
+      content:
+        '[data-slot="combobox-content"] { transition: opacity 150ms } [data-slot="combobox-content"][data-ending-style] { opacity: 0 }',
+    })
+    const preview = page.locator('[data-example="combobox/popup"]')
+    const button = preview.getByRole("button", { name: "Country" })
+    const field = page
+      .locator('[data-example="combobox/demo"]')
+      .getByRole("combobox")
+    await button.scrollIntoViewIfNeeded()
+    await button.click()
+    await expect(page.getByRole("listbox")).toBeVisible()
+    await field.click({ position: { x: 4, y: 4 } })
+    await expect(button).toHaveAttribute("aria-expanded", "false")
+    await page.waitForTimeout(300)
+    await expect(field).toBeFocused()
+
+    await button.click()
+    await page.getByRole("option", { name: "France" }).click()
+    await expect(button).toBeFocused()
+  })
+}
+
 // Typing filters the list, and choosing an item shows its label.
 for (const framework of frameworks) {
   test(`typing filters and choosing shows the label in ${framework}`, async ({

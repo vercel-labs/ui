@@ -34,7 +34,7 @@ import {
       defaultValue="jp"
       [itemToLabel]="countryLabel"
       (beforeOpenChange)="$event.value && query.set('')"
-      (openChangeComplete)="!$event && button?.focus()"
+      (openChangeComplete)="!$event && lostFocus() && button?.focus()"
     >
       <button uiComboboxTrigger aria-label="Country" #button>
         <span>
@@ -92,6 +92,10 @@ class Example {
 
   readonly countryLabel = (value: string) =>
     this.countries.find((country) => country.value === value)?.label ?? value
+
+  readonly lostFocus = () =>
+    document.activeElement === document.body ||
+    !!document.activeElement?.closest('[data-slot="combobox-content"]')
 
   readonly query = signal("")
 }

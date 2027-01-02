@@ -36,6 +36,10 @@ const countries = [
 const countryLabel = (value: string) =>
   countries.find((country) => country.value === value)?.label ?? value
 
+const lostFocus = () =>
+  document.activeElement === document.body ||
+  !!document.activeElement?.closest('[data-slot="combobox-content"]')
+
 const trigger = ref<ComponentPublicInstance | null>(null)
 const button = computed(
   () => (trigger.value?.$el ?? null) as HTMLButtonElement | null
@@ -49,7 +53,9 @@ const query = ref("")
     default-value="jp"
     :item-to-label="countryLabel"
     @open-change="(open: boolean) => open && (query = '')"
-    @open-change-complete="(open: boolean) => !open && button?.focus()"
+    @open-change-complete="
+      (open: boolean) => !open && lostFocus() && button?.focus()
+    "
   >
     <ComboboxTrigger ref="trigger" aria-label="Country">
       <span>

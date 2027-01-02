@@ -311,11 +311,11 @@ Use `allow-custom-value` when suggestions are optional, like a datalist. Unmatch
 
 ## Input in the Popup
 
-The input can live inside the popup, opened by a button showing the current value. The button then stays in the tab order, and deleting the search keeps the selection. Anchor the content to it, clear the query when opening, and return focus to it after closing, as this example does.
+The input can live inside the popup, opened by a button showing the current value. The button then stays in the tab order, and deleting the search keeps the selection. Anchor the content to it, clear the query when opening, and return focus to it after closing unless focus has moved elsewhere, as this example does.
 
 <ComponentExample
   name="combobox/popup"
-  caption="Press Country to open the search field inside the popup. Choose a country; closing the popup returns focus to the button."
+  caption="Press Country to open the search field inside the popup. Choose a country and focus returns to the button."
 />
 
 ## Async Search

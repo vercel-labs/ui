@@ -37,6 +37,10 @@ const countries = [
 const countryLabel = (value: string) =>
   countries.find((country) => country.value === value)?.label ?? value
 
+const lostFocus = () =>
+  document.activeElement === document.body ||
+  !!document.activeElement?.closest('[data-slot="combobox-content"]')
+
 function Example() {
   const [button, setButton] = React.useState<HTMLButtonElement | null>(null)
   const [query, setQuery] = React.useState("")
@@ -48,7 +52,7 @@ function Example() {
       query={query}
       onQueryChange={setQuery}
       onOpenChange={(open) => open && setQuery("")}
-      onOpenChangeComplete={(open) => !open && button?.focus()}
+      onOpenChangeComplete={(open) => !open && lostFocus() && button?.focus()}
     >
       <ComboboxTrigger ref={setButton} aria-label="Country">
         <span>

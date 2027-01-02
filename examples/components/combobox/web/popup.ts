@@ -24,6 +24,10 @@ const countries = [
 const countryLabel = (value: string) =>
   countries.find((country) => country.value === value)?.label ?? value
 
+const lostFocus = () =>
+  document.activeElement === document.body ||
+  !!document.activeElement?.closest('[data-slot="combobox-content"]')
+
 function mount(root: HTMLElement) {
   root.innerHTML = `
     <ui-combobox default-value="jp">
@@ -76,7 +80,10 @@ function mount(root: HTMLElement) {
     }
   })
   combobox.addEventListener("openchangecomplete", (event) => {
-    if (!(event as CustomEvent<{ value: boolean }>).detail.value) {
+    if (
+      !(event as CustomEvent<{ value: boolean }>).detail.value &&
+      lostFocus()
+    ) {
       button.focus()
     }
   })

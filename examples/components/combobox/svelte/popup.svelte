@@ -35,6 +35,10 @@
   const countryLabel = (value: string) =>
     countries.find((country) => country.value === value)?.label ?? value
 
+  const lostFocus = () =>
+    document.activeElement === document.body ||
+    !!document.activeElement?.closest('[data-slot="combobox-content"]')
+
   let button: HTMLButtonElement | undefined = $state()
   let query = $state("")
 </script>
@@ -44,7 +48,8 @@
   defaultValue="jp"
   itemToLabel={countryLabel}
   onOpenChange={(open: boolean) => open && (query = "")}
-  onOpenChangeComplete={(open: boolean) => !open && button?.focus()}
+  onOpenChangeComplete={(open: boolean) =>
+    !open && lostFocus() && button?.focus()}
 >
   <ComboboxTrigger aria-label="Country">
     {#snippet render({ props })}
