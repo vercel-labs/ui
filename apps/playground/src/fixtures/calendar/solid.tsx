@@ -20,8 +20,15 @@ import {
 const controller = createCalendarController()
 
 function Fixture() {
-  const { controlled, selects, lang, defaultValue, defaultMonth, ...options } =
-    calendarOptions()
+  const {
+    controlled,
+    selects,
+    cancelMonth,
+    lang,
+    defaultValue,
+    defaultMonth,
+    ...options
+  } = calendarOptions()
   const [action, setAction] = createSignal("")
   const [value, setValue] = createSignal<CalendarValue>(defaultValue)
   const [month, setMonth] = createSignal(
@@ -45,6 +52,9 @@ function Fixture() {
           setAction(calendarAction("value", next, details.reason))
         }}
         onMonthChange={(next, details) => {
+          if (cancelMonth) {
+            return details.cancel()
+          }
           setMonth(next)
           setAction(calendarAction("month", next, details.reason))
         }}

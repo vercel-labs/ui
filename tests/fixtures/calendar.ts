@@ -63,6 +63,7 @@ function calendarOptions() {
     readOnly: params.has("readonly") || undefined,
     controlled: params.has("controlled"),
     selects: params.has("selects"),
+    cancelMonth: params.has("cancelMonth"),
     lang: string("lang"),
   }
 }

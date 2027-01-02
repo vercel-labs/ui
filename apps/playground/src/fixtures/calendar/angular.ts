@@ -105,6 +105,9 @@ class Fixture {
   }
 
   onMonthChange(change: CalendarMonthChange) {
+    if (this.options.cancelMonth) {
+      return change.cancel()
+    }
     this.month.set(change.value)
     this.action.set(calendarAction("month", change.value, change.reason))
   }

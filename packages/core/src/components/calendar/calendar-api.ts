@@ -850,6 +850,17 @@ interface CalendarApi extends ReturnType<
   typeof calendarApi<CalendarOptions, State>
 > {}
 
+function showSelected(
+  select: HTMLSelectElement,
+  state: State,
+  kind: "month" | "year"
+) {
+  const value = String(selectState(state, kind).value)
+  if (select.value !== value) {
+    select.value = value
+  }
+}
+
 // A native <select> of the months or years, which turns the first month shown.
 function selectSlot<S extends State, A extends Pick<CalendarApi, "internal">>(
   slot: SlotFactory<S, A>,
@@ -864,23 +875,22 @@ function selectSlot<S extends State, A extends Pick<CalendarApi, "internal">>(
       "data-disabled": isDisabled(state) ? "" : undefined,
     }),
     on: {
-      change: (event, { api, el }) =>
-        el &&
-        api.internal.select(
-          kind,
-          Number((el as HTMLSelectElement).value),
-          event
-        ),
+      change(event, { api, el, store }) {
+        if (!el) {
+          return
+        }
+        const select = el as HTMLSelectElement
+        api.internal.select(kind, Number(select.value), event)
+        // A refused month, canceled or kept by a controlled owner, leaves the
+        // store unchanged and the select on the choice. An owner that accepts
+        // after the microtask moves the select again when it renders.
+        queueMicrotask(() => showSelected(select, store.get(), kind))
+      },
     },
     // The selected option is written here, after the framework renders the options.
     bind(el, { store }) {
       const select = el as HTMLSelectElement
-      const write = () => {
-        const value = String(selectState(store.get(), kind).value)
-        if (select.value !== value) {
-          select.value = value
-        }
-      }
+      const write = () => showSelected(select, store.get(), kind)
       write()
       // Options can render after the month they show, like the first month the client picks.
       const observer = new MutationObserver(write)

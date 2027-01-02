@@ -26,6 +26,7 @@ async function mount(root: HTMLElement) {
   const {
     controlled,
     selects,
+    cancelMonth,
     lang,
     defaultValue,
     defaultMonth,
@@ -96,6 +97,9 @@ async function mount(root: HTMLElement) {
     )
   })
   calendar.addEventListener("monthchange", (event) => {
+    if (cancelMonth) {
+      return event.preventDefault()
+    }
     status.textContent = calendarAction(
       "month",
       event.detail.value,

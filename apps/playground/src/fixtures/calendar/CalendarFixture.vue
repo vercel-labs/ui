@@ -18,8 +18,15 @@ import {
 } from "tests/fixtures/calendar.ts"
 import { ref } from "vue"
 
-const { controlled, selects, lang, defaultValue, defaultMonth, ...options } =
-  calendarOptions()
+const {
+  controlled,
+  selects,
+  cancelMonth,
+  lang,
+  defaultValue,
+  defaultMonth,
+  ...options
+} = calendarOptions()
 const controller = createCalendarController()
 const action = ref("")
 const value = ref<CalendarValue>(defaultValue)
@@ -31,6 +38,9 @@ function onValueChange(next: CalendarValue, details: ChangeDetails) {
 }
 
 function onMonthChange(next: string, details: ChangeDetails) {
+  if (cancelMonth) {
+    return details.cancel()
+  }
   month.value = next
   action.value = calendarAction("month", next, details.reason)
 }

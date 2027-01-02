@@ -17,8 +17,15 @@
     calendarOptions,
   } from "tests/fixtures/calendar.ts"
 
-  const { controlled, selects, lang, defaultValue, defaultMonth, ...options } =
-    calendarOptions()
+  const {
+    controlled,
+    selects,
+    cancelMonth,
+    lang,
+    defaultValue,
+    defaultMonth,
+    ...options
+  } = calendarOptions()
   const controller = createCalendarController()
   const offsets = Array.from(
     { length: options.months ?? 1 },
@@ -34,6 +41,9 @@
   }
 
   function onMonthChange(next: string, details: ChangeDetails) {
+    if (cancelMonth) {
+      return details.cancel()
+    }
     month = next
     action = calendarAction("month", next, details.reason)
   }

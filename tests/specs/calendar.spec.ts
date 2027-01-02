@@ -462,6 +462,18 @@ test.describe("month and year selects", () => {
     await expect(month(page)).toHaveValue("3")
   })
 
+  test("a refused month puts them back on the month shown", async ({
+    page,
+    open,
+  }) => {
+    await open("calendar", { selects: "", cancelMonth: "" })
+    await month(page).selectOption({ label: "March" })
+    await expect(month(page)).toHaveValue("10")
+    await year(page).selectOption("2018")
+    await expect(year(page)).toHaveValue("2026")
+    await expect(heading(page)).toHaveText("October 2026")
+  })
+
   test("years run from min to max, and months past them are disabled", async ({
     page,
     open,
