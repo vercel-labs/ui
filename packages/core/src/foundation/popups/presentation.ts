@@ -179,7 +179,13 @@ function bindSheetInput(
     store.get().presentation === "sheet" &&
     sourceOf() !== "touch"
   ) {
-    queueMicrotask(() => el.isConnected && el.focus({ preventScroll: true }))
+    queueMicrotask(() => {
+      if (el.isConnected) {
+        takingBack.add(el)
+        el.focus({ preventScroll: true })
+        takingBack.delete(el)
+      }
+    })
   }
   held.delete(store)
   const offs = [
@@ -211,6 +217,12 @@ function bindSheetInput(
 }
 
 const held = new WeakMap<object, boolean>()
+const takingBack = new WeakSet<EventTarget>()
+
+/** Whether a focus event is the sheet input taking back the focus it held, not a new focus. */
+function takesFocusBack(event: FocusEvent) {
+  return !!event.target && takingBack.has(event.target)
+}
 
 export {
   bindSheetInput,
@@ -220,4 +232,5 @@ export {
   type SheetConfig,
   sheetModal,
   sheetSnapPoints,
+  takesFocusBack,
 }

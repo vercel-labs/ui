@@ -918,6 +918,25 @@ test.describe("combobox with multiple", () => {
   })
 })
 
+test.describe("autocomplete that opens on focus", () => {
+  test("Escape closes the sheet, and the input taking focus back doesn't open it again", async ({
+    page,
+    open,
+  }) => {
+    await open("autocomplete", { presentation: "sheet", focus: "" })
+    const input = sheets[5].trigger(page)
+    await input.focus()
+    await expect(sheets[5].popup(page)).toBeVisible()
+    await input.focus()
+    await page.keyboard.type("a")
+    await page.keyboard.press("Escape")
+    await expect(sheets[5].popup(page)).toBeHidden()
+    await expect(input).toBeFocused()
+    await expect(input).toHaveAttribute("aria-expanded", "false")
+    await expect(input).toHaveValue("a")
+  })
+})
+
 test.describe("menu drill-in", () => {
   test.beforeEach(async ({ open, page }) => {
     await open("menu", { presentation: "sheet" })

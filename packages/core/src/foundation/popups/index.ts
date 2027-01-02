@@ -79,6 +79,7 @@ export {
   type SheetConfig,
   sheetModal,
   sheetSnapPoints,
+  takesFocusBack,
 } from "./presentation"
 export {
   attachSheet,

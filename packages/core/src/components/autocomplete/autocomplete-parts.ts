@@ -18,7 +18,10 @@ import type {
   AutocompleteState,
 } from "./autocomplete-api"
 import { openerOf } from "../../foundation/popups/popup"
-import { bindSheetInput } from "../../foundation/popups/presentation"
+import {
+  bindSheetInput,
+  takesFocusBack,
+} from "../../foundation/popups/presentation"
 import { watchFieldsets } from "../../foundation/forms/form"
 import { type ListData } from "../../foundation/lists/listbox"
 import {
@@ -154,7 +157,11 @@ const autocompleteSlots = (
     on: {
       ...field.on,
       focusin(event, { api, store }) {
-        if (api.internal.options().openOnFocus && !store.get().open) {
+        if (
+          api.internal.options().openOnFocus &&
+          !store.get().open &&
+          !takesFocusBack(event)
+        ) {
           api.internal.show({ event, by: "keyboard", reason: "trigger-focus" })
         }
       },
