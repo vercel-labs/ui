@@ -512,7 +512,7 @@ function position(
     popup.style("top", at.top)
   }
 
-  function update() {
+  function update(remeasured = false) {
     if (stopped) {
       return false
     }
@@ -624,6 +624,26 @@ function position(
     // Placement works in screen pixels, and the popup's own styles in its
     // CSS pixels, which `zoom` or a scaled containing block make differ.
     const { scale } = box
+    const anchorWidth = `${a.width / scale.x}px`
+    const anchorHeight = `${a.height / scale.y}px`
+    const resized =
+      el.style.getPropertyValue("--anchor-width") !== anchorWidth ||
+      el.style.getPropertyValue("--anchor-height") !== anchorHeight
+    popup.style("--anchor-width", anchorWidth)
+    popup.style("--anchor-height", anchorHeight)
+    // A popup sized by its anchor, like `width: var(--anchor-width)`, is
+    // measured again at the anchor's new size, or it's placed at its old one.
+    if (
+      resized &&
+      !remeasured &&
+      (el.offsetWidth !== offsets.width || el.offsetHeight !== offsets.height)
+    ) {
+      last = ""
+      if (first && !settles) {
+        el.style.transition = transition
+      }
+      return update(true)
+    }
     let size = {
       width: exact.width * scale.x,
       height: exact.height * scale.y,
@@ -735,8 +755,6 @@ function position(
     popup.attribute("data-align", result.align)
     popup.style("--available-height", `${result.available.height / scale.y}px`)
     popup.style("--available-width", `${result.available.width / scale.x}px`)
-    popup.style("--anchor-width", `${a.width / scale.x}px`)
-    popup.style("--anchor-height", `${a.height / scale.y}px`)
     const [originX, originY] = transformOrigin(
       result.side,
       result.align,

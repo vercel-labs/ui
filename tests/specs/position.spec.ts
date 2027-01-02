@@ -530,6 +530,35 @@ for (const [placedBy, motion] of [
       .poll(() => sideAndBox(page))
       .toMatchObject({ side: "top", height: 198 })
   })
+
+  test(`a popup as wide as its anchor is centered on it from its first placement, placed by ${placedBy}`, async ({
+    page,
+  }) => {
+    const first = await page.evaluate(async (motion) => {
+      const stage = document.createElement("div")
+      stage.id = "probe-stage"
+      stage.innerHTML = `<div id="probe-anchor" style="position: fixed; left: 300px; top: 100px; width: 200px; height: 30px"></div><div id="probe-popup" popover="manual" style="box-sizing: border-box; width: var(--anchor-width); min-width: 100px; height: 50px; padding: 0; border: 0; ${motion}"></div>`
+      document.body.append(stage)
+      const popup = document.getElementById("probe-popup")!
+      popup.showPopover()
+      const { loadCoreModule } = window as unknown as {
+        loadCoreModule: (name: string) => Promise<{
+          position: (
+            anchor: Element,
+            el: HTMLElement,
+            options: object
+          ) => () => void
+        }>
+      }
+      const { position } = await loadCoreModule("position")
+      position(document.getElementById("probe-anchor")!, popup, {
+        align: "center",
+      })
+      const { x, width } = popup.getBoundingClientRect()
+      return { x, width }
+    }, motion)
+    expect(first).toEqual({ x: 300, width: 200 })
+  })
 }
 
 test("a popup capped by its own styles to the room below stays below", async ({
