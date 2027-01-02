@@ -21,6 +21,7 @@ import {
   dropIndex,
   gridDropIndex,
   movedTo,
+  shownPlaces,
 } from "../src/foundation/drag-and-drop/reorder"
 
 type SortableOptions = {
@@ -120,24 +121,28 @@ afterEach(() => {
 const tick = () => new Promise((resolve) => setTimeout(resolve))
 const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
 
-// Items 40px tall stacked from the top, by where each element is in the list now.
-function stackRects(list: HTMLElement) {
-  const top = (el: HTMLElement) => [...list.children].indexOf(el) * 40
+// Items 40px tall stacked down from `start`, by where each element is among
+// the shown ones now. A hidden one draws no box.
+function stackRects(list: HTMLElement, start = 0) {
+  const top = (el: HTMLElement) =>
+    [...list.children]
+      .filter((child) => !(child as HTMLElement).hidden)
+      .indexOf(el) * 40
+  const rect = (el: HTMLElement) =>
+    el.hidden ? new DOMRect() : new DOMRect(0, start + top(el), 100, 40)
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
     function (this: HTMLElement) {
-      return {
-        top: top(this),
-        left: 0,
-        width: 100,
-        height: 40,
-        bottom: top(this) + 40,
-        right: 100,
-      } as DOMRect
+      return rect(this)
+    }
+  )
+  vi.spyOn(HTMLElement.prototype, "getClientRects").mockImplementation(
+    function (this: HTMLElement) {
+      return (this.hidden ? [] : [rect(this)]) as unknown as DOMRectList
     }
   )
   vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(
     function (this: HTMLElement) {
-      return top(this)
+      return this.hidden ? 0 : top(this)
     }
   )
 }
@@ -857,6 +862,69 @@ describe("createReorder with a pointer", () => {
   })
 })
 
+describe("createReorder with hidden items", () => {
+  test("a hidden item takes no place, so an item dragged a few pixels keeps its place", async () => {
+    const { instance, list, els } = render({
+      defaultValue: ["a", "b", "c", "d"],
+    })
+    els.get("c")!.hidden = true
+    stackRects(list)
+    await tick()
+    pointer("pointerdown", { target: els.get("a"), x: 10, y: 20 })
+    pointer("pointermove", { x: 10, y: 26 })
+    await frame()
+    await tick()
+    pointer("pointerup", { x: 10, y: 26 })
+    expect(instance.get().value).toEqual(["a", "b", "c", "d"])
+  })
+
+  test("with every other item hidden, a dragged item keeps its place", async () => {
+    const { instance, list, els } = render({
+      defaultValue: ["a", "b", "c", "d"],
+    })
+    for (const key of ["b", "c", "d"]) {
+      els.get(key)!.hidden = true
+    }
+    stackRects(list)
+    await tick()
+    pointer("pointerdown", { target: els.get("a"), x: 10, y: 20 })
+    pointer("pointermove", { x: 10, y: 26 })
+    await frame()
+    await tick()
+    pointer("pointerup", { x: 10, y: 26 })
+    expect(instance.get().value).toEqual(["a", "b", "c", "d"])
+  })
+
+  test("an item dragged above the first shown one comes first", async () => {
+    const { instance, list, els } = render({
+      defaultValue: ["a", "b", "c", "d"],
+    })
+    els.get("c")!.hidden = true
+    stackRects(list, 100)
+    await tick()
+    pointer("pointerdown", { target: els.get("d"), x: 10, y: 200 })
+    pointer("pointermove", { x: 10, y: 110 })
+    await frame()
+    await tick()
+    pointer("pointerup", { x: 10, y: 110 })
+    expect(instance.get().value).toEqual(["d", "a", "b", "c"])
+  })
+
+  test("arrows move an item past the next shown item, over hidden ones", async () => {
+    const { instance, list, els, press } = render({
+      defaultValue: ["a", "b", "c", "d"],
+    })
+    els.get("c")!.hidden = true
+    stackRects(list)
+    await tick()
+    els.get("b")!.focus()
+    press(" ")
+    press("ArrowDown")
+    press(" ")
+    expect(instance.get().value).toEqual(["a", "c", "d", "b"])
+  })
+})
+
 describe("createReorder with step", () => {
   function recordSteps(view: () => ReturnType<typeof render>) {
     const steps: { before: string[]; after: string[] }[] = []
@@ -1014,6 +1082,13 @@ describe("the pure pieces", () => {
     expect(gridDropIndex(rects, { x: 290, y: 70 })).toBe(6)
     expect(gridDropIndex(rects, { x: 0, y: 200 })).toBe(6)
     expect(gridDropIndex(rects, { x: 140, y: 10 }, { reversed: true })).toBe(2)
+  })
+
+  test("shownPlaces counts places by the shown keys, each hidden one standing with the next shown", () => {
+    const places = shownPlaces(["a", "b", "c", "d"], new Set(["a", "c"]))
+    expect(places.count).toBe(2)
+    expect([0, 1, 2, 3, 4].map(places.placeOf)).toEqual([0, 0, 1, 1, 2])
+    expect([0, 1, 2].map(places.indexFor)).toEqual([0, 2, 4])
   })
 
   test("columnsOf counts the items on the first row", () => {

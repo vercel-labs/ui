@@ -12,7 +12,7 @@ import { createDraftMove, keepingFocus } from "./draft-move"
 import { isRTL } from "../platform/env"
 import { createDragSession, dragThreshold } from "./pointer"
 import { labelOf } from "../text/typeahead"
-import { dropIndex } from "./reorder"
+import { dropIndex, hiddenKeys, shownPlaces } from "./reorder"
 
 /**
  * Every list's item keys, in order, by the list's key.
@@ -368,8 +368,9 @@ function createTransfer<State extends object>(
   // The list under a point: the one containing it, else the nearest across.
   function listAt(x: number, y: number) {
     let best: { list: string; distance: number } | undefined
+    const hidden = hiddenKeys(lists)
     for (const [list, el] of lists) {
-      if (!el.isConnected) {
+      if (!el.isConnected || hidden.has(list)) {
         continue
       }
       const rect = el.getBoundingClientRect()
@@ -407,13 +408,18 @@ function createTransfer<State extends object>(
       const others = (current.lists[list] ?? []).filter(
         (k) => !current.keys.includes(k)
       )
-      // In a list that renders only the items in view, an item it leaves out
-      // stands with the next one it renders. Those before the first are passed.
+      // An item that isn't shown, or that a list rendering only the items in
+      // view leaves out, stands with the next one shown. Those left out before
+      // the first rendered are passed.
+      const hidden = hiddenKeys(
+        [...others, ...current.keys].map((k) => [k, items.get(k)] as const)
+      )
       const middles = new Array<number>(others.length)
       let next = Infinity
       for (let index = others.length - 1; index >= 0; index--) {
-        const rect = items.get(others[index])?.getBoundingClientRect()
-        if (rect) {
+        const el = items.get(others[index])
+        if (el && !hidden.has(others[index])) {
+          const rect = el.getBoundingClientRect()
           next = rect.top + rect.height / 2
         }
         middles[index] = next
@@ -576,20 +582,32 @@ function createTransfer<State extends object>(
         cancel()
       } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
         event.preventDefault()
-        moveTo(list, index + (event.key === "ArrowUp" ? -1 : 1))
+        const others = current.lists[list].filter(
+          (k) => !current.keys.includes(k)
+        )
+        const places = shownPlaces(
+          others,
+          hiddenKeys(current.lists[list].map((k) => [k, items.get(k)] as const))
+        )
+        const from = places.placeOf(index)
+        const to = from + (event.key === "ArrowUp" ? -1 : 1)
+        if (to >= 0 && to <= places.count) {
+          moveTo(list, places.indexFor(to))
+        }
       } else if (event.key === "Home" || event.key === "End") {
         event.preventDefault()
         moveTo(list, event.key === "Home" ? 0 : current.lists[list].length)
       } else if (across && !modified) {
         event.preventDefault()
         const names = order()
-        // The next list that takes it, at about the same height.
+        const hidden = hiddenKeys(lists)
+        // The next list shown that takes it, at about the same height.
         for (
           let i = names.indexOf(list) + across;
           i >= 0 && i < names.length;
           i += across
         ) {
-          if (moveTo(names[i], index)) {
+          if (!hidden.has(names[i]) && moveTo(names[i], index)) {
             break
           }
         }

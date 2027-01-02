@@ -72,6 +72,8 @@ function rectBox(
       x: left,
       y: top,
     }) as DOMRect
+  el.getClientRects = () =>
+    [el.getBoundingClientRect()] as unknown as DOMRectList
   parent.append(el)
   return el
 }
@@ -1146,6 +1148,135 @@ describe("createTransfer", () => {
     document.dispatchEvent(pointer("pointerup", 50, 55))
     expect(set).toHaveBeenCalledTimes(1)
     expect(instance.get().lists.todo.indexOf("x")).toBe(5)
+  })
+})
+
+describe("createTransfer with hidden lists and cards", () => {
+  type BoardState = { lists: TransferLists; moving: TransferDraft | null }
+  const board = definePrimitive({
+    name: "kanban",
+    options: { lists: "value" },
+    state: (options: { lists: TransferLists }): BoardState => ({
+      lists: options.lists,
+      moving: null,
+    }),
+    sync: (options) => ({ lists: options.lists }),
+    api: (context) => ({
+      transfer: createTransfer<BoardState>(context, {
+        key: "lists",
+        draft: "moving",
+        set: (value) => {
+          context.store.set({ lists: value })
+          return true
+        },
+      }),
+    }),
+    slots: (slot) => ({
+      card: slot<{ value: string }>({ props: { value: "string" } }),
+    }),
+  })
+
+  // A part that isn't shown, like one with `hidden`: jsdom gives it no box.
+  const hiddenBox = (parent: Element = document.body) =>
+    parent.appendChild(document.createElement("div"))
+
+  const drag = async (
+    transfer: { pointerdown: (event: PointerEvent, key: string) => void },
+    key: string,
+    from: { x: number; y: number },
+    to: { x: number; y: number }
+  ) => {
+    document.elementsFromPoint = () => []
+    cleanups.push(
+      () => delete (document as Partial<Document>).elementsFromPoint
+    )
+    transfer.pointerdown(pointer("pointerdown", from.x, from.y), key)
+    document.dispatchEvent(pointer("pointermove", from.x - 10, from.y))
+    await frame()
+    document.dispatchEvent(pointer("pointermove", to.x, to.y))
+    await frame()
+    document.dispatchEvent(pointer("pointerup", to.x, to.y))
+  }
+
+  test("a card dropped outside every list lands in the nearest one shown", async () => {
+    const instance = board({
+      id: "k",
+      lists: { todo: ["a"], archive: [], done: ["x"] },
+    })
+    cleanups.push(() => instance.destroy())
+    const { transfer } = instance.api
+    const todo = rectBox(100, 100, 100, 200)
+    const done = rectBox(220, 100, 100, 200)
+    cleanups.push(
+      transfer.bindList(todo, "todo"),
+      transfer.bindList(hiddenBox(), "archive"),
+      transfer.bindList(done, "done"),
+      transfer.bindItem(rectBox(100, 100, 100, 40, todo), "a"),
+      transfer.bindItem(rectBox(220, 100, 100, 40, done), "x")
+    )
+    await drag(transfer, "x", { x: 270, y: 120 }, { x: 5, y: 5 })
+    expect(instance.get().lists).toEqual({
+      todo: ["x", "a"],
+      archive: [],
+      done: [],
+    })
+  })
+
+  test("a card dragged above the first card shown in a list comes first", async () => {
+    const instance = board({
+      id: "k",
+      lists: { todo: ["a", "b"], done: ["x"] },
+    })
+    cleanups.push(() => instance.destroy())
+    const { transfer } = instance.api
+    const todo = rectBox(0, 100, 100, 200)
+    const done = rectBox(120, 100, 100, 200)
+    cleanups.push(
+      transfer.bindList(todo, "todo"),
+      transfer.bindList(done, "done"),
+      transfer.bindItem(rectBox(0, 100, 100, 40, todo), "a"),
+      transfer.bindItem(hiddenBox(todo), "b"),
+      transfer.bindItem(rectBox(120, 100, 100, 40, done), "x")
+    )
+    await drag(transfer, "x", { x: 170, y: 120 }, { x: 50, y: 105 })
+    expect(instance.get().lists.todo).toEqual(["x", "a", "b"])
+  })
+
+  test("Left and Right pass over a hidden list", () => {
+    const instance = board({
+      id: "k",
+      lists: { todo: ["a"], archive: [], done: [] },
+    })
+    cleanups.push(() => instance.destroy())
+    const { transfer } = instance.api
+    cleanups.push(
+      transfer.bindList(rectBox(0, 0, 100, 200), "todo"),
+      transfer.bindList(hiddenBox(), "archive"),
+      transfer.bindList(rectBox(120, 0, 100, 200), "done")
+    )
+    transfer.keydown(key(" "), "a")
+    transfer.keydown(key("ArrowRight"), "a")
+    expect(transfer.lists(instance.get()).done).toEqual(["a"])
+    transfer.keydown(key("ArrowLeft"), "a")
+    expect(transfer.lists(instance.get()).todo).toEqual(["a"])
+  })
+
+  test("Up and Down pass over a hidden card", () => {
+    const instance = board({ id: "k", lists: { todo: ["a", "b", "c"] } })
+    cleanups.push(() => instance.destroy())
+    const { transfer } = instance.api
+    const todo = rectBox(0, 0, 100, 200)
+    cleanups.push(
+      transfer.bindList(todo, "todo"),
+      transfer.bindItem(rectBox(0, 0, 100, 40, todo), "a"),
+      transfer.bindItem(hiddenBox(todo), "b"),
+      transfer.bindItem(rectBox(0, 50, 100, 40, todo), "c")
+    )
+    transfer.keydown(key(" "), "a")
+    transfer.keydown(key("ArrowDown"), "a")
+    expect(transfer.lists(instance.get()).todo).toEqual(["b", "c", "a"])
+    transfer.keydown(key("ArrowUp"), "a")
+    expect(transfer.lists(instance.get()).todo).toEqual(["a", "b", "c"])
   })
 })
 

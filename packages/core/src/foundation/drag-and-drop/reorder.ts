@@ -178,6 +178,32 @@ function gridDropIndex(
   return index
 }
 
+// An element with `display: none` draws no box. With no layout at all, as in
+// jsdom, none counts as hidden.
+function hiddenKeys(entries: Iterable<readonly [string, Element | undefined]>) {
+  const hidden = new Set<string>()
+  let laidOut = false
+  for (const [key, el] of entries) {
+    if (el?.getClientRects().length) {
+      laidOut = true
+    } else if (el) {
+      hidden.add(key)
+    }
+  }
+  return laidOut ? hidden : new Set<string>()
+}
+
+// Places among `keys` counted by the shown ones. A hidden key stands with the
+// next shown key, so the place before that key is before the hidden ones too.
+function shownPlaces(keys: readonly string[], hidden: ReadonlySet<string>) {
+  const shown = keys.flatMap((key, index) => (hidden.has(key) ? [] : [index]))
+  return {
+    count: shown.length,
+    placeOf: (index: number) => shown.filter((at) => at < index).length,
+    indexFor: (place: number) => (place > 0 ? shown[place - 1] + 1 : 0),
+  }
+}
+
 // How many items the first row of a grid holds, from their tops.
 function columnsOf(tops: readonly number[]) {
   let count = 0
@@ -352,7 +378,7 @@ function createReorder<State extends object, Props = any>(
 
   // How far a key moves the picked-up block: along the line, or in a grid,
   // Left and Right by one and Up and Down by a row.
-  function stepOf(key: string, rtl: boolean) {
+  function stepOf(key: string, rtl: boolean, hidden: ReadonlySet<string>) {
     const kind = orientation()
     if (kind !== "grid") {
       return stepFor(key, kind, rtl)
@@ -361,7 +387,10 @@ function createReorder<State extends object, Props = any>(
       return stepFor(key, "horizontal", rtl)
     }
     const columns = columnsOf(
-      items.list().map(({ el }) => el.getBoundingClientRect().top)
+      items
+        .list()
+        .filter((item) => !hidden.has(item.key))
+        .map(({ el }) => el.getBoundingClientRect().top)
     )
     return key === "ArrowUp" ? -columns : columns
   }
@@ -380,7 +409,15 @@ function createReorder<State extends object, Props = any>(
   ) {
     const current = draft()
     const moving = current?.keys ?? []
-    const others = items.list().filter((item) => !moving.includes(item.key))
+    const hidden = hiddenKeys(
+      items.list().map(({ key, el }) => [key, el] as const)
+    )
+    const rest = items.list().filter((item) => !moving.includes(item.key))
+    const places = shownPlaces(
+      rest.map(({ key }) => key),
+      hidden
+    )
+    const others = rest.filter((item) => !hidden.has(item.key))
     const rects = others.map(({ el }) => el.getBoundingClientRect())
     const kind = orientation()
     const reversed = kind !== "vertical" && !!others[0] && isRTL(others[0].el)
@@ -402,7 +439,8 @@ function createReorder<State extends object, Props = any>(
       : [at(left, centerY), at(left + rect.width, centerY)]
     const back = Math.min(...edges)
     const ahead = Math.max(...edges)
-    const index = current ? current.order.indexOf(current.keys[0]) : 0
+    const from = current ? current.order.indexOf(current.keys[0]) : 0
+    const index = places.placeOf(from)
     const next =
       ahead > index && back < index
         ? at(centerX, centerY)
@@ -412,7 +450,7 @@ function createReorder<State extends object, Props = any>(
             ? back
             : index
     if (next === index) {
-      return index
+      return from
     }
     // Items still gliding or not yet rendered in their new places read as if
     // the last move hadn't happened, so turning back waits for the pointer, or
@@ -429,11 +467,11 @@ function createReorder<State extends object, Props = any>(
           ? dy
           : dx
       if ((forward ? along : -along) <= dragThreshold) {
-        return index
+        return from
       }
     }
     turn = { x: travelX, y: travelY, forward }
-    return next
+    return places.indexFor(next)
   }
 
   // The pointer drag in progress, which the instance ends if it's destroyed mid-drag.
@@ -646,21 +684,29 @@ function createReorder<State extends object, Props = any>(
       }
       const target =
         event.target instanceof HTMLElement ? event.target : undefined
+      const hidden = hiddenKeys(
+        items.list().map(({ key: item, el }) => [item, el] as const)
+      )
       const step = modified
         ? undefined
-        : stepOf(event.key, !!target && isRTL(target))
+        : stepOf(event.key, !!target && isRTL(target), hidden)
       if (step !== undefined) {
         event.preventDefault()
+        const places = shownPlaces(
+          current.order.filter((item) => !current.keys.includes(item)),
+          hidden
+        )
         // The block's place among the other items, and how many places there are.
-        const index = current.order.indexOf(current.keys[0])
-        const count = current.order.length - current.keys.length + 1
+        const index = places.placeOf(current.order.indexOf(current.keys[0]))
+        const count = places.count + 1
         // A row up or down from the first or last row stays put.
         const off =
           typeof step === "number" &&
           Math.abs(step) > 1 &&
           (index + step < 0 || index + step >= count)
-        if (!off) {
-          moveTo(moveIndex(index, step, count, false))
+        const next = moveIndex(index, step, count, false)
+        if (!off && next !== index) {
+          moveTo(places.indexFor(next))
         }
       } else if (event.key === " " || event.key === "Enter") {
         event.preventDefault()
@@ -719,6 +765,7 @@ export {
   createReorder,
   dropIndex,
   gridDropIndex,
+  hiddenKeys,
   movedTo,
   type Reorder,
   type ReorderDraft,
@@ -727,4 +774,5 @@ export {
   type ReorderOptions,
   type ReorderOrientation,
   type ReorderReason,
+  shownPlaces,
 }
