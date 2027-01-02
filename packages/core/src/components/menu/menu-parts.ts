@@ -28,7 +28,7 @@ import { arrowPart } from "../../foundation/lists/listbox-parts"
 import { checkedAttrs, idPart, openAttrs } from "../../foundation/kernel/attrs"
 import { on, selectEvent } from "../../foundation/kernel/events"
 import { changeSource } from "../../foundation/kernel/input-source"
-import { trackInput } from "../../foundation/kernel/modality"
+import { sourceOf, trackInput } from "../../foundation/kernel/modality"
 import {
   awake,
   firstAsleep,
@@ -341,12 +341,14 @@ const menuSlots = (slot: SlotFactory<MenuState, MenuApi>) => ({
           event,
         })
       }
-      // A click with no press before it came from the keyboard or a screen reader.
+      // A click with no press before it came from the keyboard or a screen
+      // reader, or from a mouse or pen whose press the page prevented.
       if (api.isOpen()) {
         api.hide({ reason: "trigger-press", event })
       } else {
+        const pointer = !!event && /^(mouse|pen)$/.test(sourceOf(event))
         api.show({
-          focus: "first",
+          focus: pointer ? "popup" : "first",
           event,
           reason: "trigger-press",
           trigger: key,
