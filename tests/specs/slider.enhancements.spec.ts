@@ -129,7 +129,7 @@ test(
 )
 
 test(
-  "touch drags on the control never scroll the page",
+  "a touch on a horizontal slider's control leaves vertical swipes to the page",
   { tag: "@enhancement" },
   async ({ page, open }) => {
     await open("slider")
@@ -137,7 +137,7 @@ test(
       .locator(".slider-control")
       .first()
       .evaluate((el) => getComputedStyle(el).touchAction)
-    expect(touchAction).toBe("none")
+    expect(touchAction).toBe("pan-y")
   }
 )
 

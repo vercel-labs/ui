@@ -4,6 +4,8 @@
 export { type AutoScrollOptions, createAutoScroll } from "./auto-scroll"
 export {
   bindDrag,
+  type BindDragOptions,
+  claimPress,
   createDragSession,
   type DragSession,
   dragThreshold,

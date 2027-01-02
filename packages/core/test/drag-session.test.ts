@@ -137,6 +137,20 @@ describe("createDragSession", () => {
     }
   )
 
+  test("a press waiting in startOnMove that loses focus stops waiting, so a hovering pen moves nothing", () => {
+    const { drags, el } = session()
+    const pick = vi.fn(() => true)
+    const down = press("pointerdown", { pointerType: "pen" })
+    drags.accepts(down)
+    drags.startOnMove(el, down, { pick, onMove: () => {}, onEnd: () => {} })
+    window.dispatchEvent(new Event("blur"))
+    document.dispatchEvent(
+      press("pointermove", { pointerType: "pen", buttons: 0, clientX: 20 })
+    )
+    expect(pick).not.toHaveBeenCalled()
+    expect(drags.accepts(press("pointerdown", { pointerId: 2 }))).toBe(true)
+  })
+
   test("a press startOnMove lets go of, like a scroll, leaves the way clear for the next", () => {
     const { drags, el } = session()
     const onEnd = vi.fn()
@@ -202,19 +216,20 @@ test("a new press on a slider ends a drag that missed its release, and takes ove
   const onValueCommit = vi.fn()
   const mounted = mountSlider({ onValueCommit })
   destroy.push(mounted.unmount)
+  const mouse = { pointerType: "mouse", clientY: 5 }
   mounted
     .part("control")!
-    .dispatchEvent(press("pointerdown", { clientX: 10, clientY: 5 }))
+    .dispatchEvent(press("pointerdown", { ...mouse, clientX: 10 }))
   expect(mounted.state.value).toBe(10)
   mounted
     .part("control")!
     .dispatchEvent(
-      press("pointerdown", { pointerId: 2, clientX: 80, clientY: 5 })
+      press("pointerdown", { ...mouse, pointerId: 2, clientX: 80 })
     )
   expect(mounted.state.value).toBe(80)
   expect(onValueCommit).toHaveBeenCalledTimes(1)
   document.dispatchEvent(
-    press("pointerup", { pointerId: 2, clientX: 80, clientY: 5 })
+    press("pointerup", { ...mouse, pointerId: 2, clientX: 80 })
   )
   expect(onValueCommit).toHaveBeenCalledTimes(2)
 })
@@ -332,6 +347,7 @@ test("a second finger on a slider mid-drag leaves the value to the first", async
   mounted
     .part("control")!
     .dispatchEvent(press("pointerdown", { clientX: 10, clientY: 5 }))
+  document.dispatchEvent(press("pointermove", { clientX: 30, clientY: 5 }))
   mounted.part("control")!.dispatchEvent(
     press("pointerdown", {
       pointerId: 2,
@@ -349,7 +365,7 @@ test("a second finger on a slider mid-drag leaves the value to the first", async
     })
   )
   await frame()
-  expect(mounted.state.value).toBe(10)
+  expect(mounted.state.value).toBe(30)
 })
 
 test("a held stepper that leaves the page stops for good, and its release commits nothing", () => {
@@ -468,23 +484,27 @@ test("a scrollbar drag the browser cancels leaves the content where the drag too
   expect(metrics.y.position).toBe(dragged)
 })
 
-test("a slider drag the browser cancels still commits where it got to", async () => {
+test("a slider's mouse drag the browser cancels still commits where it got to", async () => {
   const onValueCommit = vi.fn()
   const mounted = mountSlider({ onValueCommit })
   destroy.push(mounted.unmount)
+  const mouse = { pointerType: "mouse", clientY: 5 }
   mounted
     .part("control")!
-    .dispatchEvent(press("pointerdown", { clientX: 10, clientY: 5 }))
-  document.dispatchEvent(press("pointermove", { clientX: 40, clientY: 5 }))
+    .dispatchEvent(press("pointerdown", { ...mouse, clientX: 10 }))
+  document.dispatchEvent(press("pointermove", { ...mouse, clientX: 40 }))
   await frame()
-  document.dispatchEvent(press("pointercancel", { clientX: 40, clientY: 5 }))
+  document.dispatchEvent(press("pointercancel", { ...mouse, clientX: 40 }))
   expect(onValueCommit).toHaveBeenCalledTimes(1)
   expect(onValueCommit.mock.calls[0][0]).toBe(40)
 })
 
-test.each(["pointerup", "pointercancel"])(
-  "a %s that a parent stops still ends a slider's drag, and commits where it got to",
-  async (type) => {
+test.each([
+  ["pointerup", 70],
+  ["pointercancel", 0],
+])(
+  "a %s that a parent stops still ends a slider's pen drag, which ends at %i",
+  async (type, ended) => {
     const onValueCommit = vi.fn()
     const mounted = mountSlider({ onValueCommit })
     destroy.push(mounted.unmount)
@@ -500,8 +520,10 @@ test.each(["pointerup", "pointercancel"])(
     )
     await frame()
     expect(mounted.state.active).toBeNull()
-    expect(mounted.state.value).toBe(70)
-    expect(onValueCommit.mock.calls.map(([value]) => value)).toEqual([70])
+    expect(mounted.state.value).toBe(ended)
+    expect(onValueCommit.mock.calls.map(([value]) => value)).toEqual(
+      ended ? [ended] : []
+    )
   }
 )
 
@@ -510,13 +532,14 @@ test("a new press on a slider that the old drag's commit disabled, like through 
     onValueCommit: () => mounted.api.internal.setFormDisabled(true),
   })
   destroy.push(mounted.unmount)
+  const mouse = { pointerType: "mouse", clientY: 5 }
   mounted
     .part("control")!
-    .dispatchEvent(press("pointerdown", { clientX: 10, clientY: 5 }))
+    .dispatchEvent(press("pointerdown", { ...mouse, clientX: 10 }))
   mounted
     .part("control")!
     .dispatchEvent(
-      press("pointerdown", { pointerId: 2, clientX: 80, clientY: 5 })
+      press("pointerdown", { ...mouse, pointerId: 2, clientX: 80 })
     )
   expect(mounted.state.value).toBe(10)
 })

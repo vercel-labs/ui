@@ -2,8 +2,11 @@
 // parts and their attributes are in slider.ts, the pure decisions in slider-values.ts.
 import { orientationOf } from "../../foundation/focus/collection"
 import {
+  claimPress,
   createDragSession,
+  isDrag,
   swallowNextClick,
+  type BindDragOptions,
 } from "../../foundation/drag-and-drop/pointer"
 import { isRTL } from "../../foundation/platform/env"
 import {
@@ -332,18 +335,52 @@ function sliderApiBody(
           const { min, max } = range()
           return min + along(x, y) * (max - min)
         }
-        // No text selection, and no native focus that would land elsewhere.
-        event.preventDefault()
-        const focused = api.internal.begin(
-          valueAt(along(event.clientX, event.clientY), range()),
-          thumb,
-          event
-        )
-        thumbInput(focused)?.focus(pointerFocus)
-        drags.start(control, event, {
+        const grab = () => {
+          const at = along(event.clientX, event.clientY)
+          const focused = api.internal.begin(valueAt(at, range()), thumb, event)
+          thumbInput(focused)?.focus(pointerFocus)
+        }
+        const follow: BindDragOptions = {
           onMove: (sample) =>
             api.internal.move(past(sample.x, sample.y), sample.event),
           onEnd: (end) => api.internal.end(end),
+        }
+        // No text selection, and no native focus that would land elsewhere.
+        event.preventDefault()
+        if (event.pointerType === "mouse") {
+          grab()
+          drags.start(control, event, follow)
+          return
+        }
+        // Like a native range, a touch or pen waits for its first move: across
+        // the track it scrolls the page, along it it drags. A tap moves the thumb.
+        claimPress(event)
+        drags.startOnMove(control, event, {
+          ...follow,
+          pick(move) {
+            const dx = Math.abs(move.clientX - event.clientX)
+            const dy = Math.abs(move.clientY - event.clientY)
+            if (!isDrag(dx, dy) || dx === dy) {
+              return undefined
+            }
+            if (isLocked(store.get()) || (vertical ? dx > dy : dy > dx)) {
+              return false
+            }
+            grab()
+            api.internal.move(past(move.clientX, move.clientY), move)
+            return true
+          },
+          onTap(up) {
+            if (!isLocked(store.get())) {
+              grab()
+              api.internal.end(up)
+            }
+          },
+          // The browser took the touch for a scroll after all.
+          onEnd: (end) =>
+            end.type === "pointercancel"
+              ? api.internal.revert()
+              : api.internal.end(end),
         })
       },
       // Starts a drag at a value: on a thumb, which keeps its offset from the
@@ -417,6 +454,20 @@ function sliderApiBody(
           commit(ended.start, ended.reason, event, ended.index)
         }
       },
+      // Ends the drag with the value it started from, and commits nothing.
+      revert() {
+        const ended = gesture
+        gesture = undefined
+        store.set({ active: null })
+        if (ended) {
+          setValues(
+            valuesOf(ended.start),
+            ended.reason,
+            ended.event,
+            ended.index
+          )
+        }
+      },
       // A screen reader's adjustment through the thumb's native range input,
       // like a swipe on iOS. It commits at once.
       adjust(index: number, target: number, event: Event) {
@@ -445,17 +496,9 @@ function sliderApiBody(
         if (event.key === "Escape" && gesture) {
           event.preventDefault()
           event.stopPropagation()
-          const ended = gesture
-          gesture = undefined
+          swallowNextClick(input.ownerDocument, true, gesture.pointerId)
+          api.internal.revert()
           drags.cancel()
-          swallowNextClick(input.ownerDocument, true, ended.pointerId)
-          store.set({ active: null })
-          setValues(
-            valuesOf(ended.start),
-            ended.reason,
-            ended.event,
-            ended.index
-          )
           return
         }
         const current = values()[index] ?? state.min
@@ -566,8 +609,8 @@ function sliderApiBody(
     if (!gesture || !isLocked(store.get())) {
       return
     }
+    api.internal.end(gesture.event)
     drags.cancel()
-    api.internal.end()
   })
 
   return api

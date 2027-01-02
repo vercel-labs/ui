@@ -451,9 +451,13 @@ const sliderPrimitive = /* @__PURE__ */ definePrimitive({
     }),
 
     // Where presses land. A press on the track moves the nearest thumb there.
+    // A swipe across the track scrolls the page, like a native range's.
     control: slot<{}, SliderState>({
       state: sliderState,
-      attrs: (state) => ({ ...dataAttrs(state), style: "touch-action:none" }),
+      attrs: (state) => ({
+        ...dataAttrs(state),
+        style: `touch-action:${state.orientation === "vertical" ? "pan-x" : "pan-y"}`,
+      }),
       on: {
         pointerdown: (event, { api, el }) =>
           el && api.internal.press(event, el),
