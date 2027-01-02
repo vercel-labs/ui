@@ -261,7 +261,8 @@ const menuSlots = (slot: SlotFactory<MenuState, MenuApi>) => ({
         ) {
           return
         }
-        if (triggerDisabled(store.get(), props)) {
+        // A disabled button still gets pointerdown; only its click is held back.
+        if (triggerDisabled(store.get(), props) || el!.matches(":disabled")) {
           return
         }
         // Mouse and pen open on press, like native menus. The click that follows is ignored.
