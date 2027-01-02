@@ -369,7 +369,17 @@ function createTokenView(
     ) {
       return
     }
-    selected.setBaseAndExtent(startNode, startOffset, endNode, endOffset)
+    // Shift+Arrow moves the focus, so a selection made backward stays backward.
+    const isBackward =
+      !!current &&
+      !current.collapsed &&
+      selected.focusNode === current.startContainer &&
+      selected.focusOffset === current.startOffset
+    if (isBackward) {
+      selected.setBaseAndExtent(endNode, endOffset, startNode, startOffset)
+    } else {
+      selected.setBaseAndExtent(startNode, startOffset, endNode, endOffset)
+    }
   }
 
   // The caret's rectangle at an offset. A collapsed range in a non-empty text

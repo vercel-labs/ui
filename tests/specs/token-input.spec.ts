@@ -210,6 +210,34 @@ test.describe("tokens", () => {
     expect(await text(page)).toBe("ab|[@a.ts](file:src/a.ts)^cd")
   })
 
+  test("Shift+ArrowLeft extends a selection made leftward into a token", async ({
+    page,
+    open,
+  }) => {
+    await open("token-input", { value: "ab[@a.ts](file:src/a.ts)cd" })
+    await editor(page).focus()
+    await editor(page).evaluate(async (el) => {
+      const host = el.querySelector("[data-slot='token-input-host']")!
+      const label = document.createTreeWalker(host, NodeFilter.SHOW_TEXT, {
+        acceptNode: (node) =>
+          node.textContent ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP,
+      })
+      const snapped = new Promise((resolve) =>
+        document.addEventListener("selectionchange", resolve, { once: true })
+      )
+      getSelection()!.setBaseAndExtent(
+        el,
+        el.childNodes.length,
+        label.nextNode()!,
+        1
+      )
+      await snapped
+    })
+    await page.keyboard.press("Shift+ArrowLeft")
+    await page.keyboard.type("|")
+    expect(await text(page)).toBe("a|")
+  })
+
   test("the caret can sit between two adjacent tokens", async ({
     page,
     open,
