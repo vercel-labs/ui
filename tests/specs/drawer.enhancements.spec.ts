@@ -227,6 +227,34 @@ test.describe("focus", { tag: "@enhancement" }, () => {
     await expect(list).toBeFocused()
     expect(await list.evaluate((el) => el.scrollTop)).toBe(0)
   })
+
+  test("a field focused below the view scrolls in as far as the area's scroll-padding", async ({
+    page,
+    open,
+  }) => {
+    await open("drawer", { snap: "1", scroll: "" })
+    await openDrawer(page)
+    await waitForRest(page)
+    const list = page.getByRole("list", { name: "Activity" })
+    await list.evaluate((el) => {
+      el.style.scrollPaddingBottom = "40px"
+      const bottom = el.getBoundingClientRect().bottom
+      const item = [...el.querySelectorAll("li")].find(
+        (li) => li.getBoundingClientRect().top > bottom
+      )!
+      item.id = "below"
+      item.tabIndex = 0
+      item.focus({ preventScroll: true })
+    })
+    const gap = () =>
+      list.evaluate(
+        (el) =>
+          el.getBoundingClientRect().bottom -
+          el.querySelector("#below")!.getBoundingClientRect().bottom
+      )
+    await expect.poll(gap).toBeGreaterThanOrEqual(39)
+    expect(await gap()).toBeLessThan(42)
+  })
 })
 
 // The pointer driver's own hand-off; on a touch screen `"auto"` would pick scroll snap.

@@ -554,13 +554,23 @@ function attachSheet(el: HTMLElement, input: SheetOptions) {
       visual ? visual.offsetTop + visual.height : view.innerHeight
     )
     const { top, bottom } = field.getBoundingClientRect()
-    const margin = 16
     const areaTop = area.getBoundingClientRect().top
+    const style = view.getComputedStyle(area)
+    // Each edge keeps at most half the room the field leaves, so a padding
+    // larger than the space above the keyboard can't push it past the other.
+    const room = (visibleBottom - areaTop - (bottom - top)) / 2
+    const margin = (side: "top" | "bottom") => {
+      const value = style.getPropertyValue(`scroll-padding-${side}`)
+      const padding = value.endsWith("%")
+        ? (parseFloat(value) / 100) * area.clientHeight
+        : parseFloat(value)
+      return Math.max(16, Math.min(padding || 0, room))
+    }
     const delta =
-      bottom + margin > visibleBottom
-        ? bottom + margin - visibleBottom
-        : top - margin < areaTop
-          ? top - margin - areaTop
+      bottom + margin("bottom") > visibleBottom
+        ? bottom + margin("bottom") - visibleBottom
+        : top - margin("top") < areaTop
+          ? top - margin("top") - areaTop
           : 0
     if (delta) {
       area.scrollBy({
