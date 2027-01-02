@@ -1,5 +1,17 @@
 # @ui-sdk/web
 
+## 0.1.0-beta.27
+
+### Patch Changes
+
+- 8513b73: A `tabindex` you pass now replaces a part's own, like a checkbox's, a toast's, a standalone menu trigger's or a file's remove button's, except on an item of a roving group, whose `tabindex` the group keeps managing. Items of `createRovingFocus` count as roving without declaring `focus: "roving"`.
+- 2a56517: Combobox and Autocomplete highlight the first match while typing by default, so Enter chooses it, as Command, Trigger Menu and a searchable Select already do. An item whose label is the text wins over an earlier partial match. With `allowCustomValue`, Combobox keeps it off unless you set it, so Enter keeps the typed text as blur does. Text set from code, cleared or emptied highlights nothing. Breaking: set `autoHighlight` to `false` to keep the old behavior, where Enter keeps the typed text until an arrow key highlights a match, like in a search field.
+- 4525e28: A disabled `<ui-field>` now disables the whole Select, Combobox or Autocomplete inside it, not only its control, so its list stays closed, and a select or combobox submits and requires nothing.
+- 70b0230: `items` and `emptyItems` on Combobox, Select, Autocomplete, Command and Listbox take a readonly array, like a list declared `as const`, and a group's `items` can be readonly too.
+- b63b282: A trigger's change no longer reads its `type` twice, so opening an accordion item or a select does no extra work.
+- 4e7ec82: In `@ui-sdk/web`, a tab added and selected a microtask after its tabs join the page, or after another tab was added, is now selected instead of the first tab.
+- Updated @ui-sdk/core to 0.1.0-beta.27
+
 ## 0.1.0-beta.26
 
 ### Minor Changes

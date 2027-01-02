@@ -1,5 +1,14 @@
 # @ui-sdk/angular
 
+## 0.1.0-beta.27
+
+### Patch Changes
+
+- e925d1e: In Angular, a toast is named by its title and described by its description when an update brings them, and stops pointing at one an update takes away.
+- 8513b73: A `tabindex` you pass now replaces a part's own, like a checkbox's, a toast's, a standalone menu trigger's or a file's remove button's, except on an item of a roving group, whose `tabindex` the group keeps managing. Items of `createRovingFocus` count as roving without declaring `focus: "roving"`.
+- b9e0f50: A Field no longer takes a control inside a Menu opened within it, as for a Popover, Dialog, Drawer or Hover Card. A Field Label or Field Error inside the content of one of these popups, or of a Combobox or Date Picker, still belongs to its Field: an error there had stopped showing. In Angular, a Field on the same element as a popup's content keeps its own control.
+- Updated @ui-sdk/core to 0.1.0-beta.27
+
 ## 0.1.0-beta.26
 
 ### Minor Changes

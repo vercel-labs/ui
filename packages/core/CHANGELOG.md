@@ -1,5 +1,144 @@
 # @ui-sdk/core
 
+## 0.1.0-beta.27
+
+### Minor Changes
+
+- 3903cc9: An agent's `press` with no arguments no longer presses a component named only by text from its row, like a link beside a row's one button. The step fails and gives the component's ref. A press that names the button too, like `{ ref: "Jane Doe", action: "press", args: ["Remove"] }`, works as before.
+- 8513b73: A `tabindex` you pass now replaces a part's own, like a checkbox's, a toast's, a standalone menu trigger's or a file's remove button's, except on an item of a roving group, whose `tabindex` the group keeps managing. Items of `createRovingFocus` count as roving without declaring `focus: "roving"`.
+- 5f74f36: A calendar or date picker with no selection, starting month or `today` renders no month on the server and picks today's month in the browser, so the server's clock never reaches the markup. The calendar's `month` state, `getMonth()` and the heading, Previous, Next and grid parts' `month` are `null` until then.
+- 6fa15f6: Shortcuts can be sequences, keys pressed one after another like `"g then i"`, each within a second of the one before. A shortcut on the first key, like `"g"`, waits until the sequence can't follow. `formatShortcut` shows the steps with a space between, `ariaKeyshortcuts` leaves sequences out, and a part whose `shortcut` is only a sequence has no `aria-keyshortcuts`.
+- 4e59fac: `createVirtualizer` takes `lanes`, for masonry grids: each row goes in the lane that ends first, and each item carries its `lane`.
+
+### Patch Changes
+
+- 15e4f4b: An agent can't change a component with `display: contents` whose controls are all inert when a part that only shows its value sits beside them, like a slider's value.
+- c1d53d0: An agent can't change a component with `display: contents` whose controls are all inert when another child shows, like a label beside them or a layout wrapper around them. Its parts with a box of their own decide whether it's inert, and its children only when it has none.
+- 2003aa2: An agent can't select an inert tab, like one in a tab list the page made inert beside panels that still take input. The step fails and names the tab as disabled.
+- e5b74ee: An agent step that names something the page doesn't have no longer looks through what an open modal covers, and its error reads only the first two other pages of a pagination.
+- b3b35eb: `act` with `setOpen` by the label of a Button that also triggers a Tooltip now opens the Tooltip instead of failing on the Button.
+- ab61cab: An agent step after one that opens a modal waits until the modal is drawn and the page behind it is inert, so it can't reach what the modal covers while a busy page is still rendering it. A modal that is open and never drawn refuses the step.
+- 5dd8ecc: With `web.css`, a button or trigger with `aria-disabled="true"`, like a tooltip trigger that explains why it's unavailable, looks disabled.
+- 2a56517: Combobox and Autocomplete highlight the first match while typing by default, so Enter chooses it, as Command, Trigger Menu and a searchable Select already do. An item whose label is the text wins over an earlier partial match. With `allowCustomValue`, Combobox keeps it off unless you set it, so Enter keeps the typed text as blur does. Text set from code, cleared or emptied highlights nothing. Breaking: set `autoHighlight` to `false` to keep the old behavior, where Enter keeps the typed text until an arrow key highlights a match, like in a search field.
+- bf0afaf: A controlled Autocomplete whose owner takes a pick but keeps its own text, like a field that empties after each pick, now filters by that text instead of the picked suggestion.
+- 0b6b0c9: A disabled or pending Button rendered as another part's trigger, like a dialog, popover, collapsible or file input trigger, no longer opens it on a press in Svelte, web components and Angular.
+- 295d8c8: Calendar and Date Picker day cells show the number alone in Chinese, Japanese and Korean, without the 日 or 일 after it.
+- 7c4f328: With `web.css`, a web component calendar that hides outside days keeps the first days of the month under the right weekday.
+- e75450d: With `web.css`, a focused Carousel slide shows its focus outline inside the viewport.
+- b8e504b: A Combobox whose input is inside the popup places the popup against the trigger, so the popup no longer follows its own input down the page.
+- 85a3b13: A dialog that a context menu's item opens through its `open` prop returns focus to the nearest focusable element after the context area when it closes, instead of leaving it on the page.
+- 10b4205: A command run right after a controlled change, in the same tick, now builds on the value that change asked for instead of the one still rendered. A controlled Image Cropper's `setCrop` then `flip` keeps the new crop, a controlled checkbox toggled twice ends unchecked, and a popup's `open()` then `toggle()` closes. Getters like `getValue()` still report the rendered value. `createChange` returns `change.latest(key)` for primitives of your own, and `createSelection` takes a `latest` option.
+- 209c894: Escape while panning an image cropper in frame mode only cancels the pan, so a dialog around it stays open, as it already did for a drag in box mode.
+- fe2260e: `parseDate` reads more dates the way their locale writes them: Portuguese weekdays like "sexta-feira", Persian and Hebrew month forms, a Japanese weekday after the day, Buddhist years with "BE" in German, and Zulu short dates typed with dots.
+- 26b2ad5: Date Picker's Clear gets `data-disabled` with the picker, and with `web.css` it and an eye dropper the browser can't run look disabled.
+- 95b6ee1: A date picker's input no longer brings back text that wasn't a date when its value returns to the date it was typed over.
+- 3a3f3b8: With `web.css`, a range Date Picker's inputs keep their height, with the buttons inside the last one, and only the input the buttons sit in makes room for them.
+- e59daea: A dialog the app closes just after another opened over it no longer sends focus back to the page behind the open one.
+- dde2401: In `@ui-sdk/react`, `@ui-sdk/vue` and `@ui-sdk/svelte`, a name or hint in a slot's `direct`, like `aria-label`, keeps following state after a new prop or a controlled option renders it, instead of staying on the value that render showed.
+- 4525e28: A disabled `<ui-field>` now disables the whole Select, Combobox or Autocomplete inside it, not only its control, so its list stays closed, and a select or combobox submits and requires nothing.
+- e76bc31: A drag ends when its pointer lifts or the browser cancels it, even inside a parent that stops `pointerup` or `pointercancel`, so a Slider, Color Picker, Number Input, Image Cropper, Resizable, Scroll Area or Toast, or a drag of your own on `bindDrag`, `createReorder` and the other drag behaviors, no longer keeps following a pointer that let go.
+- d5f974d: `createReorder` and `createTransfer` pass over items and lists that aren't shown, like ones with `hidden` or `display: none`, so drags and arrow keys no longer count a hidden item as a place or put a card in a hidden list.
+- 8ac2d71: A press on a drawer's backdrop closes it while its sheet code is still loading, like Escape does.
+- 7e8ffea: Focusing a scrolling area inside a drawer no longer scrolls it.
+- 574b679: A drag inside a popup opened from a Drawer, like selecting text in a Popover or a Menu, no longer moves or closes the Drawer.
+- 4f2cdaf: A React drawer mounted closed and opened by its `open` prop now stays hidden until its sheet code loads, instead of showing in place first.
+- 1463f5d: A drawer's `side` changed after it's made now moves its `data-side` and its handle's arrow keys at once, on the server and before its sheet lays it out too.
+- b9e0f50: A Field no longer takes a control inside a Menu opened within it, as for a Popover, Dialog, Drawer or Hover Card. A Field Label or Field Error inside the content of one of these popups, or of a Combobox or Date Picker, still belongs to its Field: an error there had stopped showing. In Angular, a Field on the same element as a popup's content keeps its own control.
+- fb9f5f8: A Field no longer takes a control inside a Popover, Dialog, Drawer or Hover Card opened within it. A search box in a popover beside the field's input keeps its own id and label.
+- 9df194e: Find in page in a `createVirtualizer` list now scrolls a match far along a wide row into view sideways, not just the row's first piece.
+- 05a8b4d: Enter on a link reports `source: "keyboard"` even when the browser gives its click a click count, as Firefox does. Before, that click took the last pointer's source.
+- e86900a: A grid cell or roving item that a move goes to before it renders now takes focus once it renders, even if a key that moves nothing, like Shift or Escape, is pressed on one of the grid's cells or the group's items while it waits.
+- 02514dc: A press on `bindHold` ends when its pointer lifts or the browser cancels it, even inside a parent that stops `pointerup` or `pointercancel`, so a Number Input's step buttons no longer keep stepping after they're released, and a Context Menu's touch long press ends too.
+- 8e4728f: A held touch press no longer clicks on iOS Safari, which sends the click a few milliseconds after the release.
+- 0380495: With `web.css`, an Image Cropper's zoom looks like a slider, and Rotate and Flip look like buttons.
+- a6b6eb1: An Image Cropper lets a touch scroll the page where there is nothing to drag: outside a box's crop, and anywhere while it is disabled or its image hasn't loaded.
+- 5cb5bab: The Tabs and Segmented Control indicators now follow their item when an item's padding changes in a list that keeps its size.
+- cb24e8d: The empty part of Combobox, Autocomplete, Select, Command and Trigger Menu no longer says nothing matches while options load or after a load fails: it shows once `status` is `"idle"` and no item matches.
+- 70b0230: `items` and `emptyItems` on Combobox, Select, Autocomplete, Command and Listbox take a readonly array, like a list declared `as const`, and a group's `items` can be readonly too.
+- 85bb6e6: The item the pointer highlights in a Listbox, Select, Combobox or Command no longer scrolls the list under the pointer. Arrow keys still scroll to the item they move to.
+- ca4c719: Arrow keys and typeahead in a list skip options the page hides, like one with `hidden` or inside a hidden element.
+- b17cfa8: Select, Combobox, Autocomplete and Command call `onLoadMore` again when a search comes back to text that already loaded a page, like typing another word and then the first one again.
+- 3496a33: Shift+F10 on a focused Menu context trigger opens the menu on macOS and iOS too, where the browser fires no context menu event for it.
+- da2482a: A mouse or pen press on a button or field outside an open menu now returns focus to the menu's trigger, instead of leaving it on the page, when the menu keeps the press from reaching it.
+- 9a5296d: A menu keeps its highlight when it flips or resizes under a pointer that hasn't moved.
+- 39bf0a4: A mouse or pen press no longer opens a menu from a trigger that is a disabled button, such as one in a disabled fieldset or rendered as a disabled `Button`.
+- a5f3cfe: In a Solid menubar whose menu was opened with a press, Left now opens the previous menu while the pointer rests on the trigger, instead of reopening the same one.
+- 5efeee1: With `web.css`, a vertical Menubar stands its triggers in a column.
+- 838e15b: Tab from the body right after a modal dialog or alert dialog opens no longer reaches the page behind it before the page turns inert.
+- ff7013d: With `web.css`, a disabled Navigation Menu trigger looks disabled and no longer fills on hover.
+- 3edfd96: Switching between navigation menu panels of different sizes no longer reports a "ResizeObserver loop" error when the viewport has no size transition.
+- de046b6: A dialog that opens a modal inside it keeps its accessible name while the modal is open, since the title that names it stays out of the inert page.
+- cd76faa: Number Input and `parseNumber` refuse a group separator where the locale doesn't group digits, so "12,5" in English no longer becomes 125, and a focused Number Input shows its value without group separators so any digit can be typed or deleted.
+- 0721479: Arrow keys, Home, End and snapping on a Slider or NumberInput with a decimal step no longer stick one step short when `min` isn't a multiple of the step, like 36.3 on a range from 36 to 40 by 0.1.
+- 0460304: With `web.css`, the current page's number reads in a solid Pagination link.
+- df68716: An open popup stays where it was when its trigger is removed, instead of jumping to the page's top left corner.
+- 81e9b5f: A tap on another trigger of a popover with `openOnHover` moves the open popover to it, as it does without `openOnHover`, instead of closing it.
+- 0c615fd: A popup whose content renders into a detached node and joins the page later, like Solid's `render` into a view appended afterwards, now opens in the top layer once it connects.
+- ce0a1fe: An open popup moves to a new `anchor` in the next frame, like it does for a new `side`.
+- 9992975: A popup opened by a press leaves focus in a nested popup rendered elsewhere that took it first.
+- e499ba5: A popup reopened while it animates out now eases back from where it was, instead of jumping to its starting style.
+- 00724ff: Dialog, Popover and Menu triggers after the first no longer hydrate with the first one's id when a hydration yields between them.
+- 245ae74: A popup whose content leaves the page mid-exit calls `onOpenChangeComplete(false)` a microtask later, outside the framework's cleanup, so it can set state in Solid.
+- fcdda32: A controlled Autocomplete, Combobox, Command or Select query field goes back to its owner's text when the owner keeps it, or when the change is canceled, instead of showing what was typed.
+- b2a9e1b: Typing into a date or time input no longer updates the segments it doesn't change, a number input's root and group no longer update on each keystroke or scrub, and a select's value no longer updates as the highlight moves or the search text changes. A select, combobox or autocomplete value now shows its new label when only `emptyItems` renames it.
+- 8e8df40: A `createReorder` drag finds its place from the dragged item rather than the pointer. It moves past another item once its leading edge passes that item's middle, so it takes the same distance either way wherever it was grabbed, and a handle at an item's edge works like one in its middle.
+- 59e659b: With `web.css`, a Resizable panel collapsed to nothing takes no room.
+- cb749d2: A popup open inside a resizable panel, like a menu, keeps the presses where it covers a handle.
+- a3e7eba: A dialog, alert dialog, drawer or popover opened from code by a plain button now returns focus to that button on close in Safari, which doesn't focus a button it presses.
+- b791360: A separator between composed groups in an autocomplete, combobox or select stays shown while filtering hides nothing, like a query every group still matches or `filter: false`.
+- cff1c19: A popup rendered into a shadow root, like through `container`, now stays hidden while closed and drops the browser's popover border, padding and background, as it does in the document.
+- 8fdfebd: A popup with `presentation="auto"` and a controlled `open` now shows all its content in React when it opens as a popover after it last opened as a sheet.
+- 13a1a2e: A scroll-snap Drawer or sheet Dialog pulled hard past its largest snap point springs back in iOS Safari instead of staying up to 24px above it.
+- dc89f76: A mouse or pen press on a control near the edge of a drawer's scroll area no longer scrolls it out from under the pointer.
+- bbb99a7: A Drawer or sheet that can't be dismissed now gives a little under a swipe down and calls `onDismissAttempt` in Chrome and other browsers that don't bounce past the top of a scroll.
+- e9c9681: A bottom sheet opened while the on-screen keyboard is up, like a Select's, now shows on iOS Safari instead of opening below the screen.
+- 2db8b19: On iOS, a native checkbox, radio or file input inside a sheet responds to the first tap.
+- 22de135: A tap or click that focuses something in a sheet or drawer, like text in a focusable scroll area, no longer scrolls it out from under the finger, also while the sheet is still settling.
+- 7e3fddb: `createSpans` `update` keeps a span within `minSize` and `maxSize`, and reports a change of length as `resize`.
+- 0d27765: Stepper steps hydrate with the status the server gave them when hydration yields between steps, instead of a mismatch that made React render the stepper again.
+- cc3daa9: When a step's panel leaves the page while a field in it has focus, like after a form's submit moves to the next step, focus moves to the current step instead of falling to the page.
+- 6e8358c: An agent's press on a stepper's Next, Back or step through a component around it, like a dialog, asks a step marked with `data-agent-confirm` that it enters or leaves, as `setValue` does. A primitive's `agent.presses` declares the items a press on one of its parts changes.
+- 38741e8: A Stepper's steps also keep their `completed` and `disabled` props through a render that yields between them, and steps that left the page before any step was on it are forgotten once one is.
+- 2c826f6: `createStickToBottom` keeps following through a scroll up that no reader made, like the position the browser cuts short when content shrinks and grows back within one frame. Call `release()` before scrolling the log up from code.
+- 3c2124b: Typing in a menu now searches a submenu the pointer opened, instead of the menu around it.
+- 049d2f7: A Drawer swiped closed with the pointer driver plays its close animation on slow phones too, instead of sometimes disappearing at once.
+- 80d26d9: An agent's `setValue` on a tab rendered as a link now follows the link, as an arrow key does, so Route Tabs work for agents.
+- 440ea5c: A Textarea with `autoResize` now renders `field-sizing: content` on the server, so it is as tall as its text before the page hydrates instead of growing once the script runs.
+- d178e5b: Time Input takes a pasted time as the locale writes it, like `7:05 PM`, not only `19:05`.
+- 839a2a8: With `web.css`, a toast's close button stays on the title's line beside a longer action.
+- 616d49c: The Toast docs and the `duration` option say that a duration of 0 or less closes the toast as soon as it shows.
+- b6b77f1: A focused toast keeps its Escape from a page shortcut on Escape, also when React hydrates the whole document and the shortcut registered first.
+- 833039a: Toast exports `ToastPromiseMessages` and `ToastPromiseMessage`, the types of the messages `toast.promise()` takes, so a function that passes them on can name them and keep the resolved value's type.
+- 56ce168: `toast()` on the server no longer keeps the toast. No region there could show it, so the shared queue grew with every request and later requests saw earlier toasts.
+- da57316: A toast no longer freezes the page when its height transition has already finished but the browser still lists it.
+- f0933cd: When several toast regions share a shortcut, like the default F6, it moves focus to the region with the newest toast instead of always the one added last.
+- 9ba1916: Checkbox and Switch now warn in development when their control renders as an `<input>`, which can't show their checked state.
+- 95ff3d6: A Token Input selection made right to left stays that way when it's stretched over a token, so Shift+Arrow keeps moving its left end.
+- ca3d814: Token Input's `insert` with `resolve` no longer throws, and its token settles, after the value got shorter, like when the owner empties it after a send or a token is removed.
+- d37d015: On a touch screen, a token input's remove button keeps its larger hit area around itself, so a tap elsewhere in the field no longer removes a token.
+- c6dc704: Arrow keys in a toolbar skip buttons the page hides, like Tabs and Menu do.
+- a82472a: A press on the trigger of a showing tooltip or hover card now closes a menu or other popup open beneath it, as it does when nothing is showing.
+- 021e998: A tooltip's first open no longer restyles the whole page: its trigger writes the popover reset ahead of time, as Popover, Hover Card and Dialog triggers do.
+- 9cc3e32: With `web.css` on touch screens, the bottom of a radio, of its label or of a vertical tab selects that one, not the next.
+- 18c369a: A pointer drag with `createTransfer` into a list that renders only the items in view drops where the pointer is, not past the last rendered item.
+- 2073232: With `web.css`, a Tree item's checkbox shows checked, unchecked and mixed, and Pagination's First and Last look like Previous and Next.
+- 60264ab: A disabled Tree item whose label is a link no longer opens it, by click or by Enter.
+- 322cdfd: With `web.css`, a Tree indicator that holds its own svg no longer turns with the item; only the built-in chevron does.
+- e5f3960: With `web.css`, a pending Tree item dims its row once, and the rows nested in it stay as they are.
+- d9ac957: Escape on a popup's trigger closes the popup before the trigger's ancestors hear it, so they see it as handled. Tooltip and Hover Card closed only after the key reached the page.
+- 4cf8634: A trigger's button keeps the `submit` or `reset` type you give it, so a tooltip trigger around a submit button still submits its form.
+- 6fc8236: A Trigger Menu's `choose(value)` chooses only a suggestion the open menu shows for the current query, the way Enter does, not one the query filtered out, one past `maxVisible` or one that left the list. An agent's `choose` also needs the suggestion's rendered, visible element, like a Command's `run`, so its `data-agent-confirm` and other marks are read before it runs.
+- e959895: A Trigger Menu controller's `open()` called right after a word types a space before the trigger, so the menu opens instead of leaving the trigger stuck to the word. Where the trigger couldn't match at the caret, `open()` types nothing.
+- b63b282: A trigger's change no longer reads its `type` twice, so opening an accordion item or a select does no extra work.
+- 5fefee0: A `createVirtualizer` row that scrolls away and back before the list renders again keeps the text `findableText` put in it.
+- d85944b: `scrollToIndex` keeps its row where it aimed as the rows around it measure, so a jump to the end of a list whose rows are bigger than their estimate reaches the last row.
+- 3c4d798: A horizontal `createVirtualizer` list now works right to left. It renders the rows in view as it scrolls, `scrollToIndex` scrolls toward the end, a row above the fold that resizes keeps the rows in view still, and find in page lays its match over the row.
+- bc92af0: A measured virtualized row that sits across the top of the scroller and grows or shrinks, like a card whose panel opens, no longer moves the scroller. Rows wholly above the top still keep what's in view still.
+- 5e55b50: A virtualized list no longer writes the scroll position it already has when a row above the view measures at its estimate, which in WebKit ended a Home, End or wheel scroll partway.
+- fbb2219: Waterfall rows rendered before their spans arrive show and hide as their ancestors expand and collapse.
+- e9fcc6d: `web.css` popups no longer take the font weight, letter spacing, text alignment, text transform or wrapping of the element that holds them, like a table header.
+- 4e7ec82: In `@ui-sdk/web`, a tab added and selected a microtask after its tabs join the page, or after another tab was added, is now selected instead of the first tab.
+
 ## 0.1.0-beta.26
 
 ### Minor Changes
