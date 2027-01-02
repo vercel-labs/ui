@@ -421,6 +421,7 @@ const selectSlots = (slot: SlotFactory<SelectState, SelectApi>) => ({
           api.internal.onContentKeyDown(event)
         }
       },
+      wheel: (event, { api }) => api.internal.wheel(),
     },
     bind(el, part) {
       const { internal } = part.api
@@ -476,6 +477,8 @@ const selectSlots = (slot: SlotFactory<SelectState, SelectApi>) => ({
     })),
     on: {
       pointermove: (event, { api, key }) => api.internal.hover(key, event),
+      // Chromium sends only pointerover when the list scrolls under the pointer.
+      pointerover: (event, { api, key }) => api.internal.hover(key, event),
       // Presses keep focus in the search field or on the trigger.
       pointerdown: (event, context) =>
         virtual(context.store.get()) && holdFocus(event, context),

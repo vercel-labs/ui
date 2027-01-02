@@ -153,6 +153,7 @@ function selectApiBody(
   // Where the pointer last moved over an item.
   let pointerX = NaN
   let pointerY = NaN
+  let wheeled = false
   const listControl = createListControl<
     SelectOptions<any, any>,
     SelectState,
@@ -484,7 +485,9 @@ function selectApiBody(
           return
         }
         // WebKit fires pointermove without movement when the list scrolls under the pointer.
-        const moved = pointerX !== event.clientX || pointerY !== event.clientY
+        const moved =
+          wheeled || pointerX !== event.clientX || pointerY !== event.clientY
+        wheeled = false
         pointerX = event.clientX
         pointerY = event.clientY
         if (
@@ -500,11 +503,21 @@ function selectApiBody(
           listbox.highlight(key, { event })
         }
       },
+      // The list scrolled under a still pointer, so the item it lands on takes the highlight.
+      wheel() {
+        wheeled = true
+      },
       alignedAnchor,
       triggerElement,
       controlElement: triggerElement,
-      onContentKeyDown: keyboard.onContentKeyDown,
-      onTriggerKeyDown: keyboard.onTriggerKeyDown,
+      onContentKeyDown(event: KeyboardEvent) {
+        wheeled = false
+        keyboard.onContentKeyDown(event)
+      },
+      onTriggerKeyDown(event: KeyboardEvent, trigger: HTMLElement | undefined) {
+        wheeled = false
+        keyboard.onTriggerKeyDown(event, trigger)
+      },
       pointerPress: keyboard.pointerPress,
       consumePressClick: keyboard.consumePressClick,
       // Before the items mount, like on the server, the adapter finds the value's labels among its children.
